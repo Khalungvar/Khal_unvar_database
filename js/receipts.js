@@ -601,6 +601,12 @@ function campaignLetter(name) {
   const id = String(settingsOf(c).receipt_letter || '');
   return id && letterTemplates().some((x) => String(x.id) === id) ? id : '';
 }
+/** "נוסח במייל אחרי הסכום" מהגדרות הקמפיין (ריק = הנוסח הרגיל) */
+function campaignMailText(name) {
+  if (!name || !settingsCached()) return '';
+  const c = allCampaigns().find((x) => x.name === name) || { name, kind: 'once', series: name };
+  return String(settingsOf(c).mail_text || '').trim();
+}
 function forWhat(c) {
   if (c.kind === 'year') return `שנת ${c.period}`;
   const d = c.list?.[0] || {};
@@ -675,7 +681,9 @@ function letterParts(c) {
   const salLine = [det.letter_salutation || DEFAULTS.letter_salutation, toName, det.salutation_suffix || DEFAULTS.salutation_suffix].filter(Boolean).join(' ');
   // נישט קיין קאמפיין? מ'קען שרייבן וואס עס איז (c.forText) — דאן גייט עס גלייך נאך "בסך של $..."
   const sum = origText(c) ? `${origText(c)} (${money(c.amount)})` : money(c.amount);
-  const middle = c.forText ? `בסך של ${sum} ${c.forText}` : `בסך של ${sum} ב${forWhat(c)}`;
+  // קאמפיין מיט "נוסח במייל אחרי הסכום" — דאס ווערט געשריבן נאך "בסך של $..." אנשטאט "ב" + נאמען
+  const campTxt = c.kind === 'year' ? '' : campaignMailText(c.period && c.kind === 'campaign' ? c.period : c.list?.[0]?.campaign);
+  const middle = c.forText ? `בסך של ${sum} ${c.forText}` : campTxt ? `בסך של ${sum} ${campTxt}` : `בסך של ${sum} ב${forWhat(c)}`;
   const body = `${fillText(A, c, ct)} ${middle} ${fillText(B, c, ct)}`;
   const multi = c.list.length > 1;
   const title = { receipt: det.coupon_title || 'OFFICIAL RECEIPT', invoice: 'INVOICE · PLEDGE', year: `YEAR-END STATEMENT ${c.period}`, campaign: det.coupon_title || 'OFFICIAL RECEIPT', tuition: 'TUITION RECEIPT' }[c.kind];
