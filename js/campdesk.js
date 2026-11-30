@@ -59,6 +59,7 @@ const PARTS = [
 /** ctx = { ui, prevYear, lapsed(), editGeneral() } */
 export function deskHtml() {
   return `<div class="dk-head"><h3>🎛 מסוף הקמפיין</h3><span class="spacer"></span>
+      <button type="button" class="btn" data-dk-term>💳 מסוף גבאי</button>
       <button type="button" class="btn primary" data-dk-edit>⚙ עריכת הקמפיין</button></div>
     <div class="dk-grid">${PARTS.map(([k, ico, name]) => `<button type="button" class="dk-btn" data-dk="${k}">
       <span class="dk-ico">${ico}</span><b>${h(name)}</b><span class="dk-sub muted small" data-dk-sub="${k}">…</span></button>`).join('')}</div>`;
@@ -90,6 +91,7 @@ export function wireDesk(box, c, ctx) {
   const after = () => { load(); ui.refreshAll?.(); };
   box.onclick = (e) => {
     if (e.target.closest('[data-dk-edit]')) { openEdit(c, { ...ctx, D, after }); return; }
+    if (e.target.closest('[data-dk-term]')) { openTerm(c, ctx); return; }
     const b = e.target.closest('[data-dk]');
     if (!b) return;
     const k = b.dataset.dk;
@@ -147,7 +149,8 @@ function useTerminal(c, ctx) {
   const S = ctx.D.S || {};
   const manual = c.list.filter((d) => !viaPhone(d) && !viaWeb(d));
   const dlg = panel('💳 מסוף תרומות', `<div class="dk-grid small">
-      <button type="button" class="dk-btn" data-t="tablet"><span class="dk-ico">📱</span><b>מסך גבאי</b><span class="muted small">רישום מהיר באירוע — מסך מלא</span></button>
+      <button type="button" class="dk-btn" data-t="term"><span class="dk-ico">🖥</span><b>מסוף הגבאי</b><span class="muted small">תרומות · קבלות · הבטחות · מי עוד לא תרם — מסך מלא</span></button>
+      <button type="button" class="dk-btn" data-t="link"><span class="dk-ico">📋</span><b>קישור לטאבלט</b><span class="muted small">נפתח ישר במסוף, בלי שאר האתר</span></button>
       <button type="button" class="dk-btn" data-t="one"><span class="dk-ico">➕</span><b>תרומה אחת</b><span class="muted small">מזומן · צ'ק · התחייבות</span></button>
       <button type="button" class="dk-btn" data-t="bulk"><span class="dk-ico">📝</span><b>הרבה בבת אחת</b><span class="muted small">טבלה מהירה</span></button>
       <button type="button" class="dk-btn" disabled><span class="dk-ico">💳</span><b>סליקת אשראי</b><span class="muted small">⏳ ייבנה בהמשך</span></button></div>
@@ -157,12 +160,14 @@ function useTerminal(c, ctx) {
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('[data-t]');
     if (!b) return;
+    if (b.dataset.t === 'link') { import('./terminal.js').then((m) => copy(m.terminalUrl(c.name), ctx.ui)); return; }
     dlg.close();
-    if (b.dataset.t === 'one') openDonationForm({ campaign: c.name });
+    if (b.dataset.t === 'term') openTerm(c, ctx);
+    else if (b.dataset.t === 'one') openDonationForm({ campaign: c.name });
     else if (b.dataset.t === 'bulk') openBulk({ campaign: c.name });
-    else import('./camptablet.js').then((m) => m.openTablet(c, { toast: (x) => ctx.ui.toast(x), after: ctx.after })).catch((x) => ctx.ui.toast(ctx.ui.friendlyError(x), 'error'));
   });
 }
+const openTerm = (c, ctx) => import('./terminal.js').then((m) => m.openTerminal(c, { ui: ctx.ui })).catch((x) => ctx.ui.toast(ctx.ui.friendlyError(x), 'error'));
 
 // ---------- 4. תצוגת התורמים ----------
 export function displayUrl(slug, D, mode) {
