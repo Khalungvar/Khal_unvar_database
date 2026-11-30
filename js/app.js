@@ -163,7 +163,7 @@ async function enterApp() {
     Promise.all([import('./terminal.js'), import('./campaigns.js')]).then(([tm, cp]) => {
       const camp = cp.allCampaigns().find((x) => x.name === goC);
       if (!camp) { toast(`הקמפיין "${goC}" לא נמצא`, 'error'); return; }
-      tm.openTerminal(camp, { ui: { toast, friendlyError, refreshAll }, kiosk: true });
+      tm.openTerminal(camp, { ui: { toast, friendlyError, refreshAll }, kiosk: true, lang: new URLSearchParams(location.search).get('l') || '' });
     }).catch((err) => toast(friendlyError(err), 'error'));
   }
 }
