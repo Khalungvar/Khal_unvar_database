@@ -3315,6 +3315,7 @@ function tmCard_(req, email) {
   if (!tmAllowed_(req.token, email)) return { error: 'not-allowed' };
   const props = PropertiesService.getScriptProperties();
   if (S(req.op) === 'key') return { ifields: S(props.getProperty('SOLA_IFIELDS_KEY')), pay: !!props.getProperty('SOLA_XKEY') };
+  if (S(req.op) === 'check' || S(req.op) === 'voucher') return tmRead_(req, email, S(req.op));
   if (S(req.op) !== 'charge') return { error: 'bad-op' };
   const xKey = S(props.getProperty('SOLA_XKEY'));
   if (!xKey) return { error: 'not-ready' };
@@ -3353,6 +3354,32 @@ function tmCard_(req, email) {
   }
   try { cache.put(ck, JSON.stringify(res), 21600); } catch (e) { /* */ }
   return res;
+}
+/** 📷 צילום מהמסוף: צ'ק או שובר של קרן צדקה → Gemini קורא את הפרטים; התמונה נשמרת בתיקייה (מוסדות אונגוואר / צ'קים מהמסוף / הקמפיין) */
+function tmRead_(req, email, op) {
+  const img = S(req.img);
+  if (!img || img.length > 7000000) return { error: 'bad-img' };
+  const c = CacheService.getScriptCache(); const day = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
+  const lk = 'tmread:' + day; const n = Number(c.get(lk) || 0);
+  if (n > 400) return { error: 'too-many' };
+  c.put(lk, String(n + 1), 86400);
+  const prompt = op === 'check'
+    ? ['This is a photo of a US paper bank check given as a donation to a synagogue (Khal Ungvar). Read it carefully.',
+      'Return ONLY JSON: {"amount": number (the amount in dollars, from the numeric box; cross-check with the written words; 0 if unclear), "check_number": "the check number (top right, usually also in the MICR line at the bottom); empty if unclear",',
+      '"name": "the account holder name(s) printed at the top left, exactly as printed; empty if none", "bank": "bank name", "date": "date written on the check as YYYY-MM-DD; empty if unclear", "memo": "memo line text; empty if none"}']
+    : ['This is a photo of a charity voucher / charity card / donation slip (for example OJC Fund, Achisomoch (AK), Pledger, Donors\' Fund, Matbia, ABF) given to a synagogue.',
+      'Return ONLY JSON: {"fund": "the charity fund name, short (one of: OJC, AK, Pledger, Donors\' Fund, Matbia, ABF — or the name as printed); empty if unclear",',
+      '"number": "the voucher / slip number (often printed under the barcode); empty if unclear", "amount": number (the dollar amount if printed or written; 0 if none), "name": "donor / account name if printed; empty if none"}'];
+  let data = {};
+  try { data = kaGemini_([{ text: prompt.join('\n') }, { inline_data: { mime_type: 'image/jpeg', data: img } }], 600) || {}; }
+  catch (err) { data = { error: String((err && err.message) || err).slice(0, 60) }; }
+  let file = '';
+  try {
+    const nm = (op === 'check' ? "צ'ק " + S(data.check_number) : 'שובר ' + S(data.fund) + ' ' + S(data.number)).trim() + ' ' + Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HHmmss') + '.jpg';
+    file = folderPath(['מוסדות אונגוואר', op === 'check' ? "צ'קים מהמסוף" : 'שוברים מהמסוף', wcClean_(req.campaign, 80) || 'כללי'])
+      .createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', nm)).getId();
+  } catch (err) { Logger.log('tmRead save ' + err); }
+  return { ok: true, data: data, file: file };
 }
 function tmRecord_(d, amount, last4, ref, email) {
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
