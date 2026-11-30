@@ -156,7 +156,16 @@ async function enterApp() {
   startAutoReceipts(); // 🤖 קבלות במייל לתרומות מהטלפון ומהאתר — ברקע
   // ungvar.org/kol → /login/?go=kol : ישר למסך של קול אונגוואר
   const go = new URLSearchParams(location.search).get('go');
-  if (go) { history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); }
+  const goC = new URLSearchParams(location.search).get('c');
+  if (go && go !== 'terminal') { history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); }
+  // ungvar.org/login/?go=terminal&c=<קמפיין> : מסוף הגבאי בלבד (טאבלט) — הקישור נשאר, כדי שרענון יחזור למסוף
+  if (go === 'terminal' && goC) {
+    Promise.all([import('./terminal.js'), import('./campaigns.js')]).then(([tm, cp]) => {
+      const camp = cp.allCampaigns().find((x) => x.name === goC);
+      if (!camp) { toast(`הקמפיין "${goC}" לא נמצא`, 'error'); return; }
+      tm.openTerminal(camp, { ui: { toast, friendlyError, refreshAll }, kiosk: true });
+    }).catch((err) => toast(friendlyError(err), 'error'));
+  }
 }
 
 /** וויפיל נישט-געלייענטע מעסעדזשעס — אויפן קנעפל אויבן און אין לאבי. */
