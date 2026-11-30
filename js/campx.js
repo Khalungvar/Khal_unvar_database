@@ -101,7 +101,10 @@ export function canManage(c) {
 // ---------- שלב 1: חלון הגדרות ----------
 const methodsAll = () => state.lists?.payment_method || ['מזומן', 'צ\'ק', 'כרטיס אשראי', 'Zelle', 'OJC', 'Donors Fund', 'Matbia', 'אחר'];
 
-export async function openCampSettings(c, { toast = () => {}, after = () => {}, open = '' } = {}) {
+const SECS = { general: ['general', 'money', 'event'], terminal: ['money', 'people'], receipt: ['receipt'], list: ['tiers'] };
+const SEC_NAME = { general: 'כללי', terminal: 'מסוף תרומות', receipt: 'קבלות', list: 'רשימת התפוצה' };
+export async function openCampSettings(c, { toast = () => {}, after = () => {}, open = '', only = '' } = {}) {
+  if (only === 'receipt') open = 'receipt';
   const dlg = document.createElement('dialog'); dlg.className = 'sheet lx-dlg wc-dlg cx-dlg'; dlg.dir = 'rtl';
   dlg.innerHTML = '<p class="muted">טוען…</p>';
   document.body.append(dlg); dlg.showModal();
@@ -121,11 +124,11 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
     const inp = (n, lab, v, type = 'text', ltr = false) => `<label>${h(lab)}<input name="${n}" type="${type}" value="${h(v ?? '')}"${ltr ? ' dir="ltr"' : ''}></label>`;
     const tierRow = (t = {}) => `<tr><td><input data-k="name" value="${h(t.name)}" placeholder="למשל: שטר / רגיל / VIP"></td><td><input data-k="suggested" type="number" min="0" value="${h(t.suggested)}" style="width:110px"></td><td><button type="button" class="btn ghost" data-del>✕</button></td></tr>`;
     dlg.innerHTML = `<button type="button" class="x-close">✕</button>
-      <h3>⚙ הגדרות קמפיין — ${h(c.name)}</h3>
+      <h3>⚙ ${only ? `${h(SEC_NAME[only] || '')} — ` : 'הגדרות קמפיין — '}${h(c.name)}</h3>
       ${isY ? `<div class="cx-level"><button type="button" data-lv="series" class="${level === 'series' ? 'on' : ''}">🔁 לכל השנים של "${h(c.series)}"</button><button type="button" data-lv="own" class="${level === 'own' ? 'on' : ''}">רק לשנת ${h(c.year)}</button></div>
         <p class="muted small">${level === 'series' ? 'מה שנקבע כאן עובר אוטומטית לכל שנה חדשה.' : 'מה שנקבע כאן דורס את ההגדרות הכלליות רק לשנה הזאת.'}</p>` : ''}
       <form class="cx-form">
-        <details open><summary>כללי</summary><div class="wc-grid">
+        <details open data-sec="general"><summary>כללי</summary><div class="wc-grid">
           ${inp('name_he', 'שם — עברית', s.name_he)}${inp('name_yi', 'שם — אידיש', s.name_yi)}${inp('name_en', 'Name — English', s.name_en, 'text', true)}
           <label>סוג<select name="type">${TYPES.map(([k, l]) => `<option value="${k}"${s.type === k ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
           ${inp('start_date', 'תאריך התחלה', s.start_date, 'date')}${inp('end_date', 'תאריך סיום', s.end_date, 'date')}
@@ -133,7 +136,7 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
           ${level !== 'series' ? inp('goal', 'יעד ($)', c.goal || '', 'number') : ''}
           <label>שנים אחורה ברשימת המוזמנים<input name="years_back" type="number" min="0" max="10" value="${h(s.years_back)}"></label>
         </div></details>
-        <details><summary>כסף: לאן נכנס, סליקה, שווי</summary><div class="wc-grid">
+        <details data-sec="money"><summary>כסף: לאן נכנס, סליקה, שווי, אמצעי תשלום</summary><div class="wc-grid">
           <label>הישות המשפטית<input name="entity" list="cx-ent" value="${h(s.entity)}"><datalist id="cx-ent">${ENTITIES.map((e) => `<option value="${h(e.name)}">`).join('')}</datalist></label>
           ${inp('ein', 'EIN', s.ein, 'text', true)}
           <label>סליקה<select name="processor"><option value="sola"${s.processor === 'sola' ? ' selected' : ''}>Sola</option><option value="stripe"${s.processor === 'stripe' ? ' selected' : ''}>Stripe</option><option value="none"${s.processor === 'none' ? ' selected' : ''}>בלי סליקה</option></select></label>
@@ -143,23 +146,24 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
         </div>
         <p class="lbl-s">אמצעי תשלום בקמפיין (ריק = הכל)</p>
         <div class="cx-chips">${methodsAll().map((m) => `<label><input type="checkbox" name="methods" value="${h(m)}"${(s.methods || []).includes(m) ? ' checked' : ''}> ${h(m)}</label>`).join('')}</div></details>
-        <details><summary>דרגות וסכום מוצע</summary>
+        <details data-sec="tiers"><summary>דרגות וסכום מוצע</summary>
           <p class="muted small">כל מוזמן משויך לדרגה; הסכום המוצע נכנס למכתבים ({suggested}). אפשר לשנות סכום לאדם ספציפי ברשימת המוזמנים.</p>
           <table class="ms-table cx-tiers"><thead><tr><th>דרגה</th><th>סכום מוצע ($)</th><th></th></tr></thead><tbody>${(s.tiers || []).map(tierRow).join('')}</tbody></table>
           <p><button type="button" class="btn" data-addtier>+ דרגה</button></p></details>
-        <details><summary>אחראים, הרשאות והתראות</summary>
+        <details data-sec="people"><summary>אחראים, הרשאות והתראות</summary>
           <p class="muted small">גבאים אחראים — רק הם (ומנהלים) יכולים לשנות הגדרות, והם מקבלים שיחות בחלוקה. ריק = כל הגבאים.</p>
           <div class="cx-chips">${users.map((u) => `<label><input type="checkbox" name="gabbaim" value="${h(u.email)}"${(s.gabbaim || []).includes(u.email) ? ' checked' : ''}> ${h(u.name)}</label>`).join('')}</div>
           <p class="lbl-s">התראה על תרומה חדשה מהאתר (מופיעה כשנכנסים למערכת)</p>
           <div class="cx-chips">${users.map((u) => `<label><input type="checkbox" name="notify" value="${h(u.email)}"${(s.notify || []).includes(u.email) ? ' checked' : ''}> ${h(u.name)}</label>`).join('')}</div></details>
-        <details${open === 'receipt' ? ' open' : ''}><summary>קבלה ומכתב תודה</summary><div class="wc-grid">
+        <details data-sec="receipt"${open === 'receipt' ? ' open' : ''}><summary>קבלה ומכתב תודה</summary><div class="wc-grid">
+          <label>קבלות אוטומטיות במייל (קו + אתר)<select name="auto_mode">${[['', 'לפי ההגדרה הכללית'], ['off', '⏸ כבוי — לא לשלוח'], ['test', '🧪 בדיקה — הכל ל-office@'], ['live', '✅ לתורמים עצמם']].map(([v, l]) => `<option value="${v}"${String(s.auto_mode || '') === v ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
           ${chk('receipt_auto', s.receipt_auto, 'לשלוח קבלה אוטומטית לתורמים מהאתר')}
           ${inp('receipt_for', 'מה לכתוב בקבלה בשורה "For" (ריק = שם הקמפיין)', s.receipt_for)}
           ${inp('mail_text', 'נוסח במייל אחרי הסכום (למשל: בקמפיין ... לטובת ...) — ריק = הנוסח הרגיל', s.mail_text)}
           <label>מכתב לקבלה (נשלח עם הקבלה האוטומטית)<select name="receipt_letter"><option value="">— בלי מכתב (קבלה בלבד) —</option>${letterTemplates().map((x) => `<option value="${h(x.id)}"${String(x.id) === String(s.receipt_letter || '') ? ' selected' : ''}>${h(x.name)}</option>`).join('')}</select></label>
           <label style="grid-column:1/-1">נוסח מכתב (אפשר: {name} {amount} {campaign} {last_year} {suggested})<textarea name="letter" rows="4">${h(s.letter)}</textarea></label>
         </div></details>
-        <details><summary>אירוע: התאמה (Matching), ז'ורנל, הושבה, כרטיסים</summary><div class="wc-grid">
+        <details data-sec="event"><summary>אירוע: התאמה (Matching), ז'ורנל, הושבה, כרטיסים</summary><div class="wc-grid">
           ${chk('match_on', s.match.on, 'יש תורם מכפיל (Matching)')}
           ${inp('match_mult', 'מכפיל (למשל 2 = כל דולר כפול)', s.match.mult, 'number')}
           ${inp('match_sponsor', 'שם המכפיל (לתצוגה)', s.match.sponsor)}
@@ -170,6 +174,7 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
         <p class="wc-acts"><button type="submit" class="btn primary">שמירה</button><button type="button" class="btn ghost" data-close>סגירה</button></p>
       </form>`;
     $('.x-close', dlg).onclick = close; $('[data-close]', dlg).onclick = close;
+    if (only && SECS[only]) $$('details[data-sec]', dlg).forEach((d) => { const on = SECS[only].includes(d.dataset.sec); d.hidden = !on; d.open = on; });
     $$('[data-lv]', dlg).forEach((b) => { b.onclick = () => { level = b.dataset.lv; draw(); }; });
     const tb = $('.cx-tiers tbody', dlg);
     $('[data-addtier]', dlg).onclick = () => tb.insertAdjacentHTML('beforeend', tierRow());
@@ -186,7 +191,7 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
         entity: f.entity.value.trim(), ein: f.ein.value.trim(), processor: f.processor.value, goods_desc: f.goods_desc.value.trim(),
         goods_value: f.goods_value.value === '' ? '' : Number(f.goods_value.value), fee_pct: Number(f.fee_pct.value) || 0,
         recurring: f.recurring.checked, fee: f.fee.checked, methods: vals('methods'), tiers, gabbaim: vals('gabbaim'), notify: vals('notify'),
-        receipt_auto: f.receipt_auto.checked, receipt_for: f.receipt_for.value.trim(), mail_text: f.mail_text.value.trim(), receipt_letter: f.receipt_letter.value, letter: f.letter.value,
+        receipt_auto: f.receipt_auto.checked, receipt_for: f.receipt_for.value.trim(), mail_text: f.mail_text.value.trim(), receipt_letter: f.receipt_letter.value, auto_mode: f.auto_mode.value, letter: f.letter.value,
         match: { on: f.match_on.checked, mult: Number(f.match_mult.value) || 2, sponsor: f.match_sponsor.value.trim(), cap: f.match_cap.value === '' ? '' : Number(f.match_cap.value) },
         extras: { journal: f.ex_journal.checked, seating: f.ex_seating.checked, tickets: f.ex_tickets.checked },
       };
@@ -195,9 +200,8 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {}, 
       msg.textContent = 'שומר…';
       try {
         const key = level === 'series' ? c.series : c.name;
-        const keep = SET.get(key) || {}; // שדות שנקבעים מהמסוף (מצב שליחה, מספר הקו) — לא למחוק
-        ['auto_mode', 'phone_line'].forEach((k) => { if (keep[k] !== undefined) obj[k] = keep[k]; });
-        await saveSettingsFor(key, level === 'series' ? 'series' : 'campaign', obj);
+        const keep = SET.get(key) || {}; // שדות שנקבעים מחלונות אחרים (קו, תצוגה, מייל...) — לא למחוק
+        await saveSettingsFor(key, level === 'series' ? 'series' : 'campaign', { ...keep, ...obj });
         // יעד ושווי — גם בשורת הקמפיין (הקבלות והלוח קוראים משם)
         if (level !== 'series') {
           const goal = f.goal?.value === '' ? '' : Number(f.goal?.value || 0);
