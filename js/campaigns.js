@@ -68,17 +68,21 @@ export function allCampaigns() {
   const map = new Map();
   const add = (o) => { if (o.name && !map.has(o.name)) map.set(o.name, o); };
   const yearOf = (s, name) => name.slice(s.series.length + 1).trim();
+  const keys = new Set(); // "סדרה|שנה" — שלא יהיו שני קמפיינים לאותה שנה
   const yearly = (s, year, row = null) => ({
-    name: `${s.series} ${year}`, kind: 'yearly', series: s.series, year,
+    name: row?.campaign || `${s.series} ${year}`, kind: 'yearly', series: s.series, year,
     org: row?.org || s.org, event_tags: row?.event_tags || s.event_tags, note: row?.note || '',
     goal: Number(row?.goal) || 0, def: s,
   });
   const seriesFor = (name, seriesField) => ys.find((x) => x.series === seriesField && name === `${x.series} ${yearOf(x, name)}`)
     || ys.find((x) => x.series === yearlyOf(name)?.series);
+  const addY = (o) => { if (!o.name || map.has(o.name)) return; keys.add(`${o.series}|${o.year}`); map.set(o.name, o); };
   state.campaigns.forEach((c) => {
     if (!c.campaign) return;
-    const s = c.kind === 'once' ? null : seriesFor(c.campaign, c.series);
-    if (s) add(yearly(s, c.year || yearOf(s, c.campaign), c));
+    // שם אחר לשנה (למשל "אור התורה תשפ"ז" = פת שחרית תשפ"ז): שורה עם series + year מפורשים
+    const named = c.kind !== 'once' && c.year && ys.find((x) => x.series === String(c.series || '').trim());
+    const s = c.kind === 'once' ? null : (named || seriesFor(c.campaign, c.series));
+    if (s) addY(yearly(s, c.year || yearOf(s, c.campaign), c));
     else {
       add({
         name: c.campaign, kind: 'once', series: c.series || c.campaign, year: c.year || '', org: c.org || '',
@@ -87,12 +91,12 @@ export function allCampaigns() {
     }
   });
   // דאס יאר פון יעדן אקטיוון יערליכן קאמפיין — שטענדיג דא, אויך אן א שורה
-  ys.filter((s) => s.active).forEach((s) => add(yearly(s, curYear())));
+  ys.filter((s) => s.active && !keys.has(`${s.series}|${curYear()}`)).forEach((s) => addY(yearly(s, curYear())));
   // אלטע נעמען וואס זענען נאר אין די נדבות
   state.donations.forEach((d) => {
     if (!d.campaign || map.has(d.campaign)) return;
     const s = seriesFor(d.campaign, '');
-    if (s) add(yearly(s, yearOf(s, d.campaign)));
+    if (s) addY(yearly(s, yearOf(s, d.campaign)));
     else add({ name: d.campaign, kind: 'once', series: d.campaign, year: d.event_year || '', org: d.org || '', event_tags: d.event_tags || '', note: '', goal: 0 });
   });
   return [...map.values()].map((c) => ({ ...c, ...stats(c.name) }))
@@ -157,6 +161,7 @@ function campCard(g) {
   const org = isY ? g.def.org : c.org;
   return `<div class="hub-camp${isY ? ' yearly' : ''}${isY && !g.def.active ? ' off' : ''}" role="button" tabindex="0" data-goto-campaign="${h(c.name)}">
     <span class="hc-top"><b class="hc-name">${isY ? '🔁 ' : ''}${h(g.series)}</b><span class="hc-year">${h(c.year || '')}</span></span>
+    ${isY && c.name && c.name !== `${g.series} ${c.year}` ? `<span class="hc-sub small">השנה: <b>${h(c.name)}</b></span>` : ''}
     <b class="hc-total">${money(c.total)}</b>
     <span class="hc-bar" title="${h(c.goal ? t('goalOf', { goal: money(c.goal) }) : t('paid'))} ${pct}%"><span style="width:${pct}%"></span></span>
     <span class="hc-sub muted small">${h(t('campaignDonors'))}: ${c.donors}${c.goal ? ` · ${h(t('goalOf', { goal: money(c.goal) }))}` : ''}${c.open ? ` · <span class="unpaid-text">${h(t('unpaid'))} ${money(c.open)}</span>` : ''}</span>
@@ -324,8 +329,6 @@ function renderCampaign(main) {
       </div>
       <span class="spacer"></span>
       <button type="button" class="btn" id="camp-xl" title=".xlsx">Excel</button>
-      <button type="button" class="btn" id="camp-receipts">🧾 ${h(t('rcCampBtn'))}</button>
-      <button type="button" class="btn" id="camp-web" title="ungvar.org">🌐 דף באתר</button>
       <button type="button" class="btn" id="camp-invites">📋 מוזמנים ומעקב</button>
       <button type="button" class="btn" id="camp-tablet" title="מסך גבאי לאירוע">📱 טאבלט</button>
       <button type="button" class="btn" id="camp-full">⚙ הגדרות קמפיין</button>
@@ -340,6 +343,7 @@ function renderCampaign(main) {
       <div><span>${t('paid')}</span><b>${money(c.total - c.open)}</b></div>
       <div><span>${t('unpaid')}</span><b class="${c.open ? 'unpaid-text' : ''}">${money(c.open)}</b></div>
     </div>
+    <div class="camp-console" id="camp-console">${consoleHtml(c, null, null)}</div>
     ${prevYear ? `<div class="lapsed-bar"><button type="button" class="btn nav-btn" id="camp-lapsed">👥 ${h(t('lapsedBtn', { n: lapsedOf(c, prevYear).length }))}</button></div>
       <div id="lapsed-box" hidden></div>` : ''}
     ${isY ? compareChartHtml(c, prevYear) : ''}
@@ -355,14 +359,91 @@ function renderCampaign(main) {
   $('#camp-add-more', main).onclick = () => openBulk({ campaign: c.name });
   $('#camp-add-one', main).onclick = () => openDonationForm({ campaign: c.name });
   $('#camp-xl', main).onclick = () => exportDonations(c.name, list);
-  $('#camp-receipts', main).onclick = () => openReceipts({ kind: 'campaign', campaign: c.name });
-  $('#camp-web', main).onclick = () => import('./webcamp.js').then((m) => m.openWebCampaign(c, (x) => ui.toast(x))).catch((err) => ui.toast(ui.friendlyError(err), 'error'));
+  wireConsole(main, c);
   $('#camp-settings', main).onclick = () => openNewCampaign({ mode: isY ? 'year' : 'once', camp: c });
   const cx = () => import('./campx.js');
   const err = (e) => ui.toast(ui.friendlyError(e), 'error');
   $('#camp-full', main).onclick = () => cx().then((m) => m.openCampSettings(c, { toast: (x) => ui.toast(x), after: () => ui.refreshAll() })).catch(err);
   $('#camp-invites', main).onclick = () => cx().then((m) => m.openInvites(c, { toast: (x) => ui.toast(x), openCard: ui.openCard })).catch(err);
   $('#camp-tablet', main).onclick = () => import('./camptablet.js').then((m) => m.openTablet(c, { toast: (x) => ui.toast(x), after: () => ui.refreshAll() })).catch(err);
+}
+
+// ---------- מסוף הקמפיין: קו טלפוני · דף באתר · קבלות במייל ----------
+const viaPhone = (d) => d.created_by === 'phone line';
+const viaWeb = (d) => d.created_by === 'ungvar.org';
+const sumOf = (l) => l.reduce((x, d) => x + Number(d.amount_usd || 0), 0);
+const AUTO_MODES = [['', 'לפי ההגדרה הכללית'], ['off', '⏸ כבוי — לא לשלוח'], ['test', '🧪 בדיקה — הכל ל-office@'], ['live', '✅ לתורמים עצמם']];
+
+function consoleHtml(c, S, web) {
+  const ph = c.list.filter(viaPhone);
+  const wb = c.list.filter(viaWeb);
+  const wait = '<p class="muted small">טוען…</p>';
+  const letterName = (id) => (id ? (state.mailTemplates.find((x) => String(x.template_id) === String(id))?.name || `#${id}`) : '');
+  const tile = (ico, title, body) => `<section class="cc-tile"><h3>${ico} ${h(title)}</h3>${body}</section>`;
+  const phone = !S ? wait : `${S.phone_line ? `<p class="cc-big" dir="ltr">${h(S.phone_line)}</p>` : '<p class="muted small">אין קו טלפוני לקמפיין הזה.</p>'}
+    <p class="small">${ph.length} תרומות · <b>${money(sumOf(ph))}</b></p>
+    <p><button type="button" class="btn small-btn" data-cc="phone-list"${ph.length ? '' : ' disabled'}>📋 התרומות מהקו</button>
+      <button type="button" class="btn small-btn" data-cc="phone-edit">✎ מספר הקו</button></p>`;
+  const site = !web ? wait : `${web.slug ? `<p><a href="https://ungvar.org/campaign.html?c=${encodeURIComponent(web.slug)}" target="_blank" rel="noopener" dir="ltr">ungvar.org/campaign.html?c=${h(web.slug)}</a></p>
+      <p class="small">${web.active ? '<span class="badge ok">🟢 פעיל</span>' : '<span class="badge muted">⏸ לא פעיל</span>'}</p>` : '<p class="muted small">עדיין אין דף באתר.</p>'}
+    <p class="small">${wb.length} תרומות · <b>${money(sumOf(wb))}</b></p>
+    <p><button type="button" class="btn small-btn" data-cc="web">${web.slug ? '✎ עריכת הדף' : '+ יצירת דף'}</button>
+      <button type="button" class="btn small-btn" data-cc="web-list"${wb.length ? '' : ' disabled'}>📋 התרומות מהאתר</button></p>`;
+  const rc = !S ? wait : `<label class="small">שליחה אוטומטית (קו + אתר):
+      <select data-cc="mode">${AUTO_MODES.map(([v, l]) => `<option value="${v}"${String(S.auto_mode || '') === v ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
+    <p class="small">📄 קבלה + מכתב: <b>${h(letterName(S.receipt_letter) || '— קבלה בלבד —')}</b></p>
+    <p class="small">"For": <b>${h(S.receipt_for || c.name)}</b></p>
+    ${S.mail_text ? `<p class="small">במייל: ${h(S.mail_text)}</p>` : ''}
+    <p><button type="button" class="btn small-btn" data-cc="rc-edit">✎ קבלה, מכתב ונוסח</button>
+      <button type="button" class="btn small-btn" data-cc="rc-issue">🧾 ${h(t('rcCampBtn'))}</button></p>`;
+  return tile('📞', 'קו טלפוני', phone) + tile('🌐', 'דף באתר', site) + tile('📧', 'קבלות במייל', rc);
+}
+
+function wireConsole(main, c) {
+  const box = $('#camp-console', main);
+  if (!box) return;
+  const err = (e) => ui.toast(ui.friendlyError(e), 'error');
+  let S = null;
+  let web = null;
+  const draw = () => { box.innerHTML = consoleHtml(c, S, web); };
+  const load = () => Promise.all([
+    import('./campx.js').then(async (m) => { await m.loadSettings(true); S = m.settingsOf(c); }),
+    import('./webcamp.js').then(async (m) => { web = (await m.webInfo(c.name)) || {}; }),
+  ]).then(draw).catch(err);
+  load();
+  const showList = (title, l) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'sheet';
+    dlg.innerHTML = `<h3>${h(title)}</h3><div class="list">${l.map((d) => donationRow(d)).join('')}</div>
+      <div class="dialog-actions"><button type="button" class="btn" data-x>סגור</button></div>`;
+    document.body.append(dlg);
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.querySelector('[data-x]').onclick = () => dlg.close();
+    dlg.addEventListener('click', (e) => { const r = e.target.closest('.don-row'); if (r) { dlg.close(); openDonationForm(state.donations.find((d) => String(d.donation_id) === r.dataset.id)); } });
+    dlg.showModal();
+  };
+  box.onchange = async (e) => {
+    const sel = e.target.closest('[data-cc="mode"]');
+    if (!sel) return;
+    if (sel.value === 'live' && !confirm(`מעכשיו הקבלות של "${c.name}" יישלחו לתורמים עצמם. להמשיך?`)) { sel.value = S?.auto_mode || ''; return; }
+    sel.disabled = true;
+    try { const m = await import('./campx.js'); await m.patchSettings(c, { auto_mode: sel.value }); ui.toast('✓ נשמר'); await load(); } catch (x) { err(x); sel.disabled = false; }
+  };
+  box.onclick = async (e) => {
+    const b = e.target.closest('button[data-cc]');
+    if (!b) return;
+    const k = b.dataset.cc;
+    if (k === 'phone-list') showList(`📞 ${c.name} — תרומות מהקו`, c.list.filter(viaPhone));
+    else if (k === 'web-list') showList(`🌐 ${c.name} — תרומות מהאתר`, c.list.filter(viaWeb));
+    else if (k === 'web') import('./webcamp.js').then((m) => m.openWebCampaign(c, (x) => { ui.toast(x); load(); })).catch(err);
+    else if (k === 'rc-issue') openReceipts({ kind: 'campaign', campaign: c.name });
+    else if (k === 'rc-edit') import('./campx.js').then((m) => m.openCampSettings(c, { toast: (x) => ui.toast(x), after: () => load(), open: 'receipt' })).catch(err);
+    else if (k === 'phone-edit') {
+      const v = prompt('מספר הקו הטלפוני של הקמפיין (לתצוגה בלבד):', S?.phone_line || '');
+      if (v === null) return;
+      try { const m = await import('./campx.js'); await m.patchSettings(c, { phone_line: v.trim() }); ui.toast('✓ נשמר'); await load(); } catch (x) { err(x); }
+    }
+  };
 }
 
 // ---------- ווער האט נאך נישט געגעבן (און האט יא געגעבן פאר א יאר) ----------
