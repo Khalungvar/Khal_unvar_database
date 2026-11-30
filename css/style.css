@@ -2891,3 +2891,6 @@ body.tm-open #app-view { visibility: hidden; }
   .tm-cgrid { grid-template-columns: 1fr 1fr; }
   .tm-sm { display: none; }
 }
+.tm-lang { display: inline-flex; border: 1px solid rgba(255,255,255,.45); border-radius: 8px; overflow: hidden; }
+.tm-lang button { font: inherit; font-size: .85rem; padding: 4px 9px; border: 0; background: transparent; color: var(--accent-ink); cursor: pointer; }
+.tm-lang button.on { background: var(--gold-soft); color: var(--accent); font-weight: 700; }
