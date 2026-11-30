@@ -233,7 +233,21 @@ function showSaveState() {
 }
 
 // ---------- דער הויפט-בלאט ----------
+// מכתבים שמוצמדים לקמפיין (מכתב לקבלה) — לא ברשימה הכללית; נמצאים במסוף הקמפיין
+let campLetters = null; // Map id → שם הקמפיין
+function loadCampLetters(main) {
+  import('./campx.js').then(async (m) => {
+    const set = await m.loadSettings();
+    const map = new Map();
+    set.forEach((v, k) => { if (v && v.receipt_letter) map.set(String(v.receipt_letter), k); });
+    const changed = !campLetters || campLetters.size !== map.size || [...map.keys()].some((k) => !campLetters.has(k));
+    campLetters = map;
+    if (changed && main.isConnected) renderHome(main);
+  }).catch(() => {});
+}
 function renderHome(main) {
+  loadCampLetters(main);
+  const isCamp = (x) => Boolean(campLetters?.has(String(x.template_id)));
   const who = (x) => { const e = String(x.created_by || ''); return e.split('@')[0]; };
   const card = (x) => {
     const m = metaOf(x);
@@ -260,10 +274,12 @@ function renderHome(main) {
     ${[['public', '🌐', 'mxPublicSaved'], ['private', '🔒', 'mxPrivateSaved']].map(([vis, ico, title]) => `<section class="mx-saved">
       <h3>${ico} ${h(t(title))}</h3>
       <div class="mx-cols">${KINDS.map(([k, kico, lbl]) => {
-        const list = templatesOf(k).filter((x) => (metaOf(x).visibility === 'private') === (vis === 'private'));
+        const list = templatesOf(k).filter((x) => !isCamp(x) && (metaOf(x).visibility === 'private') === (vis === 'private'));
         return `<div class="mx-col"><h4>${kico} ${h(t(lbl))}</h4>
           <div class="mx-list">${list.map(card).join('') || `<p class="muted small">${h(t('mxNone'))}</p>`}</div></div>`;
-      }).join('')}</div></section>`).join('')}`;
+      }).join('')}</div></section>`).join('')}
+    ${(() => { const cl = templatesOf('ltr').filter(isCamp); return cl.length ? `<details class="mx-saved mx-camp-letters"><summary>📌 מכתבי קבלה של קמפיינים (${cl.length}) — נבחרים במסוף של כל קמפיין</summary>
+      <div class="mx-list">${cl.map((x) => card(x).replace('<div class="mx-card-name">', `<div class="muted small">🎯 ${h(campLetters.get(String(x.template_id)))}</div><div class="mx-card-name">`)).join('')}</div></details>` : ''; })()}`;
   $('#mx-pending-x', main)?.addEventListener('click', () => { pending = null; pendingList = ''; renderHome(main); });
   $$('[data-new]', main).forEach((b) => { b.onclick = () => createNew(b.dataset.new); });
   $$('[data-match]', main).forEach((b) => { b.onclick = () => pickLetter(b.dataset.match); });
