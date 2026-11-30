@@ -2294,6 +2294,7 @@ function start() {
   // אחרי שעה הכניסה פגה: מציגים חלון קטן עם כפתור, ולחיצה אחת מחדשת בלי לבחור חשבון שוב
   setOnExpire(async () => {
     if ($('#app-view').hidden) return;
+    if (document.body.classList.contains('tm-open')) return; // מסוף הגבאי מחדש לבד ברגע פנוי
     const go = await choose(t('sessionTitle'), t('sessionText'), [['go', t('sessionContinue'), true]]);
     if (go) {
       try { await requestToken(''); } catch (err) { toast(friendlyError(err), 'error'); }
