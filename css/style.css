@@ -2812,3 +2812,82 @@ select.need-fill, input.need-fill { outline: 2px solid #c0392b; outline-offset: 
 .dk-t td.num { text-align: left; white-space: nowrap; }
 @media (max-width: 760px) { .dk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mx-camp-letters summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
+
+/* 💳 מסוף הגבאי (terminal.js) — מסך מלא בלי גלילה: שורה עליונה · תוכן · 5 לשוניות */
+body.tm-open { overflow: hidden; }
+body.tm-open #app-view { visibility: hidden; }
+.tm-root { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: var(--ink); height: 100dvh; }
+.tm-frame { height: 100%; max-width: 1400px; margin: 0 auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.tm-head { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--accent); color: var(--accent-ink); flex-wrap: nowrap; min-width: 0; }
+.tm-title { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; }
+.tm-tot { font-size: 1.4rem; font-weight: 800; color: var(--gold-soft); }
+.tm-sm { font-size: .82rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-net { font-size: .85rem; white-space: nowrap; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.15); color: var(--accent-ink) !important; }
+.tm-net.off { color: var(--danger) !important; }
+.tm-net.off { background: #ffd7d3; color: var(--danger); font-weight: 700; }
+.tm-x { background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.tm-body { min-height: 0; padding: 10px 12px; overflow: hidden; }
+.tm-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+.tm-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font: inherit; font-size: .95rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+.tm-nav button span { font-size: 1.35rem; line-height: 1; }
+.tm-nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* ➕ תרומה חדשה: 3 עמודות */
+.tm-new { height: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
+.tm-col { min-height: 0; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; overflow: hidden; }
+.tm-lbl { margin: 0; font-weight: 700; color: var(--accent); }
+.tm-lbl.small { font-size: .9rem; }
+.tm-in { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.tm-res { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.tm-r { text-align: start; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font: inherit; cursor: pointer; color: var(--ink); }
+.tm-r small, .tm-who small, .tm-lm small { color: var(--muted); }
+.tm-who { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--gold); border-radius: 12px; background: var(--gold-soft); }
+.tm-wn { font-size: 1.3rem; }
+.tm-fact { font-size: 1rem; }
+.tm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tm-b { font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.tm-b.ghost { background: transparent; color: var(--accent); }
+.tm-b.sm { padding: 6px 10px; font-size: .9rem; }
+.tm-b.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.tm-amt { font-size: 2.3rem; font-weight: 800; text-align: center; color: var(--accent); line-height: 1.1; }
+.tm-quick, .tm-tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tm-tiers { grid-template-columns: repeat(2, 1fr); overflow: auto; max-height: 30%; }
+.tm-quick button, .tm-tiers button { font: inherit; font-weight: 700; padding: 8px 4px; border: 1px solid var(--gold); border-radius: 10px; background: var(--bg); cursor: pointer; color: var(--ink); display: flex; flex-direction: column; align-items: center; }
+.tm-tiers button.on { background: var(--gold); }
+.tm-pad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 6px; }
+.tm-pad button { font: inherit; font-size: 1.5rem; font-weight: 700; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; color: var(--ink); min-height: 42px; }
+.tm-pad button:active, .tm-quick button:active { background: var(--gold-soft); }
+.tm-meth { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.tm-meth button { font: inherit; font-weight: 700; padding: 11px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; color: var(--ink); }
+.tm-meth button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tm-seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tm-seg button { font: inherit; font-size: .9rem; padding: 8px 2px; border: 0; border-inline-start: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); }
+.tm-seg button:first-child { border-inline-start: 0; }
+.tm-seg button.on { background: var(--gold); font-weight: 700; }
+.tm-col .spacer { flex: 1; }
+.tm-go { font: inherit; font-size: 1.3rem; font-weight: 800; padding: 16px; border: 0; border-radius: 14px; background: #2f7d32; color: #fff; cursor: pointer; }
+.tm-go.sm { font-size: 1.05rem; padding: 12px 20px; }
+.tm-go:disabled { opacity: .45; cursor: default; }
+/* רשימות: רק הרשימה נגללת */
+.tm-listwrap { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.tm-listwrap > .tm-row .tm-in { max-width: 420px; }
+.tm-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.tm-li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.tm-li.pend { border-style: dashed; opacity: .8; }
+.tm-lm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tm-lm b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-la { font-weight: 800; font-size: 1.1rem; min-width: 80px; text-align: center; }
+.tm-acts { display: flex; gap: 6px; align-items: center; }
+.tm-rc { font-size: .8rem; color: var(--muted); }
+.tm-pl { color: var(--danger); font-weight: 700; }
+/* 👤 איש קשר חדש */
+.tm-cform { height: 100%; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.tm-cgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
+.tm-cgrid label, .tm-eform label { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; font-weight: 600; }
+.tm-dlg { width: min(560px, 94vw); border: 1px solid var(--gold); border-radius: 14px; padding: 16px; }
+.tm-dlg h3 { margin-top: 0; }
+.tm-eform { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 900px) {
+  .tm-new { grid-template-columns: 1fr 1fr; overflow: auto; }
+  .tm-cgrid { grid-template-columns: 1fr 1fr; }
+  .tm-sm { display: none; }
+}
