@@ -2816,7 +2816,7 @@ select.need-fill, input.need-fill { outline: 2px solid #c0392b; outline-offset: 
 /* 💳 מסוף הגבאי (terminal.js) — מסך מלא בלי גלילה: שורה עליונה · תוכן · 5 לשוניות */
 body.tm-open { overflow: hidden; }
 body.tm-open #app-view { visibility: hidden; }
-.tm-root { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: var(--ink); height: 100dvh; }
+.tm-root { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: var(--ink); }
 .tm-frame { height: 100%; max-width: 1400px; margin: 0 auto; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
 .tm-head { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--accent); color: var(--accent-ink); flex-wrap: nowrap; min-width: 0; }
 .tm-title { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; }
@@ -2857,7 +2857,7 @@ body.tm-open #app-view { visibility: hidden; }
 .tm-pad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 6px; }
 .tm-pad button { font: inherit; font-size: 1.5rem; font-weight: 700; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; color: var(--ink); min-height: 42px; }
 .tm-pad button:active, .tm-quick button:active { background: var(--gold-soft); }
-.tm-meth { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.tm-meth { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tm-meth button { font: inherit; font-weight: 700; padding: 11px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; color: var(--ink); }
 .tm-meth button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .tm-seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -2915,3 +2915,38 @@ body.tm-open #app-view { visibility: hidden; }
 .tm-dlg form[data-rcf] { display: flex; flex-direction: column; gap: 10px; }
 .tm-other summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
 .tm-other .tm-row { margin-top: 6px; }
+
+/* מסוף: עמודה 3 קבועה (כרטיס בפנים), קרנות צדקה, צילום, חיפוש */
+.tm-c3 { gap: 8px; }
+.tm-c3in { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.tm-stack { display: flex; flex-direction: column; gap: 8px; }
+.tm-cardbox { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px dashed var(--gold); border-radius: 12px; background: #fff; }
+.tm-cardbox[hidden] { display: none; }
+.tm-cardbox > label { display: flex; flex-direction: column; gap: 2px; font-size: .9rem; font-weight: 600; }
+.tm-cardbox .tm-if { height: 44px; }
+.tm-cardbox .tm-in { padding: 8px 10px; }
+.tm-funds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.tm-funds button { font: inherit; font-size: .88rem; font-weight: 700; padding: 8px 2px; border: 1px solid var(--gold); border-radius: 9px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.tm-funds button.on { background: var(--gold); }
+.tm-nowrap { flex-wrap: nowrap; }
+.tm-nowrap .tm-in { flex: 1; min-width: 0; }
+.tm-cam { white-space: nowrap; }
+.tm-link { align-self: center; background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: .88rem; cursor: pointer; padding: 2px; }
+.tm-go.card { background: #1f5fa8; }
+.tm-why { color: var(--muted); }
+/* כשהמקלדת של הטאבלט פתוחה: רק העמודות מתכווצות */
+@media (max-height: 620px) {
+  .tm-body { padding-top: 6px; padding-bottom: 6px; }
+  .tm-col { padding: 7px; gap: 5px; }
+  .tm-amt { font-size: 1.6rem; }
+  .tm-pad { gap: 4px; }
+  .tm-pad button { min-height: 0; font-size: 1.2rem; }
+  .tm-quick button, .tm-tiers button { padding: 4px 2px; }
+  .tm-who { padding: 6px; gap: 3px; }
+  .tm-go { padding: 10px; font-size: 1.1rem; }
+  .tm-meth button { padding: 7px 4px; }
+  .tm-lbl.small { display: none; }
+}
+@media (max-height: 460px) {
+  .tm-quick, .tm-tiers, .tm-col > .tm-lbl { display: none; }
+}
