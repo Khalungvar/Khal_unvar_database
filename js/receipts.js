@@ -2050,6 +2050,42 @@ async function arRun({ manual = false } = {}) {
     if (bar) { bar.innerHTML = arBarHtml(); wireArBar(bar.parentElement); }
   }
 }
+/** 📧 קבלה במייל לתרומה אחת (מסוף הגבאי) — גם אם כבר יצאה קבלה אוטומטית.
+ *  יש כבר קבלה על התרומה: אותו סכום ואותו תורם → אותה קבלה נשלחת שוב; השתנו → הישנה מבוטלת (מנהל) ויוצאת חדשה.
+ *  נרשם ביומן AutoReceipts כ-sent, כך שהשליחה האוטומטית לא תשלח שוב. */
+export async function emailDonationReceipt(d, to) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to || '').trim())) throw new Error('כתובת אימייל לא תקינה');
+  if (!isTrue(d.is_paid)) throw new Error('על הבטחה שעוד לא שולמה אין קבלה');
+  await loadSettings().catch(() => null);
+  if (needsGmail() && !hasGmailScope()) throw new Error('השליחה מוגדרת "מהמייל שלי" — צריך office@');
+  const id = String(d.donation_id);
+  const name = d.contact_id ? '' : String(d.donor_name || '').trim();
+  const c = { kind: 'receipt', org: effectiveOrg(d), contact_id: d.contact_id || '', donor_name: name, ids: [id], amount: Number(d.amount_usd) || 0, period: '', list: [d] };
+  const det = orgDetailsOf(c.org);
+  if (!det || !det.legal_name) throw new Error(`חסרים פרטי מוסד לקבלה: ${c.org}`);
+  const old = state.receipts.find((r) => !isTrue(r.void) && (r.kind === 'receipt' || r.kind === 'campaign') && String(r.donation_ids || '').split(',').includes(id));
+  if (old) {
+    const changed = Number(old.amount) !== c.amount || String(old.contact_id || '') !== String(c.contact_id || '') || String(old.donation_ids) !== id || old.kind !== 'receipt';
+    if (changed) {
+      if (!state.isAdmin) throw new Error(`כבר יש קבלה ${old.receipt_no} שלא מתאימה לתרומה — רק מנהל יכול לבטל אותה ולהנפיק חדשה`);
+      await voidReceipt(old.receipt_no);
+      old.void = true;
+    }
+  }
+  const [x] = await issueDocs([issueOf(c)]);
+  const full = { ...c, receipt_no: x.receipt_no, issued_at: x.issued_at, reprint: x.reprint, meta: x.meta };
+  const ct = c.contact_id ? ui.contactById(c.contact_id) : null;
+  const synth = ct || { contact_id: '', first_name_en: name, last_name_en: '', first_name_he: name, email: to };
+  const m = mailContent(full);
+  const b64 = await receiptPdf(full, campaignLetter(d.campaign), { ct: synth });
+  const { html, inline } = emailLayout(c.org, m.html, [], '', { banner: m.banner });
+  const r = await sendJobs([{ to: String(to).trim(), contact_id: c.contact_id, subject: m.subject, html, text: m.text, inline, kind: 'receipt', org: c.org, fromName: m.fromName,
+    attachments: [{ name: `${x.receipt_no}.pdf`, mime: 'application/pdf', b64 }] }], { fromName: m.fromName });
+  if (r.errors) throw new Error('המייל לא יצא');
+  try { await arTab(AR_LOG, AR_HEAD); await appendRow(AR_LOG, [nowStamp(), id, 'sent', x.receipt_no, String(to).trim(), state.email, 'ידני מהמסוף']); } catch { /* היומן לא קריטי */ }
+  return { no: x.receipt_no, reprint: !!x.reprint };
+}
+
 /** מתחיל את הבדיקה ברקע (נקרא אחרי הכניסה, לכל גבאי) */
 export function startAutoReceipts() {
   if (arTimer || !state.isAllowed) return;
