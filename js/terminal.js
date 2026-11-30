@@ -1,5 +1,5 @@
 // 💳 מסוף הגבאי — מסך מלא בלי גלילה (טאבלט לרוחב / מחשב), לקמפיין אחד.
-//   שורה עליונה: שם הקמפיין · סכומים בקטן · מצב החיבור.  שורה תחתונה: 5 לשוניות.
+//   שורה עליונה: שם הקמפיין · סכומים בקטן · מצב החיבור.  מתחתיה: 5 לשוניות.
 //   ➕ תרומה חדשה · 🧾 קבלות ותיקונים · 🤝 הבטחות · ⏳ מי עוד לא תרם · 👤 איש קשר חדש
 //   בלי אינטרנט: התרומה נשמרת בטאבלט (localStorage) ועולה לבד כשהחיבור חוזר.
 //   פתיחה: מתוך מסוף הקמפיין, או ישר בקישור ungvar.org/login/?go=terminal&c=<שם הקמפיין> (מצב טאבלט — בלי יציאה לאתר).
@@ -10,7 +10,9 @@ import { escapeHtml as h, isTrue } from './util.js';
 import { todayIso, toHebrew, formatHebrew, yearFromLabel } from './hebdate.js';
 import { money } from './donations.js';
 import { campaignOrg } from './scope.js';
-import { settingsOf, loadSettings, invitesOf } from './campx.js';
+import { settingsOf, loadSettings, invitesOf, addInvite } from './campx.js';
+import { CONFIG } from './config.js';
+import { currentToken } from './google.js';
 import { allCampaigns } from './campaigns.js';
 import { getLang } from './i18n.js';
 
@@ -20,7 +22,7 @@ const T = {
   he: { new: 'תרומה חדשה', list: 'קבלות ותיקונים', pledges: 'הבטחות', notyet: 'מי עוד לא תרם', contact: 'איש קשר חדש',
     cash: 'מזומן', checks: "צ'קים", card: 'אשראי', openPl: 'הבטחות פתוחות', online: '🟢 מחובר', offline: '🔴 אין חיבור', waiting: 'ממתינות', close: '✕ סגירה',
     who: '1 · מי התורם?', amount: '2 · סכום', orTier: ' / זכות', pay: '3 · תשלום', search: '🔍 שם או טלפון', typeName: 'מקלידים שם או טלפון…', notFound: 'לא נמצא',
-    lastYear: 'שנה שעברה', notGiven: 'לא תרם', thisYear: 'השנה', notYetGiven: 'עוד לא תרם', sameAs: 'כמו שנה שעברה', other: '✕ תורם אחר',
+    lastYear: 'שנה שעברה', notGiven: 'לא תרם', thisYear: 'השנה', notYetGiven: 'עוד לא תרם', sameAs: 'כמו בפעם הקודמת', other: '✕ תורם אחר',
     nameOnly: 'שם בלבד', nameOnlyNote: 'שם בלבד — לא באנשי הקשר', newContact: '👤 איש קשר חדש', checkNo: "מספר צ'ק", note: '📝 הערה (לא חובה)', onScreen: '📺 על המסך',
     dispName: 'השם שיוצג על המסך', record: 'לרשום', recording: 'רושם…', recorded: 'נרשם', savedOffline: '💾 נשמר בטאבלט (אין חיבור) — יעלה לבד', allUp: '✅ כל התרומות שנשמרו בטאבלט עלו',
     searchDon: '🔍 חיפוש בתרומות', donations: 'תרומות', pending: '⏳ ממתין לחיבור', receipt: '📧 קבלה', fix: '✏ תיקון', noDon: 'אין עדיין תרומות',
@@ -30,14 +32,22 @@ const T = {
     fPhone: 'טלפון', fEmail: 'אימייל', fAddr: 'כתובת', fCity: 'עיר', fState: 'מדינה', fZip: 'מיקוד', saveGo: '✓ לשמור ולעבור לתרומה', saving: 'שומר…', needName: 'צריך שם פרטי ושם משפחה', contactSaved: '👤 איש הקשר נשמר',
     editT: '✏ תיקון תרומה', amountUsd: 'סכום ($)', method: 'אופן תשלום', shownName: 'שם שיוצג (אם "שם אחר")', histNote: 'כל שינוי נשמר בהיסטוריה. אם כבר יצאה קבלה ושינית סכום — שלחו קבלה מחדש (📧).',
     cancelDon: '🗑 ביטול התרומה', closeB: 'סגירה', save: '✓ שמירה', saved: '✓ נשמר', cancelQ: 'לבטל את התרומה של', canceled: '🗑 בוטל',
-    payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם', sendNow: 'לשלוח עכשיו קבלה במייל?',
+    payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם',
     rcT: '📧 קבלה במייל', noRcPledge: 'על הבטחה שעוד לא שולמה אין קבלה — קודם "✓ שולם"', hasRc: 'כבר יש קבלה מס\'', otherAmt: 'בסכום אחר: היא תבוטל ותצא קבלה חדשה', resend: 'היא תישלח שוב',
     toEmail: 'לאיזה אימייל?', send: '📧 לשלוח', sending: 'שולח…', rcSent: 'נשלחה ל-', rcWord: 'קבלה',
+    s_amt: 'סכום', s_name: 'א-ב', s_date: 'תאריך', zech: 'זכויות', lastGave: 'תרם לאחרונה', notInYears: 'לא תרם ב',
+    cardT: '💳 חיוב כרטיס', cardNo: 'מספר כרטיס', exp: 'תוקף (MM/YY)', zip: 'מיקוד (לא חובה)', charge: '💳 לחייב', charging: 'מחייב…', cardOk: '✅ חויב',
+    otherDev: 'נסלק כבר במכשיר אחר? רק לרשום', last4: '4 ספרות אחרונות', justRec: '✓ רק לרשום', cardLoading: 'טוען את שדות הכרטיס…',
+    e_declined: 'הכרטיס נדחה', 'e_need-card': 'חסר מספר כרטיס או CVV', 'e_bad-exp': 'תוקף לא תקין (MM/YY)', 'e_bad-amount': 'סכום לא תקין', 'e_not-ready': 'הסליקה עוד לא מוגדרת בשרת',
+    'e_not-allowed': 'אין הרשאה לחייב', e_offline: 'אין חיבור — אי אפשר לחייב כרטיס עכשיו', e_busy: 'החיוב כבר בתהליך — חכו רגע', e_gateway: 'תקלה בחיבור לסליקה',
+    rcAsk: '📧 קבלה', rcTo: 'לשלוח קבלה לאימייל הזה?', rcYes: '✓ נכון — לשלוח קבלה', rcNo: 'לא לשלוח קבלה', noEmail: 'אין אימייל — להוסיף אימייל לקבלה:',
+    saveSend: '✓ לשמור ולשלוח', sureNo: 'בטוח לא לשלוח קבלה?', badEmail: 'האימייל לא תקין', didYouMean: 'אולי התכוונת ל:', fixIt: 'כן, לתקן', sendAnyway: 'לשלוח בכל זאת',
+    emailUpd: '✉ האימייל עודכן אצל', nameOnlyRc: 'שם בלבד: האימייל ישמש רק לקבלה הזו', rcOffline: 'קבלה — אפשר לשלוח מ"קבלות ותיקונים" כשיחזור החיבור',
     d_normal: 'רגיל', d_anon: 'אנונימי', d_name: 'שם אחר', d_hide: 'לא להציג', nameOnlyBtn: 'שם בלבד' },
   yi: { new: 'נייע נדבה', list: 'קבלות און תיקונים', pledges: 'הבטחות', notyet: 'ווער האט נאך נישט געגעבן', contact: 'נייער קאנטאקט',
     cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן',
     who: '1 · ווער איז דער נדבן?', amount: '2 · סכום', orTier: ' / זכות', pay: '3 · באצאלן', search: '🔍 נאמען אדער טעלעפאן', typeName: 'שרייבט א נאמען אדער טעלעפאן…', notFound: 'נישט געטראפן',
-    lastYear: 'פארעם יאר', notGiven: 'נישט געגעבן', thisYear: 'היי יאר', notYetGiven: 'נאך נישט געגעבן', sameAs: 'ווי פארעם יאר', other: '✕ אן אנדערער',
+    lastYear: 'פארעם יאר', notGiven: 'נישט געגעבן', thisYear: 'היי יאר', notYetGiven: 'נאך נישט געגעבן', sameAs: 'ווי לעצטע מאל', other: '✕ אן אנדערער',
     nameOnly: 'נאר א נאמען', nameOnlyNote: 'נאר א נאמען — נישט אין די קאנטאקטן', newContact: '👤 נייער קאנטאקט', checkNo: 'טשעק נומער', note: '📝 באמערקונג (נישט נויטיג)', onScreen: '📺 אויפן סקרין',
     dispName: 'דער נאמען וואס ווערט געוויזן', record: 'פארשרייבן', recording: 'שרייבט…', recorded: 'פארשריבן', savedOffline: '💾 געהאלטן אינעם טאבלעט (נישט פארבונדן) — וועט ארויפגיין אליין', allUp: '✅ אלע נדבות פונעם טאבלעט זענען ארויף',
     searchDon: '🔍 זוכן אין די נדבות', donations: 'נדבות', pending: '⏳ ווארט אויף פארבינדונג', receipt: '📧 קבלה', fix: '✏ פאררעכטן', noDon: 'נאך קיין נדבות',
@@ -47,14 +57,22 @@ const T = {
     fPhone: 'טעלעפאן', fEmail: 'אימעיל', fAddr: 'אדרעס', fCity: 'שטאט', fState: 'סטעיט', fZip: 'זיפ', saveGo: '✓ אפהיטן און גיין צו דער נדבה', saving: 'היט אפ…', needName: 'מ\'דארף א ערשטן נאמען און א פאמיליע', contactSaved: '👤 דער קאנטאקט איז אפגעהיטן',
     editT: '✏ פאררעכטן א נדבה', amountUsd: 'סכום ($)', method: 'ווי באצאלט', shownName: 'נאמען אויפן סקרין (ביי "אן אנדער נאמען")', histNote: 'יעדע ענדערונג ווערט פארשריבן. אויב א קבלה איז שוין ארויס און דער סכום האט זיך געטוישט — שיקט א נייע קבלה (📧).',
     cancelDon: '🗑 בטל\'ן די נדבה', closeB: 'צומאכן', save: '✓ אפהיטן', saved: '✓ אפגעהיטן', cancelQ: 'בטל\'ן די נדבה פון', canceled: '🗑 בטל געמאכט',
-    payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט', sendNow: 'שיקן יעצט א קבלה אין אימעיל?',
+    payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט',
     rcT: '📧 קבלה אין אימעיל', noRcPledge: 'אויף א הבטחה וואס איז נאך נישט באצאלט איז נישטא קיין קבלה — ערשט "✓ באצאלט"', hasRc: 'ס\'איז שוין דא קבלה נומ\'', otherAmt: 'אויף אן אנדער סכום: זי וועט בטל ווערן און א נייע קבלה גייט ארויס', resend: 'זי וועט נאכאמאל געשיקט ווערן',
     toEmail: 'צו וועלכע אימעיל?', send: '📧 שיקן', sending: 'שיקט…', rcSent: 'געשיקט צו', rcWord: 'קבלה',
+    s_amt: 'סכום', s_name: 'א-ב', s_date: 'דאטום', zech: 'זכותים', lastGave: 'לעצטע מאל געגעבן', notInYears: 'נישט געגעבן אין',
+    cardT: '💳 קרעדיט קארד', cardNo: 'קארד נומער', exp: 'ביז (MM/YY)', zip: 'זיפ (נישט נויטיג)', charge: '💳 טשארדזשן', charging: 'טשארדזשט…', cardOk: '✅ געטשארדזשט',
+    otherDev: 'שוין געטשארדזשט אויף אן אנדער מאשין? נאר פארשרייבן', last4: 'לעצטע 4 ציפערן', justRec: '✓ נאר פארשרייבן', cardLoading: 'לאדט די קארד פעלדער…',
+    e_declined: 'די קארד איז אפגעווארפן', 'e_need-card': 'פעלט די קארד נומער אדער CVV', 'e_bad-exp': 'נישט ריכטיג (MM/YY)', 'e_bad-amount': 'נישט ריכטיגער סכום', 'e_not-ready': 'דער טשארדזש איז נאך נישט איינגעשטעלט',
+    'e_not-allowed': 'קיין רשות צו טשארדזשן', e_offline: 'נישט פארבונדן — מ\'קען יעצט נישט טשארדזשן', e_busy: 'דער טשארדזש גייט שוין — ווארט א רגע', e_gateway: 'א פראבלעם מיט דער פארבינדונג',
+    rcAsk: '📧 קבלה', rcTo: 'שיקן די קבלה צו דעם אימעיל?', rcYes: '✓ ריכטיג — שיקן קבלה', rcNo: 'נישט שיקן קיין קבלה', noEmail: 'קיין אימעיל — צולייגן אן אימעיל פאר דער קבלה:',
+    saveSend: '✓ אפהיטן און שיקן', sureNo: 'זיכער נישט שיקן קיין קבלה?', badEmail: 'דער אימעיל איז נישט ריכטיג', didYouMean: 'אפשר האט איר געמיינט:', fixIt: 'יא, פאררעכטן', sendAnyway: 'שיקן סיי ווי',
+    emailUpd: '✉ דער אימעיל איז דערהיינטיגט ביי', nameOnlyRc: 'נאר א נאמען: דער אימעיל איז נאר פאר די קבלה', rcOffline: 'קבלה — מ\'קען שיקן פון "קבלות און תיקונים" ווען עס איז פארבונדן',
     d_normal: 'געווענליך', d_anon: 'אנאנים', d_name: 'אן אנדער נאמען', d_hide: 'נישט ווייזן', nameOnlyBtn: 'נאר א נאמען' },
   en: { new: 'New donation', list: 'Receipts & fixes', pledges: 'Pledges', notyet: "Haven't given yet", contact: 'New contact',
     cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close',
     who: '1 · Who is the donor?', amount: '2 · Amount', orTier: ' / Sponsorship', pay: '3 · Payment', search: '🔍 Name or phone', typeName: 'Type a name or phone…', notFound: 'Not found',
-    lastYear: 'Last year', notGiven: 'did not give', thisYear: 'This year', notYetGiven: 'not yet', sameAs: 'Same as last year', other: '✕ Other donor',
+    lastYear: 'Last year', notGiven: 'did not give', thisYear: 'This year', notYetGiven: 'not yet', sameAs: 'Same as last time', other: '✕ Other donor',
     nameOnly: 'Name only', nameOnlyNote: 'Name only — not in contacts', newContact: '👤 New contact', checkNo: 'Check number', note: '📝 Note (optional)', onScreen: '📺 On the screen',
     dispName: 'Name to show on the screen', record: 'Record', recording: 'Saving…', recorded: 'Recorded', savedOffline: '💾 Saved on the tablet (offline) — will upload by itself', allUp: '✅ All donations saved on the tablet were uploaded',
     searchDon: '🔍 Search donations', donations: 'donations', pending: '⏳ Waiting for connection', receipt: '📧 Receipt', fix: '✏ Fix', noDon: 'No donations yet',
@@ -64,9 +82,17 @@ const T = {
     fPhone: 'Phone', fEmail: 'Email', fAddr: 'Address', fCity: 'City', fState: 'State', fZip: 'Zip', saveGo: '✓ Save and go to donation', saving: 'Saving…', needName: 'A first and last name are required', contactSaved: '👤 Contact saved',
     editT: '✏ Fix donation', amountUsd: 'Amount ($)', method: 'Payment method', shownName: 'Name shown (if "Other name")', histNote: 'Every change is kept in the history. If a receipt was already sent and you changed the amount — send a new receipt (📧).',
     cancelDon: '🗑 Cancel donation', closeB: 'Close', save: '✓ Save', saved: '✓ Saved', cancelQ: 'Cancel the donation of', canceled: '🗑 Canceled',
-    payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid', sendNow: 'Send a receipt by email now?',
+    payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid',
     rcT: '📧 Email receipt', noRcPledge: 'An unpaid pledge has no receipt — first "✓ Paid"', hasRc: 'There is already receipt #', otherAmt: 'for a different amount: it will be voided and a new receipt issued', resend: 'it will be sent again',
     toEmail: 'To which email?', send: '📧 Send', sending: 'Sending…', rcSent: 'sent to', rcWord: 'Receipt',
+    s_amt: 'Amount', s_name: 'A-Z', s_date: 'Date', zech: 'Sponsorships', lastGave: 'Last gave', notInYears: 'did not give in',
+    cardT: '💳 Card charge', cardNo: 'Card number', exp: 'Exp. (MM/YY)', zip: 'Zip (optional)', charge: '💳 Charge', charging: 'Charging…', cardOk: '✅ Charged',
+    otherDev: 'Already charged on another device? Just record', last4: 'Last 4 digits', justRec: '✓ Just record', cardLoading: 'Loading card fields…',
+    e_declined: 'Card declined', 'e_need-card': 'Card number or CVV missing', 'e_bad-exp': 'Invalid expiration (MM/YY)', 'e_bad-amount': 'Invalid amount', 'e_not-ready': 'Card processing is not set up yet',
+    'e_not-allowed': 'Not allowed to charge', e_offline: 'Offline — a card cannot be charged now', e_busy: 'The charge is already in progress — wait a moment', e_gateway: 'Connection problem with the processor',
+    rcAsk: '📧 Receipt', rcTo: 'Send the receipt to this email?', rcYes: '✓ Correct — send receipt', rcNo: "Don't send a receipt", noEmail: 'No email — add an email for the receipt:',
+    saveSend: '✓ Save and send', sureNo: 'Are you sure — no receipt?', badEmail: 'The email is not valid', didYouMean: 'Did you mean:', fixIt: 'Yes, fix it', sendAnyway: 'Send anyway',
+    emailUpd: '✉ Email updated for', nameOnlyRc: 'Name only: the email is used just for this receipt', rcOffline: 'Receipt — can be sent from "Receipts & fixes" when back online',
     d_normal: 'Normal', d_anon: 'Anonymous', d_name: 'Other name', d_hide: "Don't show", nameOnlyBtn: 'Name only' },
 };
 const METH = { 'מזומן': { yi: 'קעש', en: 'Cash' }, "צ'ק": { yi: 'טשעק', en: 'Check' }, 'כרטיס אשראי': { yi: 'קרעדיט קארד', en: 'Credit card' }, 'הבטחה': { yi: 'הבטחה', en: 'Pledge' } };
@@ -100,6 +126,38 @@ const withDisp = (note, mode, name) => {
   const tag = mode === 'anon' ? '[anon]' : mode === 'hide' ? '[hide]' : mode === 'name' && name.trim() ? `[show:${name.trim().replace(/[[\]]/g, '')}]` : '';
   return [base, tag].filter(Boolean).join(' ');
 };
+// ---------- אימייל: בדיקה + שגיאות הקלדה נפוצות ----------
+const EMAIL_RE = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$/i;
+const DOM_FIX = { 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.cpm': 'gmail.com', 'gmai.com': 'gmail.com', 'gmial.com': 'gmail.com',
+  'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmil.com': 'gmail.com', 'yahoo.con': 'yahoo.com', 'yahoo.co': 'yahoo.com', 'yaho.com': 'yahoo.com',
+  'yahooo.com': 'yahoo.com', 'hotmail.con': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmial.com': 'hotmail.com', 'outlook.con': 'outlook.com', 'outlok.com': 'outlook.com',
+  'icloud.con': 'icloud.com', 'iclod.com': 'icloud.com', 'aol.con': 'aol.com', 'verizon.ent': 'verizon.net', 'optonline.ent': 'optonline.net' };
+const typoFix = (e) => {
+  const i = e.lastIndexOf('@'); if (i < 1) return '';
+  const u = e.slice(0, i); const dm = e.slice(i + 1).toLowerCase();
+  if (DOM_FIX[dm]) return `${u}@${DOM_FIX[dm]}`;
+  return /\.(con|cmo|ocm|comm|vom|xom)$/.test(dm) ? `${u}@${dm.replace(/\.(con|cmo|ocm|comm|vom|xom)$/, '.com')}` : '';
+};
+// ---------- השרת (guard) + iFields של Sola ----------
+async function guard(body) {
+  const r = await fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, token: currentToken() }) });
+  return r.json();
+}
+const IF_VERSIONS = ['2.15.2401.3101', '2.15.2309.2601', '2.14.2211.1101', '2.6.2006.0102'];
+let IF_VER = ''; let IF_KEY = null;
+function loadIfields() {
+  if (window.setAccount && IF_VER) return Promise.resolve(IF_VER);
+  return IF_VERSIONS.reduce((p, v) => p.catch(() => new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = `https://cdn.cardknox.com/ifields/${v}/ifields.min.js`;
+    sc.onload = () => { IF_VER = v; ok(v); }; sc.onerror = () => { sc.remove(); no(new Error('gateway')); };
+    document.head.append(sc);
+  })), Promise.reject(new Error('start')));
+}
+async function ifReady() {
+  if (IF_KEY === null) { const r = await guard({ action: 'tmCard', op: 'key' }); if (r.error) throw new Error(r.error); IF_KEY = r.pay && r.ifields ? r.ifields : ''; }
+  if (!IF_KEY) throw new Error('not-ready');
+  await loadIfields();
+}
 const dispLabel = (d) => { const x = dispOf(d); return x.mode === 'normal' ? '' : x.mode === 'name' ? `📺 ${x.name}` : `📺 ${dName(x.mode)}`; };
 
 export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
@@ -115,9 +173,36 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const methods = (S.methods && S.methods.length ? S.methods : ['מזומן', 'צ\'ק', 'כרטיס אשראי']).filter((m) => m !== PLEDGE);
   const tiers = (S.tiers || []).filter((x) => x.name);
   const quick = [18, 36, 54, 100, 180, 360, 500, 1000];
-  // הקמפיין של שנה שעברה (שנתי): אותה סדרה, השנה הקודמת שיש לה תרומות
-  const prev = c.kind === 'yearly' ? allCampaigns().filter((x) => x.kind === 'yearly' && x.series === c.series && yearFromLabel(x.year) < yearFromLabel(c.year))
-    .sort((a, b) => yearFromLabel(b.year) - yearFromLabel(a.year))[0] || null : null;
+  // תורמי הסדרה ב-N השנים האחרונות (הגדרת הקמפיין: years_back, ברירת מחדל 3) — התרומה האחרונה של כל אחד
+  const NB = Math.max(1, Number(S.years_back) || 3);
+  const Y = c.kind === 'yearly' ? yearFromLabel(c.year) : 0;
+  const pastY = new Map(c.kind === 'yearly' ? allCampaigns().filter((x) => x.kind === 'yearly' && x.series === c.series && yearFromLabel(x.year) < Y && yearFromLabel(x.year) >= Y - NB).map((x) => [x.name, x]) : []);
+  let lastMap = new Map(); // contact_id → { y, year, amt }
+  const buildLast = () => {
+    const m = new Map();
+    state.donations.forEach((d) => {
+      const p = pastY.get(d.campaign); if (!p || !d.contact_id || !(amt(d) > 0)) return;
+      const k = String(d.contact_id); const y = yearFromLabel(p.year); const o = m.get(k);
+      if (!o || y > o.y) m.set(k, { y, year: p.year, amt: amt(d) }); else if (y === o.y) o.amt += amt(d);
+    });
+    lastMap = m;
+  };
+  buildLast();
+  const lastOf = (cid) => lastMap.get(String(cid)) || null;
+  const lastTxt = (o) => `${L().lastGave}: ${money(o.amt)} (${o.year})`;
+  const loc = () => (LANG === 'en' ? 'en' : 'he');
+  // ---------- מיון הרשימות (נזכר בטאבלט לכל רשימה) ----------
+  const SK = 'tm-sort';
+  let SORT = {}; try { SORT = JSON.parse(localStorage.getItem(SK) || '{}') || {}; } catch { /* */ }
+  const SDEF = { list: { k: 'date', dir: -1 }, pledges: { k: 'date', dir: -1 }, notyet: { k: 'amt', dir: -1 } };
+  const sortOf = (tab) => SORT[tab] || SDEF[tab];
+  const sortBar = (tab, keys) => `<div class="tm-sort">${keys.map((k) => { const x = sortOf(tab); const on = x.k === k;
+    return `<button type="button" data-sort="${k}" class="${on ? 'on' : ''}">${h(L()[`s_${k}`])} <b>${on ? (x.dir < 0 ? '↓' : '↑') : '↕'}</b></button>`; }).join('')}</div>`;
+  const sorted = (tab, l, get) => {
+    const x = sortOf(tab);
+    const f = x.k === 'amt' ? (a, b) => get.amt(a) - get.amt(b) : x.k === 'name' ? (a, b) => String(get.name(a)).localeCompare(String(get.name(b)), loc()) : (a, b) => String(get.date(a)).localeCompare(String(get.date(b)));
+    return l.slice().sort((a, b) => x.dir * f(a, b) || String(get.name(a)).localeCompare(String(get.name(b)), loc()));
+  };
   let inv = [];
   invitesOf(c.name).then((r) => { inv = r || []; if (st.tab === 'notyet') drawBody(); }).catch(() => {});
 
@@ -132,6 +217,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const refresh = async () => {
     dirtyTabs.add('Donations'); dirtyTabs.add('Receipts');
     await loadAll();
+    buildLast();
     online = true;
   };
   const flush = async () => {
@@ -156,13 +242,12 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '' });
   const donorKey = (d) => (d.contact_id ? `c:${d.contact_id}` : `n:${String(d.donor_name || '').trim()}`);
   const labelOf = (d) => (d.contact_id ? nameOf(contactById(d.contact_id)) : String(d.donor_name || '').trim()) || '—';
-  const prevOf = (cid) => (prev ? sum(state.donations.filter((d) => d.campaign === prev.name && String(d.contact_id) === String(cid))) : 0);
   const nowOf = (cid) => mine().filter((d) => String(d.contact_id) === String(cid));
 
   const el = document.createElement('div');
   el.className = `tm-root${kiosk ? ' tm-kiosk' : ''}`;
   el.dir = LANG === 'en' ? 'ltr' : 'rtl'; el.lang = LANG;
-  el.innerHTML = '<div class="tm-frame"><header class="tm-head"></header><main class="tm-body"></main><nav class="tm-nav"></nav></div>';
+  el.innerHTML = '<div class="tm-frame"><header class="tm-head"></header><nav class="tm-nav"></nav><main class="tm-body"></main></div>';
   document.body.append(el);
   document.body.classList.add('tm-open');
   const headEl = $('.tm-head', el); const bodyEl = $('.tm-body', el); const navEl = $('.tm-nav', el);
@@ -184,7 +269,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       <span class="tm-lang">${[['he', 'עב'], ['yi', 'יי'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${n}</button>`).join('')}</span>
       ${kiosk ? '' : `<button type="button" class="tm-x" data-exit>${L().close}</button>`}`;
   }
-  // ---------- שורה תחתונה ----------
+  // ---------- הלשוניות (מתחת לשורה האדומה) ----------
   const TABS = [['new', '➕'], ['list', '🧾'], ['pledges', '🤝'], ['notyet', '⏳'], ['contact', '👤']];
   function drawNav() {
     navEl.innerHTML = TABS.map(([k, i]) => `<button type="button" data-tab="${k}" class="${st.tab === k ? 'on' : ''}"><span>${i}</span>${h(L()[k])}</button>`).join('');
@@ -201,26 +286,29 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       const n = `${nameOf(x)} ${x.first_name_en || ''} ${x.last_name_en || ''}`.toLowerCase();
       return q.toLowerCase().split(/\s+/).every((w) => n.includes(w));
     });
-    const score = (x) => (invIds.has(String(x.contact_id)) ? 2 : 0) + (prevOf(x.contact_id) ? 1 : 0);
-    return hit.sort((a, b) => score(b) - score(a)).slice(0, 30);
+    // שנתי: קודם מי שתרם לסדרה ב-N השנים האחרונות, אחר כך כל השאר. חד-פעמי: קודם המוזמנים. בכל קבוצה — לפי השם.
+    const grp = (x) => (c.kind === 'yearly' ? (lastOf(x.contact_id) ? 0 : 1) : (invIds.has(String(x.contact_id)) ? 0 : 1));
+    return hit.map((x) => [x, grp(x), nameOf(x)]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2], loc())).slice(0, 40).map((r) => r[0]);
   };
   function newHtml() {
     const a = Number(st.amt) || 0;
     const who = st.who ? nameOf(st.who) : st.ext;
-    const pv = st.who ? prevOf(st.who.contact_id) : 0;
+    const lo = st.who ? lastOf(st.who.contact_id) : null;
+    const pv = lo ? lo.amt : 0;
     const nw = st.who ? nowOf(st.who.contact_id) : [];
     const col1 = st.who ? `<div class="tm-who">
         <b class="tm-wn">${h(nameOf(st.who))}</b>
         <small><bdi>${h([st.who.address, st.who.city].filter(Boolean).join(', '))}</bdi>${phoneOf(st.who.contact_id) ? ` · <span dir="ltr">${h(phoneOf(st.who.contact_id))}</span>` : ''}</small>
-        ${prev ? `<div class="tm-fact">${L().lastYear} (<bdi>${h(prev.name)}</bdi>): <b>${pv ? money(pv) : L().notGiven}</b></div>` : ''}
+        ${c.kind === 'yearly' ? `<div class="tm-fact">${lo ? `${L().lastGave}: <b>${money(lo.amt)}</b> (<bdi>${h(lo.year)}</bdi>)` : `${L().notInYears} ${NB} ${LANG === 'en' ? 'years' : LANG === 'yi' ? 'יאר' : 'שנים'}`}</div>` : ''}
         <div class="tm-fact">${L().thisYear}: <b>${nw.length ? `${money(sum(nw))} (${nw.length})` : L().notYetGiven}</b></div>
         <div class="tm-row">${pv ? `<button type="button" class="tm-b" data-same="${pv}">${L().sameAs} · ${money(pv)}</button>` : ''}
           <button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
       : st.ext ? `<div class="tm-who"><b class="tm-wn">${h(st.ext)}</b><small>${L().nameOnlyNote}</small>
           <div class="tm-row"><button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
       : `<div class="tm-res">${results(st.q).map((x) => {
-          const p = prevOf(x.contact_id);
-          return `<button type="button" class="tm-r" data-id="${h(x.contact_id)}"><b>${h(nameOf(x))}</b> <small><bdi>${h([x.address, x.city].filter(Boolean).join(', '))}</bdi>${p ? ` · ${L().lastYear} ${money(p)}` : ''}</small></button>`;
+          const o = lastOf(x.contact_id); const nw = nowOf(x.contact_id);
+          return `<button type="button" class="tm-r${o ? ' gave' : ''}" data-id="${h(x.contact_id)}"><b>${h(nameOf(x))}</b> <small><bdi>${h([x.address, x.city].filter(Boolean).join(', '))}</bdi></small>
+            ${o || nw.length ? `<small class="tm-gv">${o ? `<bdi>${h(lastTxt(o))}</bdi>` : ''}${o && nw.length ? ' · ' : ''}${nw.length ? `<b>${L().thisYear}: ${money(sum(nw))}</b>` : ''}</small>` : ''}</button>`;
         }).join('') || `<p class="muted">${st.q.trim().length < 2 ? L().typeName : L().notFound}</p>`}</div>
         <div class="tm-row"><button type="button" class="tm-b ghost" data-tab="contact">${L().newContact}</button>
           ${st.q.trim() ? `<button type="button" class="tm-b ghost" data-ext>${L().nameOnlyBtn}: "${h(st.q.trim())}"</button>` : ''}</div>`;
@@ -228,11 +316,11 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       <section class="tm-col"><p class="tm-lbl">${L().who}</p>
         ${st.who || st.ext ? '' : `<input class="tm-in" data-q placeholder="${L().search}" value="${h(st.q)}" autocomplete="off">`}
         ${col1}</section>
-      <section class="tm-col"><p class="tm-lbl">${L().amount}${tiers.length ? L().orTier : ''}</p>
+      <section class="tm-col"><p class="tm-lbl">${L().amount}</p>
         <div class="tm-amt">${a ? money(a) : '$0'}</div>
-        ${tiers.length ? `<div class="tm-tiers">${tiers.map((x) => `<button type="button" data-tier="${h(x.id)}" class="${st.tier === x.id ? 'on' : ''}"><b>${h(x.name)}</b>${x.suggested ? `<small>${money(x.suggested)}</small>` : ''}</button>`).join('')}</div>`
-          : `<div class="tm-quick">${quick.map((v) => `<button type="button" data-qa="${v}">${v.toLocaleString()}</button>`).join('')}</div>`}
-        <div class="tm-pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '00'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div></section>
+        <div class="tm-pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '00'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>
+        <div class="tm-quick">${quick.map((v) => `<button type="button" data-qa="${v}" class="${!st.tier && a === v ? 'on' : ''}">${v.toLocaleString()}</button>`).join('')}</div>
+        ${tiers.length ? `<p class="tm-lbl small">${L().zech}</p><div class="tm-tiers">${tiers.map((x) => `<button type="button" data-tier="${h(x.id)}" class="${st.tier === x.id ? 'on' : ''}"><b>${h(x.name)}</b>${x.suggested ? `<small>${money(x.suggested)}</small>` : ''}</button>`).join('')}</div>` : ''}</section>
       <section class="tm-col"><p class="tm-lbl">${L().pay}</p>
         <div class="tm-meth">${[...methods, PLEDGE].map((m) => `<button type="button" data-m="${h(m)}" class="${st.method === m ? 'on' : ''}">${m === PLEDGE ? '🤝 ' : ''}${h(mLabel(m))}</button>`).join('')}</div>
         ${st.method === 'צ\'ק' ? `<input class="tm-in" data-chk placeholder="${L().checkNo}" value="${h(st.check)}" inputmode="numeric">` : ''}
@@ -255,37 +343,37 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const rowHtml = (d, acts) => `<div class="tm-li"><div class="tm-lm"><b>${h(labelOf(d))}</b>
       <small>${[h(String(d.date || '').slice(0, 10)), (isTrue(d.is_paid) ? h(mLabel(d.payment_method || '')) : `<span class="tm-pl">${L().pledge}</span>`) + (d.check_number ? ` #${h(d.check_number)}` : ''), h(d.payment_note || ''), h(dispLabel(d))].filter(Boolean).join(' · ')}</small></div>
       <span class="tm-la">${money(amt(d))}</span><div class="tm-acts">${acts}</div></div>`;
+  const DGET = { amt, name: labelOf, date: (d) => `${String(d.created_at || d.date || '')}#${String(d.donation_id).padStart(8, '0')}` };
   function listHtml() {
     const q = qGet();
-    const l = listFilter(mine().slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))));
-    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchDon}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().donations}</span></div>
+    const l = sorted('list', listFilter(mine()), DGET);
+    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchDon}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().donations}</span><span class="spacer"></span>${sortBar('list', ['amt', 'name', 'date'])}</div>
       <div class="tm-list">${q.map((d) => `<div class="tm-li pend"><div class="tm-lm"><b>${h(d._name || labelOf(d))}</b><small>${L().pending}</small></div><span class="tm-la">${money(amt(d))}</span><div class="tm-acts"></div></div>`).join('')}
         ${l.map((d) => { const r = rcOf(d); return rowHtml(d, `${r ? `<span class="tm-rc">🧾 ${h(r.receipt_no)}</span>` : ''}
           <button type="button" class="tm-b sm" data-rc="${h(d.donation_id)}">${L().receipt}</button><button type="button" class="tm-b sm ghost" data-edit="${h(d.donation_id)}">${L().fix}</button>`); }).join('') || `<p class="muted">${L().noDon}</p>`}</div></div>`;
   }
   // ---------- 🤝 הבטחות ----------
   function pledgesHtml() {
-    const l = listFilter(mine().filter((d) => !isTrue(d.is_paid)).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))));
-    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq  placeholder="${L().searchPl}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().openPledges} · ${money(sum(l))}</span></div>
+    const l = sorted('pledges', listFilter(mine().filter((d) => !isTrue(d.is_paid))), DGET);
+    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchPl}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().openPledges} · ${money(sum(l))}</span><span class="spacer"></span>${sortBar('pledges', ['amt', 'name', 'date'])}</div>
       <div class="tm-list">${l.map((d) => rowHtml(d, `<button type="button" class="tm-b sm" data-pay="${h(d.donation_id)}">${L().paid}</button><button type="button" class="tm-b sm ghost" data-edit="${h(d.donation_id)}">${L().fix}</button>`)).join('') || `<p class="muted">${L().noPl}</p>`}</div></div>`;
   }
   // ---------- ⏳ מי עוד לא תרם ----------
   function notyetHtml() {
     const gave = new Set(mine().map(donorKey));
     const rows = new Map();
-    inv.forEach((r) => { const k = r.contact_id ? `c:${r.contact_id}` : `n:${String(r.name || '').trim()}`; if (!gave.has(k)) rows.set(k, { k, cid: r.contact_id || '', name: r.contact_id ? nameOf(contactById(r.contact_id)) : r.name, inv: true, pv: r.contact_id ? prevOf(r.contact_id) : 0 }); });
-    if (prev) {
-      state.donations.filter((d) => d.campaign === prev.name && amt(d) > 0 && d.contact_id).forEach((d) => {
-        const k = `c:${d.contact_id}`;
-        if (gave.has(k) || rows.has(k)) return;
-        rows.set(k, { k, cid: d.contact_id, name: nameOf(contactById(d.contact_id)), inv: false, pv: prevOf(d.contact_id) });
-      });
-    }
+    const lastR = (cid) => (cid ? lastOf(cid) : null);
+    inv.forEach((r) => { const k = r.contact_id ? `c:${r.contact_id}` : `n:${String(r.name || '').trim()}`; if (!gave.has(k)) rows.set(k, { k, cid: r.contact_id || '', name: r.contact_id ? nameOf(contactById(r.contact_id)) : r.name, inv: true, lo: lastR(r.contact_id) }); });
+    lastMap.forEach((o, cid) => {
+      const k = `c:${cid}`;
+      if (gave.has(k) || rows.has(k) || !contactById(cid)) return;
+      rows.set(k, { k, cid, name: nameOf(contactById(cid)), inv: false, lo: o });
+    });
     const q = st.lq.trim().toLowerCase();
-    const l = [...rows.values()].filter((r) => r.name && (!q || r.name.toLowerCase().includes(q))).sort((a, b) => b.pv - a.pv || String(a.name).localeCompare(String(b.name), 'he'));
-    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchAny}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().notYetN}${prev ? ` · ${L().firstPrev} ${h(prev.name)}` : ''}</span></div>
-      <div class="tm-list">${l.map((r) => `<div class="tm-li"><div class="tm-lm"><b>${h(r.name)}</b><small>${r.inv ? L().inList : ''}${r.inv && r.pv ? ' · ' : ''}${r.pv ? `${L().lastYear} ${money(r.pv)}` : ''}${r.cid && phoneOf(r.cid) ? ` · <span dir="ltr">${h(phoneOf(r.cid))}</span>` : ''}</small></div>
-        <span class="tm-la">${r.pv ? money(r.pv) : ''}</span><div class="tm-acts">${r.cid ? `<button type="button" class="tm-b sm" data-give="${h(r.cid)}">${L().give}</button>` : ''}</div></div>`).join('') || `<p class="muted">${L().allGave}</p>`}</div></div>`;
+    const l = sorted('notyet', [...rows.values()].filter((r) => r.name && (!q || r.name.toLowerCase().includes(q))), { amt: (r) => (r.lo ? r.lo.amt : 0), name: (r) => r.name, date: () => '' });
+    return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchAny}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().notYetN}</span><span class="spacer"></span>${sortBar('notyet', ['amt', 'name'])}</div>
+      <div class="tm-list">${l.map((r) => `<div class="tm-li"><div class="tm-lm"><b>${h(r.name)}</b><small>${r.inv ? L().inList : ''}${r.inv && r.lo ? ' · ' : ''}${r.lo ? `<bdi>${h(lastTxt(r.lo))}</bdi>` : ''}${r.cid && phoneOf(r.cid) ? ` · <span dir="ltr">${h(phoneOf(r.cid))}</span>` : ''}</small></div>
+        <span class="tm-la">${r.lo ? money(r.lo.amt) : ''}</span><div class="tm-acts">${r.cid ? `<button type="button" class="tm-b sm" data-give="${h(r.cid)}">${L().give}</button>` : ''}</div></div>`).join('') || `<p class="muted">${L().allGave}</p>`}</div></div>`;
   }
   // ---------- 👤 איש קשר חדש ----------
   function contactHtml() {
@@ -307,11 +395,12 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const drawAll = () => { drawHead(); drawNav(); drawBody(); };
 
   // ---------- פעולות ----------
-  async function record() {
+  const CARD = 'כרטיס אשראי';
+  function buildDon() {
     const a = Number(st.amt) || 0;
-    if (!a || !(st.who || st.ext) || st.busy) return;
+    if (!a || !(st.who || st.ext) || st.busy) return null;
     const pledge = st.method === PLEDGE; const today = todayIso();
-    const tok = Math.random().toString(36).slice(2, 9);
+    const tok = Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
     const tierTag = st.tier ? ` [tier:${st.tier}]` : '';
     const d = {
       contact_id: st.who ? Number(st.who.contact_id) : '', donor_name: st.who ? '' : st.ext, date: today, hebrew_date: formatHebrew(toHebrew(today)),
@@ -319,28 +408,179 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       amount_usd: a, is_paid: !pledge, paid_date: pledge ? '' : today, payment_method: pledge ? '' : st.method,
       check_number: st.method === 'צ\'ק' ? st.check.trim() : '', payment_note: st.note.trim(),
     };
-    const name = st.who ? nameOf(st.who) : st.ext;
+    return { d, a, tok, name: st.who ? nameOf(st.who) : st.ext, who: st.who };
+  }
+  /** אחרי שנרשמה תרומה ששולמה: לרענן ברקע, ולשאול על הקבלה */
+  function afterPaid(id, x) {
+    const p = refresh().catch(() => {}).finally(() => { drawHead(); if (st.tab !== 'new') drawBody(); });
+    askReceipt({ ...x.d, donation_id: id }, p);
+  }
+  async function record() {
+    const x = buildDon(); if (!x) return;
+    if (st.method === CARD) { openCard(x); return; }
+    const { d, a, tok, name } = x;
     st.busy = true; drawBody();
+    let id = '';
     try {
       if (!navigator.onLine) throw new Error('offline');
-      await saveDonation(d);
+      id = await saveDonation(d);
       online = true;
       resetForm(); st.busy = false;
       toast(`✅ ${L().recorded} ${money(a)} — ${name}`);
-      refresh().catch(() => {}).finally(() => { drawHead(); if (st.tab !== 'new') drawBody(); });
     } catch {
       online = false;
       qSet([...qGet(), { ...d, _tok: tok, _name: name }]);
       resetForm(); st.busy = false;
-      toast(`${L().savedOffline}: ${money(a)} — ${name}`);
+      toast(`${L().savedOffline}: ${money(a)} — ${name}${isTrue(d.is_paid) ? ` · ${L().rcOffline}` : ''}`);
     }
     drawAll();
-    const q = $('[data-q]', bodyEl); if (q) q.focus();
+    if (id && isTrue(d.is_paid)) afterPaid(id, x);
+    else {
+      if (id) refresh().catch(() => {}).finally(() => { drawHead(); if (st.tab !== 'new') drawBody(); });
+      $('[data-q]', bodyEl)?.focus();
+    }
+  }
+
+  // ---------- 📧 אחרי תרומה ששולמה: האם האימייל נכון ולשלוח קבלה ----------
+  async function updateEmail(ct, to) {
+    const p = { ...(state.phones.get(String(ct.contact_id)) || {}) }; delete p._row;
+    const e1 = String(p.email_1 || '').trim(); const e2 = String(p.email_2 || '').trim();
+    if (e1.toLowerCase() === to.toLowerCase()) return false;
+    if (e2 && e2.toLowerCase() === to.toLowerCase()) p.email_2 = e1; // היה השני → עובר לראשון
+    else if (e1) p.email_2 = e1; // הישן עובר לשני (והכל נשמר בהיסטוריה)
+    p.email_1 = to;
+    const { _row, ...cc } = ct;
+    await saveContact(cc, p);
+    dirtyTabs.add('Contacts'); dirtyTabs.add('Phones');
+    return true;
+  }
+  function askReceipt(d, pending = Promise.resolve(), { manual = false } = {}) {
+    const ct = d.contact_id ? contactById(d.contact_id) : null;
+    const cur = ct ? emailOf(ct.contact_id) : '';
+    const r0 = manual ? rcOf(d) : null;
+    const dlg = dialog(`${manual ? L().rcT : L().rcAsk} — ${h(labelOf(d))} · ${money(amt(d))}`, `<form data-rcf novalidate>
+      ${r0 ? `<p class="small">${L().hasRc} <b>${h(r0.receipt_no)}</b> — ${Number(r0.amount) !== amt(d) ? L().otherAmt : L().resend}.</p>` : ''}
+      <label class="tm-lab">${cur ? L().rcTo : L().noEmail}<input class="tm-in tm-email" name="to" type="email" dir="ltr" value="${h(cur)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      ${ct ? '' : `<p class="muted small">${L().nameOnlyRc}</p>`}
+      <div class="tm-hint" data-hint></div>
+      <div class="tm-row"><button type="button" class="tm-b ghost" data-no>${manual ? L().closeB : L().rcNo}</button><span class="spacer"></span>
+        <button type="submit" class="tm-go sm">${cur ? L().rcYes : L().saveSend}</button></div></form>`);
+    const inp = $('[name=to]', dlg); const hint = $('[data-hint]', dlg); const go = $('[type=submit]', dlg);
+    const goTxt = go.textContent;
+    let warned = '';
+    if (!cur) setTimeout(() => inp.focus(), 50);
+    inp.addEventListener('input', () => { hint.innerHTML = ''; go.textContent = goTxt; warned = ''; });
+    const no = () => { if (manual || confirm(L().sureNo)) dlg.close(); };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); no(); }); // Esc — גם הוא צריך אישור
+    $('[data-no]', dlg).onclick = no;
+    dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (b) { inp.value = b.dataset.fix; hint.innerHTML = ''; go.textContent = goTxt; warned = ''; } });
+    $('form', dlg).onsubmit = (e) => {
+      e.preventDefault();
+      const to = inp.value.trim();
+      if (!EMAIL_RE.test(to)) { hint.innerHTML = `<p class="tm-err">${L().badEmail}</p>`; inp.focus(); return; }
+      const fx = typoFix(to);
+      if (fx && warned !== to) {
+        warned = to;
+        hint.innerHTML = `<p class="tm-warn">${L().didYouMean} <b dir="ltr">${h(fx)}</b> <button type="button" class="tm-b sm" data-fix="${h(fx)}">${L().fixIt}</button></p>`;
+        go.textContent = L().sendAnyway; return;
+      }
+      dlg.close();
+      (async () => {
+        try {
+          if (ct && await updateEmail(ct, to)) toast(`${L().emailUpd} ${nameOf(ct)}: ${to}`);
+          await pending;
+          const dd = byId(d.donation_id) || d;
+          const m = await import('./receipts.js');
+          const r = await m.emailDonationReceipt(dd, to);
+          toast(`📧 ${L().rcWord} ${r.no} ${L().rcSent} ${to}`);
+          refresh().catch(() => {}).finally(() => { if (st.tab === 'list') drawBody(); });
+        } catch (x) { toast(`❌ ${errMsg(x)}`, 'error'); }
+      })();
+    };
+  }
+
+  // ---------- 💳 חיוב כרטיס (Sola iFields — מספר הכרטיס לא עובר דרכנו) ----------
+  function openCard(x) {
+    const ifr = (id, ph) => `<iframe class="tm-if" data-ifields-id="${id}" data-ifields-placeholder="${ph}" src="about:blank" title="${id}"></iframe>`;
+    const dlg = dialog(`${L().cardT} — ${h(x.name)} · ${money(x.a)}`, `<form class="tm-eform" novalidate>
+      <label>${L().cardNo}${ifr('card-number', '•••• •••• •••• ••••')}</label>
+      <div class="tm-g3"><label>${L().exp}<input class="tm-in" name="exp" inputmode="numeric" dir="ltr" placeholder="MM/YY" maxlength="5" autocomplete="off"></label>
+        <label>CVV${ifr('cvv', 'CVV')}</label>
+        <label>${L().zip}<input class="tm-in" name="zip" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off"></label></div>
+      <input type="hidden" data-ifields-id="card-number-token" name="xCardNum"><input type="hidden" data-ifields-id="cvv-token" name="xCVV">
+      <label data-ifields-id="card-data-error" class="tm-err"></label>
+      <p class="tm-err" data-msg>${L().cardLoading}</p>
+      <details class="tm-other"><summary>${L().otherDev}</summary><div class="tm-row"><input class="tm-in" name="l4" maxlength="4" inputmode="numeric" placeholder="${L().last4}" dir="ltr" style="max-width:160px">
+        <button type="button" class="tm-b ghost" data-manual>${L().justRec}</button></div></details>
+      <div class="tm-row"><button type="button" class="tm-b ghost" data-close>${L().closeB}</button><span class="spacer"></span>
+        <button type="submit" class="tm-go sm" disabled>${L().charge} ${money(x.a)}</button></div></form>`);
+    const f = $('form', dlg); const msg = $('[data-msg]', dlg); const go = $('[type=submit]', dlg);
+    const fExp = $('[name=exp]', f); const fL4 = $('[name=l4]', f); const fZip = $('[name=zip]', f);
+    let busy = false;
+    const say = (code, extra = '') => { msg.textContent = (L()[`e_${code}`] || L().e_gateway) + (extra ? ` (${extra})` : ''); };
+    dlg.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
+    $('[data-close]', dlg).onclick = () => { if (!busy) dlg.close(); };
+    fExp.addEventListener('input', () => { const v = fExp.value.replace(/\D/g, '').slice(0, 4); fExp.value = v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v; });
+    fL4.addEventListener('input', () => { fL4.value = fL4.value.replace(/\D/g, '').slice(0, 4); });
+    const done = (id) => {
+      busy = false; dlg.close(); if (!x.pay) resetForm(); drawAll();
+      if (id) afterPaid(id, x);
+    };
+    // תרומה חדשה → שורה חדשה; תשלום על הבטחה → מעדכנים את ההבטחה
+    const saveAs = (extra) => (x.pay
+      ? saveDonation({ ...x.d, is_paid: true, paid_date: todayIso(), payment_method: CARD, ...extra })
+      : saveDonation({ ...x.d, payment_method: CARD, ...extra }));
+    // נסלק כבר במכשיר אחר (Donary וכו') — רק לרשום
+    $('[data-manual]', dlg).onclick = async () => {
+      if (busy) return; busy = true;
+      try { const id = await saveAs({ card_last4: fL4.value.trim() }); toast(`✅ ${L().recorded} ${money(x.a)} — ${x.name}`); done(id); }
+      catch (e) { busy = false; msg.textContent = `❌ ${errMsg(e)}`; }
+    };
+    (async () => {
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        await ifReady();
+        await Promise.all([...dlg.querySelectorAll('.tm-if')].map((fr) => new Promise((ok) => { fr.addEventListener('load', ok, { once: true }); setTimeout(ok, 8000); fr.src = `https://cdn.cardknox.com/ifields/${IF_VER}/ifield.htm`; })));
+        window.setAccount(IF_KEY, 'KhalUngvar', '1.0');
+        const sty = { border: '1px solid #d9cfbd', 'border-radius': '10px', padding: '10px 12px', 'font-size': '18px', width: '100%', 'box-sizing': 'border-box', height: '44px' };
+        window.setIfieldStyle?.('card-number', sty); window.setIfieldStyle?.('cvv', sty);
+        window.enableAutoFormatting?.(' ');
+        msg.textContent = ''; go.disabled = false;
+      } catch (e) { say(String(e?.message || e)); }
+    })();
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (busy) return;
+      if (!navigator.onLine) { say('offline'); return; }
+      const exp = fExp.value.replace(/\D/g, '');
+      if (!/^(0[1-9]|1[0-2])\d{2}$/.test(exp)) { say('bad-exp'); fExp.focus(); return; }
+      if (typeof window.getTokens !== 'function') { say('gateway'); return; }
+      busy = true; go.disabled = true; go.textContent = L().charging; msg.textContent = '';
+      const fail = (code, extra) => { busy = false; go.disabled = false; go.textContent = `${L().charge} ${money(x.a)}`; say(code, extra); };
+      const ct = x.who;
+      const first = ct ? (ct.first_name_en || ct.first_name_he || '') : String(x.name).split(' ')[0];
+      const last = ct ? (ct.last_name_en || ct.last_name_he || '') : String(x.name).split(' ').slice(1).join(' ');
+      window.getTokens(async () => {
+        const card = $('[data-ifields-id="card-number-token"]', f).value; const cvv = $('[data-ifields-id="cvv-token"]', f).value;
+        if (!card || !cvv) { fail('need-card'); return; }
+        let r;
+        try { r = await guard({ action: 'tmCard', op: 'charge', tok: x.tok, d: x.d, norec: !!x.pay, card, cvv, exp, zip: fZip.value.trim(), first, last }); }
+        catch { fail('gateway'); return; }
+        if (r.error) { fail(r.error, r.error === 'declined' ? r.msg : ''); return; }
+        toast(`${L().cardOk} ${money(x.a)} ···· ${r.last4 || ''} — ${x.name}`);
+        let id = r.donation_id;
+        if (!id) { // חויב, אבל לא נרשם בשרת (הבטחה, או תקלה ברישום) — רושמים מכאן
+          try { id = await saveAs({ card_last4: r.last4 || '', payment_note: [x.d.payment_note, `Sola ${r.ref || ''}`].filter(Boolean).join(' · ') }); }
+          catch (e2) { toast(`⚠ ${L().cardOk} (Sola ${r.ref}) — ${errMsg(e2)}`, 'error'); }
+        }
+        done(id);
+      }, () => fail('need-card'), 30000);
+    };
   }
 
   function dialog(title, inner) {
     const dlg = document.createElement('dialog');
-    dlg.className = 'tm-dlg'; dlg.dir = 'rtl';
+    dlg.className = 'tm-dlg'; dlg.dir = LANG === 'en' ? 'ltr' : 'rtl';
     dlg.innerHTML = `<h3>${title}</h3>${inner}`;
     el.append(dlg);
     dlg.addEventListener('close', () => dlg.remove());
@@ -389,31 +629,22 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     dlg.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-pm]'); if (!b) return;
       const { _row, ...rest } = d;
+      if (b.dataset.pm === CARD) { // כרטיס: לחייב עכשיו (או "נסלק במכשיר אחר")
+        dlg.close();
+        openCard({ d: rest, a: amt(d), tok: `p${d.donation_id}${Math.random().toString(36).slice(2, 7)}`, name: labelOf(d), who: d.contact_id ? contactById(d.contact_id) : null, pay: true });
+        return;
+      }
       try {
-        await saveDonation({ ...rest, is_paid: true, paid_date: todayIso(), payment_method: b.dataset.pm, check_number: $('[data-pchk]', dlg).value.trim() || d.check_number || '' });
-        dlg.close(); await refresh(); drawAll(); toast(`${L().paidOk} — ${labelOf(d)}`);
-        if (confirm(L().sendNow)) openReceipt(byId(d.donation_id) || d);
+        const nd = { ...rest, is_paid: true, paid_date: todayIso(), payment_method: b.dataset.pm, check_number: $('[data-pchk]', dlg).value.trim() || d.check_number || '' };
+        await saveDonation(nd);
+        dlg.close(); toast(`${L().paidOk} — ${labelOf(d)}`);
+        afterPaid(d.donation_id, { d: nd });
       } catch (x) { toast(`❌ ${errMsg(x)}`, 'error'); }
     });
   }
   function openReceipt(d) {
     if (!isTrue(d.is_paid)) { toast(L().noRcPledge, 'error'); return; }
-    const r = rcOf(d);
-    const dlg = dialog(`${L().rcT} — ${h(labelOf(d))} · ${money(amt(d))}`, `<form>
-      ${r ? `<p class="small">${L().hasRc} <b>${h(r.receipt_no)}</b> — ${Number(r.amount) !== amt(d) ? L().otherAmt : L().resend}.</p>` : ''}
-      <label>${L().toEmail}<input class="tm-in" name="to" type="email" dir="ltr" required value="${h(d.contact_id ? emailOf(d.contact_id) : '')}"></label>
-      <div class="tm-row"><span class="spacer"></span><button type="button" class="tm-b ghost" data-close>${L().closeB}</button><button type="submit" class="tm-b">${L().send}</button></div></form>`);
-    $('[data-close]', dlg).onclick = () => dlg.close();
-    $('form', dlg).onsubmit = async (e) => {
-      e.preventDefault();
-      const to = e.target.to.value.trim();
-      const btn = $('[type=submit]', dlg); btn.disabled = true; btn.textContent = L().sending;
-      try {
-        const m = await import('./receipts.js');
-        const x = await m.emailDonationReceipt(d, to);
-        dlg.close(); await refresh(); drawAll(); toast(`📧 ${L().rcWord} ${x.no} ${L().rcSent} ${to}`);
-      } catch (x) { btn.disabled = false; btn.textContent = L().send; toast(`❌ ${errMsg(x)}`, 'error'); }
-    };
+    askReceipt(d, Promise.resolve(), { manual: true });
   }
 
   // ---------- אירועים ----------
@@ -431,10 +662,20 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const f = Object.fromEntries(new FormData(e.target).entries());
     if (!String(f.first_name_he || f.first_name_en || '').trim() || !String(f.last_name_he || f.last_name_en || '').trim()) { toast(L().needName, 'error'); return; }
     const { mobile, email_1, ...ct } = f;
+    const em = String(email_1 || '').trim();
+    if (em && !EMAIL_RE.test(em)) { toast(L().badEmail, 'error'); e.target.elements.namedItem('email_1').focus(); return; }
+    if (em && typoFix(em) && confirm(`${L().didYouMean} ${typoFix(em)} ?\n\n${L().fixIt} → OK`)) e.target.elements.namedItem('email_1').value = typoFix(em);
     const btn = $('[type=submit]', e.target); btn.disabled = true; btn.textContent = L().saving;
     try {
-      const id = await saveContact({ ...ct, is_alive: true }, { mobile: mobile || '', email_1: email_1 || '' });
+      const em2 = e.target.elements.namedItem('email_1').value.trim();
+      const id = await saveContact({ ...ct, is_alive: true }, { mobile: mobile || '', email_1: em2 });
       dirtyTabs.add('Contacts'); dirtyTabs.add('Phones');
+      // גם לרשימת התפוצה של הקמפיין (בלי תגית)
+      try {
+        const nm = [ct.title_he, ct.first_name_he, ct.last_name_he].filter(Boolean).join(' ').trim() || [ct.title_en, ct.first_name_en, ct.last_name_en].filter(Boolean).join(' ').trim();
+        const row = await addInvite(c.name, { contact_id: id, name: nm, phone: mobile || '', email: em2 });
+        if (row && !inv.some((r) => String(r.contact_id) === String(id))) inv.push(row);
+      } catch { /* לא לעצור את התרומה */ }
       await loadAll();
       resetForm(); st.who = contactById(id) || null; st.tab = 'new';
       drawAll(); toast(L().contactSaved);
@@ -445,6 +686,12 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const D = b.dataset;
     if (D.exit !== undefined) { close(); return; }
     if (D.lang) { setLangT(D.lang); drawAll(); return; }
+    if (D.sort) {
+      const cur = sortOf(st.tab);
+      SORT[st.tab] = cur.k === D.sort ? { k: D.sort, dir: -cur.dir } : { k: D.sort, dir: D.sort === 'name' ? 1 : -1 };
+      try { localStorage.setItem(SK, JSON.stringify(SORT)); } catch { /* */ }
+      drawBody(); return;
+    }
     if (D.tab) { st.tab = D.tab; st.lq = ''; drawNav(); drawBody(); if (D.tab === 'new') $('[data-q]', bodyEl)?.focus(); return; }
     if (D.id) { st.who = contactById(D.id); st.ext = ''; drawBody(); return; }
     if (D.clear !== undefined) { st.who = null; st.ext = ''; st.q = ''; drawBody(); $('[data-q]', bodyEl)?.focus(); return; }
