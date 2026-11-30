@@ -13,7 +13,7 @@ import {
 } from './donations.js';
 import { donationInScope, isEntityOrg, effectiveOrg } from './scope.js';
 import { downloadXlsx } from './excel.js';
-import { openReceipts } from './receipts.js';
+import { deskHtml, wireDesk } from './campdesk.js';
 import { compareChartHtml, wireCompareChart, yearBarsHtml, compareToDate, deltaHtml } from './chart.js';
 
 let ui = null;
@@ -329,10 +329,6 @@ function renderCampaign(main) {
       </div>
       <span class="spacer"></span>
       <button type="button" class="btn" id="camp-xl" title=".xlsx">Excel</button>
-      <button type="button" class="btn" id="camp-invites">📋 מוזמנים ומעקב</button>
-      <button type="button" class="btn" id="camp-tablet" title="מסך גבאי לאירוע">📱 טאבלט</button>
-      <button type="button" class="btn" id="camp-full">⚙ הגדרות קמפיין</button>
-      <button type="button" class="btn" id="camp-settings" title="ארגון, תגיות, הערה">✎ ${t('campaignSettings')}</button>
       <button type="button" class="btn" id="camp-add-one">${t('newDonation')}</button>
       <button type="button" class="btn primary" id="camp-add-more">${t('campaignAddMore')}</button>
     </div>
@@ -343,7 +339,7 @@ function renderCampaign(main) {
       <div><span>${t('paid')}</span><b>${money(c.total - c.open)}</b></div>
       <div><span>${t('unpaid')}</span><b class="${c.open ? 'unpaid-text' : ''}">${money(c.open)}</b></div>
     </div>
-    <div class="camp-console" id="camp-console">${consoleHtml(c, null, null)}</div>
+    <section class="dk-desk" id="camp-desk">${deskHtml()}</section>
     ${prevYear ? `<div class="lapsed-bar"><button type="button" class="btn nav-btn" id="camp-lapsed">👥 ${h(t('lapsedBtn', { n: lapsedOf(c, prevYear).length }))}</button></div>
       <div id="lapsed-box" hidden></div>` : ''}
     ${isY ? compareChartHtml(c, prevYear) : ''}
@@ -359,91 +355,10 @@ function renderCampaign(main) {
   $('#camp-add-more', main).onclick = () => openBulk({ campaign: c.name });
   $('#camp-add-one', main).onclick = () => openDonationForm({ campaign: c.name });
   $('#camp-xl', main).onclick = () => exportDonations(c.name, list);
-  wireConsole(main, c);
-  $('#camp-settings', main).onclick = () => openNewCampaign({ mode: isY ? 'year' : 'once', camp: c });
-  const cx = () => import('./campx.js');
-  const err = (e) => ui.toast(ui.friendlyError(e), 'error');
-  $('#camp-full', main).onclick = () => cx().then((m) => m.openCampSettings(c, { toast: (x) => ui.toast(x), after: () => ui.refreshAll() })).catch(err);
-  $('#camp-invites', main).onclick = () => cx().then((m) => m.openInvites(c, { toast: (x) => ui.toast(x), openCard: ui.openCard })).catch(err);
-  $('#camp-tablet', main).onclick = () => import('./camptablet.js').then((m) => m.openTablet(c, { toast: (x) => ui.toast(x), after: () => ui.refreshAll() })).catch(err);
-}
-
-// ---------- מסוף הקמפיין: קו טלפוני · דף באתר · קבלות במייל ----------
-const viaPhone = (d) => d.created_by === 'phone line';
-const viaWeb = (d) => d.created_by === 'ungvar.org';
-const sumOf = (l) => l.reduce((x, d) => x + Number(d.amount_usd || 0), 0);
-const AUTO_MODES = [['', 'לפי ההגדרה הכללית'], ['off', '⏸ כבוי — לא לשלוח'], ['test', '🧪 בדיקה — הכל ל-office@'], ['live', '✅ לתורמים עצמם']];
-
-function consoleHtml(c, S, web) {
-  const ph = c.list.filter(viaPhone);
-  const wb = c.list.filter(viaWeb);
-  const wait = '<p class="muted small">טוען…</p>';
-  const letterName = (id) => (id ? (state.mailTemplates.find((x) => String(x.template_id) === String(id))?.name || `#${id}`) : '');
-  const tile = (ico, title, body) => `<section class="cc-tile"><h3>${ico} ${h(title)}</h3>${body}</section>`;
-  const phone = !S ? wait : `${S.phone_line ? `<p class="cc-big" dir="ltr">${h(S.phone_line)}</p>` : '<p class="muted small">אין קו טלפוני לקמפיין הזה.</p>'}
-    <p class="small">${ph.length} תרומות · <b>${money(sumOf(ph))}</b></p>
-    <p><button type="button" class="btn small-btn" data-cc="phone-list"${ph.length ? '' : ' disabled'}>📋 התרומות מהקו</button>
-      <button type="button" class="btn small-btn" data-cc="phone-edit">✎ מספר הקו</button></p>`;
-  const site = !web ? wait : `${web.slug ? `<p><a href="https://ungvar.org/campaign.html?c=${encodeURIComponent(web.slug)}" target="_blank" rel="noopener" dir="ltr">ungvar.org/campaign.html?c=${h(web.slug)}</a></p>
-      <p class="small">${web.active ? '<span class="badge ok">🟢 פעיל</span>' : '<span class="badge muted">⏸ לא פעיל</span>'}</p>` : '<p class="muted small">עדיין אין דף באתר.</p>'}
-    <p class="small">${wb.length} תרומות · <b>${money(sumOf(wb))}</b></p>
-    <p><button type="button" class="btn small-btn" data-cc="web">${web.slug ? '✎ עריכת הדף' : '+ יצירת דף'}</button>
-      <button type="button" class="btn small-btn" data-cc="web-list"${wb.length ? '' : ' disabled'}>📋 התרומות מהאתר</button></p>`;
-  const rc = !S ? wait : `<label class="small">שליחה אוטומטית (קו + אתר):
-      <select data-cc="mode">${AUTO_MODES.map(([v, l]) => `<option value="${v}"${String(S.auto_mode || '') === v ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
-    <p class="small">📄 קבלה + מכתב: <b>${h(letterName(S.receipt_letter) || '— קבלה בלבד —')}</b></p>
-    <p class="small">"For": <b>${h(S.receipt_for || c.name)}</b></p>
-    ${S.mail_text ? `<p class="small">במייל: ${h(S.mail_text)}</p>` : ''}
-    <p><button type="button" class="btn small-btn" data-cc="rc-edit">✎ קבלה, מכתב ונוסח</button>
-      <button type="button" class="btn small-btn" data-cc="rc-issue">🧾 ${h(t('rcCampBtn'))}</button></p>`;
-  return tile('📞', 'קו טלפוני', phone) + tile('🌐', 'דף באתר', site) + tile('📧', 'קבלות במייל', rc);
-}
-
-function wireConsole(main, c) {
-  const box = $('#camp-console', main);
-  if (!box) return;
-  const err = (e) => ui.toast(ui.friendlyError(e), 'error');
-  let S = null;
-  let web = null;
-  const draw = () => { box.innerHTML = consoleHtml(c, S, web); };
-  const load = () => Promise.all([
-    import('./campx.js').then(async (m) => { await m.loadSettings(true); S = m.settingsOf(c); }),
-    import('./webcamp.js').then(async (m) => { web = (await m.webInfo(c.name)) || {}; }),
-  ]).then(draw).catch(err);
-  load();
-  const showList = (title, l) => {
-    const dlg = document.createElement('dialog');
-    dlg.className = 'sheet';
-    dlg.innerHTML = `<h3>${h(title)}</h3><div class="list">${l.map((d) => donationRow(d)).join('')}</div>
-      <div class="dialog-actions"><button type="button" class="btn" data-x>סגור</button></div>`;
-    document.body.append(dlg);
-    dlg.addEventListener('close', () => dlg.remove());
-    dlg.querySelector('[data-x]').onclick = () => dlg.close();
-    dlg.addEventListener('click', (e) => { const r = e.target.closest('.don-row'); if (r) { dlg.close(); openDonationForm(state.donations.find((d) => String(d.donation_id) === r.dataset.id)); } });
-    dlg.showModal();
-  };
-  box.onchange = async (e) => {
-    const sel = e.target.closest('[data-cc="mode"]');
-    if (!sel) return;
-    if (sel.value === 'live' && !confirm(`מעכשיו הקבלות של "${c.name}" יישלחו לתורמים עצמם. להמשיך?`)) { sel.value = S?.auto_mode || ''; return; }
-    sel.disabled = true;
-    try { const m = await import('./campx.js'); await m.patchSettings(c, { auto_mode: sel.value }); ui.toast('✓ נשמר'); await load(); } catch (x) { err(x); sel.disabled = false; }
-  };
-  box.onclick = async (e) => {
-    const b = e.target.closest('button[data-cc]');
-    if (!b) return;
-    const k = b.dataset.cc;
-    if (k === 'phone-list') showList(`📞 ${c.name} — תרומות מהקו`, c.list.filter(viaPhone));
-    else if (k === 'web-list') showList(`🌐 ${c.name} — תרומות מהאתר`, c.list.filter(viaWeb));
-    else if (k === 'web') import('./webcamp.js').then((m) => m.openWebCampaign(c, (x) => { ui.toast(x); load(); })).catch(err);
-    else if (k === 'rc-issue') openReceipts({ kind: 'campaign', campaign: c.name });
-    else if (k === 'rc-edit') import('./campx.js').then((m) => m.openCampSettings(c, { toast: (x) => ui.toast(x), after: () => load(), open: 'receipt' })).catch(err);
-    else if (k === 'phone-edit') {
-      const v = prompt('מספר הקו הטלפוני של הקמפיין (לתצוגה בלבד):', S?.phone_line || '');
-      if (v === null) return;
-      try { const m = await import('./campx.js'); await m.patchSettings(c, { phone_line: v.trim() }); ui.toast('✓ נשמר'); await load(); } catch (x) { err(x); }
-    }
-  };
+  wireDesk($('#camp-desk', main), c, {
+    ui, prevYear, lapsed: () => (prevYear ? lapsedOf(c, prevYear) : []),
+    editGeneral: () => openNewCampaign({ mode: isY ? 'year' : 'once', camp: c }),
+  });
 }
 
 // ---------- ווער האט נאך נישט געגעבן (און האט יא געגעבן פאר א יאר) ----------
