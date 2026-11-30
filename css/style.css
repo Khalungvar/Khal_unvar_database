@@ -2950,3 +2950,8 @@ body.tm-open #app-view { visibility: hidden; }
 @media (max-height: 460px) {
   .tm-quick, .tm-tiers, .tm-col > .tm-lbl { display: none; }
 }
+
+.dk-link-row { display: grid; grid-template-columns: 9rem 1fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+.dk-link { font: inherit; font-size: .85rem; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+@media (max-width: 700px) { .dk-link-row { grid-template-columns: 1fr auto auto; } .dk-link-row b { grid-column: 1 / -1; } }
+.tm-renew { font: inherit; font-weight: 700; padding: 6px 12px; border: 0; border-radius: 8px; background: #f0a020; color: #222; cursor: pointer; white-space: nowrap; }
