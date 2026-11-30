@@ -158,7 +158,7 @@ function campCard(g) {
   const prev = isY ? g.years.find((x) => yearFromLabel(x.year) === yearFromLabel(c.year) - 1) : null;
   const pct = c.goal ? Math.min(100, Math.round((c.total / c.goal) * 100))
     : (c.total ? Math.round(((c.total - c.open) / c.total) * 100) : 0);
-  const org = isY ? g.def.org : c.org;
+  const org = c.org || (isY ? g.def.org : '');
   return `<div class="hub-camp${isY ? ' yearly' : ''}${isY && !g.def.active ? ' off' : ''}" role="button" tabindex="0" data-goto-campaign="${h(c.name)}">
     <span class="hc-top"><b class="hc-name">${isY ? '🔁 ' : ''}${h(g.series)}</b><span class="hc-year">${h(c.year || '')}</span></span>
     ${isY && c.name && c.name !== `${g.series} ${c.year}` ? `<span class="hc-sub small">השנה: <b>${h(c.name)}</b></span>` : ''}
