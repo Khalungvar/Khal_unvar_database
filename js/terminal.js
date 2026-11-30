@@ -35,6 +35,7 @@ const T = {
     payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם',
     rcT: '📧 קבלה במייל', noRcPledge: 'על הבטחה שעוד לא שולמה אין קבלה — קודם "✓ שולם"', hasRc: 'כבר יש קבלה מס\'', otherAmt: 'בסכום אחר: היא תבוטל ותצא קבלה חדשה', resend: 'היא תישלח שוב',
     toEmail: 'לאיזה אימייל?', send: '📧 לשלוח', sending: 'שולח…', rcSent: 'נשלחה ל-', rcWord: 'קבלה',
+    byAddr: 'לפי הכתובת', fundNo: 'מספר שובר / כרטיס', otherFund: 'אחר', scan: '📷 ברקוד', chkPhoto: '📷 צילום', reading: 'קורא…', readOk: '📷 מולא מהתמונה — נא לבדוק', readFail: '📷 לא הצלחתי לקרוא — נא למלא ידנית',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'תאריך', zech: 'זכויות', lastGave: 'תרם לאחרונה', notInYears: 'לא תרם ב',
     cardT: '💳 חיוב כרטיס', cardNo: 'מספר כרטיס', exp: 'תוקף (MM/YY)', zip: 'מיקוד (לא חובה)', charge: '💳 לחייב', charging: 'מחייב…', cardOk: '✅ חויב',
     otherDev: 'נסלק כבר במכשיר אחר? רק לרשום', last4: '4 ספרות אחרונות', justRec: '✓ רק לרשום', cardLoading: 'טוען את שדות הכרטיס…',
@@ -60,6 +61,7 @@ const T = {
     payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט',
     rcT: '📧 קבלה אין אימעיל', noRcPledge: 'אויף א הבטחה וואס איז נאך נישט באצאלט איז נישטא קיין קבלה — ערשט "✓ באצאלט"', hasRc: 'ס\'איז שוין דא קבלה נומ\'', otherAmt: 'אויף אן אנדער סכום: זי וועט בטל ווערן און א נייע קבלה גייט ארויס', resend: 'זי וועט נאכאמאל געשיקט ווערן',
     toEmail: 'צו וועלכע אימעיל?', send: '📧 שיקן', sending: 'שיקט…', rcSent: 'געשיקט צו', rcWord: 'קבלה',
+    byAddr: 'לויט דער אדרעס', fundNo: 'וואוטשער / קארד נומער', otherFund: 'אנדערע', scan: '📷 בארקאוד', chkPhoto: '📷 בילד', reading: 'לייענט…', readOk: '📷 אויסגעפילט פונעם בילד — ביטע קוקט איבער', readFail: '📷 קען נישט לייענען — ביטע פילט אויס אליין',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'דאטום', zech: 'זכותים', lastGave: 'לעצטע מאל געגעבן', notInYears: 'נישט געגעבן אין',
     cardT: '💳 קרעדיט קארד', cardNo: 'קארד נומער', exp: 'ביז (MM/YY)', zip: 'זיפ (נישט נויטיג)', charge: '💳 טשארדזשן', charging: 'טשארדזשט…', cardOk: '✅ געטשארדזשט',
     otherDev: 'שוין געטשארדזשט אויף אן אנדער מאשין? נאר פארשרייבן', last4: 'לעצטע 4 ציפערן', justRec: '✓ נאר פארשרייבן', cardLoading: 'לאדט די קארד פעלדער…',
@@ -85,6 +87,7 @@ const T = {
     payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid',
     rcT: '📧 Email receipt', noRcPledge: 'An unpaid pledge has no receipt — first "✓ Paid"', hasRc: 'There is already receipt #', otherAmt: 'for a different amount: it will be voided and a new receipt issued', resend: 'it will be sent again',
     toEmail: 'To which email?', send: '📧 Send', sending: 'Sending…', rcSent: 'sent to', rcWord: 'Receipt',
+    byAddr: 'by address', fundNo: 'Voucher / card number', otherFund: 'Other', scan: '📷 Barcode', chkPhoto: '📷 Photo', reading: 'Reading…', readOk: '📷 Filled from the photo — please check', readFail: '📷 Could not read — please fill in',
     s_amt: 'Amount', s_name: 'A-Z', s_date: 'Date', zech: 'Sponsorships', lastGave: 'Last gave', notInYears: 'did not give in',
     cardT: '💳 Card charge', cardNo: 'Card number', exp: 'Exp. (MM/YY)', zip: 'Zip (optional)', charge: '💳 Charge', charging: 'Charging…', cardOk: '✅ Charged',
     otherDev: 'Already charged on another device? Just record', last4: 'Last 4 digits', justRec: '✓ Just record', cardLoading: 'Loading card fields…',
@@ -95,7 +98,9 @@ const T = {
     emailUpd: '✉ Email updated for', nameOnlyRc: 'Name only: the email is used just for this receipt', rcOffline: 'Receipt — can be sent from "Receipts & fixes" when back online',
     d_normal: 'Normal', d_anon: 'Anonymous', d_name: 'Other name', d_hide: "Don't show", nameOnlyBtn: 'Name only' },
 };
-const METH = { 'מזומן': { yi: 'קעש', en: 'Cash' }, "צ'ק": { yi: 'טשעק', en: 'Check' }, 'כרטיס אשראי': { yi: 'קרעדיט קארד', en: 'Credit card' }, 'הבטחה': { yi: 'הבטחה', en: 'Pledge' } };
+const METH = { 'מזומן': { yi: 'קעש', en: 'Cash' }, "צ'ק": { yi: 'טשעק', en: 'Check' }, 'כרטיס אשראי': { yi: 'קרעדיט קארד', en: 'Credit card' }, 'הבטחה': { yi: 'הבטחה', en: 'Pledge' }, 'קרן צדקה': { yi: 'צדקה פאנד', en: 'Charity fund' } };
+const CARD = 'כרטיס אשראי'; const CHECK = "צ'ק"; const FUND = 'קרן צדקה';
+const FUNDS = ['OJC', 'AK', 'Pledger', "Donors' Fund", 'Matbia', 'ABF', 'אחר'];
 let LANG = 'he';
 const L = () => T[LANG] || T.he;
 const mLabel = (m) => (LANG === 'he' ? m : METH[m]?.[LANG] || m);
@@ -170,7 +175,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   await loadSettings().catch(() => {});
   const S = settingsOf(c);
   const org = campaignOrg(c.name) || c.org || '';
-  const methods = (S.methods && S.methods.length ? S.methods : ['מזומן', 'צ\'ק', 'כרטיס אשראי']).filter((m) => m !== PLEDGE);
+  const methods = (S.methods && S.methods.length ? S.methods : ['מזומן', CHECK, CARD]).filter((m) => m !== PLEDGE && m !== FUND).concat(FUND);
   const tiers = (S.tiers || []).filter((x) => x.name);
   const quick = [18, 36, 54, 100, 180, 360, 500, 1000];
   // תורמי הסדרה ב-N השנים האחרונות (הגדרת הקמפיין: years_back, ברירת מחדל 3) — התרומה האחרונה של כל אחד
@@ -238,8 +243,9 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   };
 
   // ---------- מצב ----------
-  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false };
-  const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '' });
+  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false };
+  const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', fund: '', fundNo: '', img: '', reading: false });
+  const card = { ready: false, box: null };
   const donorKey = (d) => (d.contact_id ? `c:${d.contact_id}` : `n:${String(d.donor_name || '').trim()}`);
   const labelOf = (d) => (d.contact_id ? nameOf(contactById(d.contact_id)) : String(d.donor_name || '').trim()) || '—';
   const nowOf = (cid) => mine().filter((d) => String(d.contact_id) === String(cid));
@@ -276,27 +282,45 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
 
   // ---------- ➕ תרומה חדשה ----------
+  // ---------- חיפוש: שם (עברית + אנגלית, תמיד), ואחריו כתובת / אימייל / שם האישה ----------
+  const norm = (s) => String(s || '').toLowerCase().replace(/["'׳״`’]/g, '').replace(/\s+/g, ' ').trim();
+  const nameHay = (x) => norm([x.title_he, x.first_name_he, x.last_name_he, x.title_en, x.first_name_en, x.last_name_en, x.legal_first_name].join(' '));
+  const otherHay = (x) => {
+    const p = state.phones.get(String(x.contact_id)) || {};
+    return { addr: norm([x.address, x.city, x.state, x.zip].join(' ')), email: norm([p.email_1, p.email_2].join(' ')), wife: norm([x.wife_name_he, x.wife_name_en].join(' ')) };
+  };
   const results = (q) => {
     q = q.trim();
     if (q.length < 2) return [];
     const dg = q.replace(/\D/g, '');
     const invIds = new Set(inv.filter((r) => r.contact_id).map((r) => String(r.contact_id)));
-    const hit = state.contacts.filter((x) => {
-      if (dg.length >= 4) { const p = state.phones.get(String(x.contact_id)) || {}; return ['mobile', 'home_phone', 'wife_mobile', 'other_phone'].some((k) => String(p[k] || '').replace(/\D/g, '').includes(dg)); }
-      const n = `${nameOf(x)} ${x.first_name_en || ''} ${x.last_name_en || ''}`.toLowerCase();
-      return q.toLowerCase().split(/\s+/).every((w) => n.includes(w));
+    const ws = norm(q).split(' ').filter(Boolean);
+    const out = [];
+    state.contacts.forEach((x) => {
+      if (dg.length >= 4 && dg.length >= q.replace(/[\s()+-]/g, '').length - 1) {
+        const p = state.phones.get(String(x.contact_id)) || {};
+        if (['mobile', 'home_phone', 'wife_mobile', 'other_phone'].some((k) => String(p[k] || '').replace(/\D/g, '').includes(dg))) out.push([x, 0, '']);
+        return;
+      }
+      const nh = nameHay(x);
+      if (ws.every((w) => nh.includes(w))) { out.push([x, 0, '']); return; }
+      const o = otherHay(x);
+      const all = `${nh} ${o.addr} ${o.email} ${o.wife}`;
+      if (!ws.every((w) => all.includes(w))) return;
+      const miss = ws.filter((w) => !nh.includes(w));
+      const why = miss.some((w) => o.email.includes(w)) ? 'email' : miss.some((w) => o.wife.includes(w)) ? 'wife' : 'addr';
+      out.push([x, 1, why]);
     });
-    // שנתי: קודם מי שתרם לסדרה ב-N השנים האחרונות, אחר כך כל השאר. חד-פעמי: קודם המוזמנים. בכל קבוצה — לפי השם.
+    // שם קודם; בכל קבוצה — שנתי: מי שתרם ב-N השנים האחרונות קודם (חד-פעמי: המוזמנים), ואז לפי השם
     const grp = (x) => (c.kind === 'yearly' ? (lastOf(x.contact_id) ? 0 : 1) : (invIds.has(String(x.contact_id)) ? 0 : 1));
-    return hit.map((x) => [x, grp(x), nameOf(x)]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2], loc())).slice(0, 40).map((r) => r[0]);
+    return out.map(([x, k, why]) => ({ x, k, why, g: grp(x), n: nameOf(x) })).sort((a, b) => a.k - b.k || a.g - b.g || a.n.localeCompare(b.n, loc())).slice(0, 40);
   };
-  function newHtml() {
-    const a = Number(st.amt) || 0;
-    const who = st.who ? nameOf(st.who) : st.ext;
+  const WHY = { addr: '📍', email: '✉', wife: '👩' };
+  function c1Html() {
     const lo = st.who ? lastOf(st.who.contact_id) : null;
     const pv = lo ? lo.amt : 0;
     const nw = st.who ? nowOf(st.who.contact_id) : [];
-    const col1 = st.who ? `<div class="tm-who">
+    const body = st.who ? `<div class="tm-who">
         <b class="tm-wn">${h(nameOf(st.who))}</b>
         <small><bdi>${h([st.who.address, st.who.city].filter(Boolean).join(', '))}</bdi>${phoneOf(st.who.contact_id) ? ` · <span dir="ltr">${h(phoneOf(st.who.contact_id))}</span>` : ''}</small>
         ${c.kind === 'yearly' ? `<div class="tm-fact">${lo ? `${L().lastGave}: <b>${money(lo.amt)}</b> (<bdi>${h(lo.year)}</bdi>)` : `${L().notInYears} ${NB} ${LANG === 'en' ? 'years' : LANG === 'yi' ? 'יאר' : 'שנים'}`}</div>` : ''}
@@ -305,32 +329,54 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
           <button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
       : st.ext ? `<div class="tm-who"><b class="tm-wn">${h(st.ext)}</b><small>${L().nameOnlyNote}</small>
           <div class="tm-row"><button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
-      : `<div class="tm-res">${results(st.q).map((x) => {
-          const o = lastOf(x.contact_id); const nw = nowOf(x.contact_id);
+      : `<div class="tm-res">${results(st.q).map(({ x, why }) => {
+          const o = lastOf(x.contact_id); const nw2 = nowOf(x.contact_id); const oh = why ? otherHay(x) : null;
+          const whyTxt = why === 'email' ? (state.phones.get(String(x.contact_id)) || {}).email_1 || (state.phones.get(String(x.contact_id)) || {}).email_2 : why === 'wife' ? [x.wife_name_he, x.wife_name_en].filter(Boolean).join(' / ') : '';
           return `<button type="button" class="tm-r${o ? ' gave' : ''}" data-id="${h(x.contact_id)}"><b>${h(nameOf(x))}</b> <small><bdi>${h([x.address, x.city].filter(Boolean).join(', '))}</bdi></small>
-            ${o || nw.length ? `<small class="tm-gv">${o ? `<bdi>${h(lastTxt(o))}</bdi>` : ''}${o && nw.length ? ' · ' : ''}${nw.length ? `<b>${L().thisYear}: ${money(sum(nw))}</b>` : ''}</small>` : ''}</button>`;
+            ${why && why !== 'addr' && oh ? `<small class="tm-why">${WHY[why]} <bdi>${h(whyTxt)}</bdi></small>` : ''}${why === 'addr' ? `<small class="tm-why">${WHY.addr} ${h(L().byAddr)}</small>` : ''}
+            ${o || nw2.length ? `<small class="tm-gv">${o ? `<bdi>${h(lastTxt(o))}</bdi>` : ''}${o && nw2.length ? ' · ' : ''}${nw2.length ? `<b>${L().thisYear}: ${money(sum(nw2))}</b>` : ''}</small>` : ''}</button>`;
         }).join('') || `<p class="muted">${st.q.trim().length < 2 ? L().typeName : L().notFound}</p>`}</div>
         <div class="tm-row"><button type="button" class="tm-b ghost" data-tab="contact">${L().newContact}</button>
           ${st.q.trim() ? `<button type="button" class="tm-b ghost" data-ext>${L().nameOnlyBtn}: "${h(st.q.trim())}"</button>` : ''}</div>`;
-    return `<div class="tm-new">
-      <section class="tm-col"><p class="tm-lbl">${L().who}</p>
+    return `<p class="tm-lbl">${L().who}</p>
         ${st.who || st.ext ? '' : `<input class="tm-in" data-q placeholder="${L().search}" value="${h(st.q)}" autocomplete="off">`}
-        ${col1}</section>
-      <section class="tm-col"><p class="tm-lbl">${L().amount}</p>
-        <div class="tm-amt">${a ? money(a) : '$0'}</div>
-        <div class="tm-pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '00'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>
+        ${body}`;
+  }
+  /** הסכום כמו שמוקלד: בלי נקודה → ‎.00 ; עם נקודה → מה שהוקלד אחריה */
+  const amtShow = () => {
+    const v = st.amt || '0'; const [i, d] = v.split('.');
+    return `$${Number(i || 0).toLocaleString('en-US')}.${d === undefined ? '00' : d}`;
+  };
+  function c2Html() {
+    const a = Number(st.amt) || 0;
+    return `<p class="tm-lbl">${L().amount}</p>
+        <div class="tm-amt" dir="ltr">${amtShow()}</div>
+        <div class="tm-pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '.'].map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>
         <div class="tm-quick">${quick.map((v) => `<button type="button" data-qa="${v}" class="${!st.tier && a === v ? 'on' : ''}">${v.toLocaleString()}</button>`).join('')}</div>
-        ${tiers.length ? `<p class="tm-lbl small">${L().zech}</p><div class="tm-tiers">${tiers.map((x) => `<button type="button" data-tier="${h(x.id)}" class="${st.tier === x.id ? 'on' : ''}"><b>${h(x.name)}</b>${x.suggested ? `<small>${money(x.suggested)}</small>` : ''}</button>`).join('')}</div>` : ''}</section>
-      <section class="tm-col"><p class="tm-lbl">${L().pay}</p>
-        <div class="tm-meth">${[...methods, PLEDGE].map((m) => `<button type="button" data-m="${h(m)}" class="${st.method === m ? 'on' : ''}">${m === PLEDGE ? '🤝 ' : ''}${h(mLabel(m))}</button>`).join('')}</div>
-        ${st.method === 'צ\'ק' ? `<input class="tm-in" data-chk placeholder="${L().checkNo}" value="${h(st.check)}" inputmode="numeric">` : ''}
-        <input class="tm-in" data-note placeholder="${L().note}" value="${h(st.note)}">
+        ${tiers.length ? `<p class="tm-lbl small">${L().zech}</p><div class="tm-tiers">${tiers.map((x) => `<button type="button" data-tier="${h(x.id)}" class="${st.tier === x.id ? 'on' : ''}"><b>${h(x.name)}</b>${x.suggested ? `<small>${money(x.suggested)}</small>` : ''}</button>`).join('')}</div>` : ''}`;
+  }
+  function c3aHtml() {
+    return `<p class="tm-lbl">${L().pay}</p>
+        <div class="tm-meth">${[...methods, PLEDGE].map((m) => `<button type="button" data-m="${h(m)}" class="${st.method === m ? 'on' : ''}">${m === PLEDGE ? '🤝 ' : m === FUND ? '🏦 ' : ''}${h(mLabel(m))}</button>`).join('')}</div>
+        ${st.method === CHECK ? `<div class="tm-row tm-nowrap"><input class="tm-in" data-chk placeholder="${L().checkNo}" value="${h(st.check)}" inputmode="numeric">
+          <button type="button" class="tm-b ghost tm-cam" data-photo="check"${st.reading ? ' disabled' : ''}>${st.reading ? L().reading : L().chkPhoto}</button></div>` : ''}
+        ${st.method === FUND ? `<div class="tm-funds">${FUNDS.map((f) => `<button type="button" data-fund="${h(f)}" class="${st.fund === f ? 'on' : ''}">${h(f === 'אחר' ? L().otherFund : f)}</button>`).join('')}</div>
+          <div class="tm-row tm-nowrap"><input class="tm-in" data-fno placeholder="${L().fundNo}" value="${h(st.fundNo)}" dir="ltr" autocomplete="off">
+          <button type="button" class="tm-b ghost tm-cam" data-photo="voucher"${st.reading ? ' disabled' : ''}>${st.reading ? L().reading : L().scan}</button></div>` : ''}`;
+  }
+  function c3cHtml() {
+    return `<input class="tm-in" data-note placeholder="${L().note}" value="${h(st.note)}">
         <p class="tm-lbl small">${L().onScreen}</p>
         <div class="tm-seg">${DISP.map((k) => `<button type="button" data-disp="${k}" class="${st.disp === k ? 'on' : ''}">${h(dName(k))}</button>`).join('')}</div>
-        ${st.disp === 'name' ? `<input class="tm-in" data-dname placeholder="${L().dispName}" value="${h(st.dispName)}">` : ''}
-        <span class="spacer"></span>
-        <button type="button" class="tm-go" data-go${a && who && !st.busy ? '' : ' disabled'}>${st.busy ? L().recording : `✓ ${L().record} ${a ? money(a) : ''}`}</button></section>
-    </div>`;
+        ${st.disp === 'name' ? `<input class="tm-in" data-dname placeholder="${L().dispName}" value="${h(st.dispName)}">` : ''}`;
+  }
+  function c3bHtml() {
+    const a = Number(st.amt) || 0;
+    const who = st.who || st.ext;
+    const isC = st.method === CARD;
+    const ok = a && who && !st.busy && (!isC || card.ready) && (st.method !== FUND || st.fund);
+    return `${isC ? `<button type="button" class="tm-link" data-cardother>${L().otherDev}</button>` : ''}
+        <button type="button" class="tm-go${isC ? ' card' : ''}" data-go${ok ? '' : ' disabled'}>${st.busy ? (isC ? L().charging : L().recording) : isC ? `${L().charge} ${a ? money(a) : ''}` : `✓ ${L().record} ${a ? money(a) : ''}`}</button>`;
   }
 
   // ---------- 🧾 קבלות ותיקונים ----------
@@ -389,13 +435,27 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   function drawBody() {
     const ae = document.activeElement;
     const keep = ae && el.contains(ae) && ae.matches('input') ? { sel: ae.dataset.q !== undefined ? '[data-q]' : ae.dataset.lq !== undefined ? '[data-lq]' : null, pos: ae.selectionStart } : null;
-    bodyEl.innerHTML = { new: newHtml, list: listHtml, pledges: pledgesHtml, notyet: notyetHtml, contact: contactHtml }[st.tab]();
+    if (st.tab === 'new') {
+      // ➕ מסגרת קבועה: רק התוכן מתעדכן — כדי ששדות הכרטיס (Sola) לא ייטענו מחדש בכל לחיצה
+      if (!$('.tm-new', bodyEl)) {
+        bodyEl.innerHTML = `<div class="tm-new"><section class="tm-col" data-c1></section><section class="tm-col" data-c2></section>
+          <section class="tm-col tm-c3"><div class="tm-c3in"><div class="tm-stack" data-c3a></div><div class="tm-cardbox" data-cardbox hidden></div><div class="tm-stack" data-c3c></div></div><div class="tm-stack" data-c3b></div></section></div>`;
+        card.ready = false; card.box = null;
+      }
+      $('[data-c1]', bodyEl).innerHTML = c1Html();
+      $('[data-c2]', bodyEl).innerHTML = c2Html();
+      $('[data-c3a]', bodyEl).innerHTML = c3aHtml();
+      $('[data-c3c]', bodyEl).innerHTML = c3cHtml();
+      const cb = $('[data-cardbox]', bodyEl);
+      cb.hidden = st.method !== CARD;
+      if (st.method === CARD) cardSetup(cb);
+      $('[data-c3b]', bodyEl).innerHTML = c3bHtml();
+    } else bodyEl.innerHTML = { list: listHtml, pledges: pledgesHtml, notyet: notyetHtml, contact: contactHtml }[st.tab]();
     if (keep?.sel) { const i = $(keep.sel, bodyEl); if (i) { i.focus(); try { i.setSelectionRange(keep.pos, keep.pos); } catch { /* */ } } }
   }
   const drawAll = () => { drawHead(); drawNav(); drawBody(); };
 
   // ---------- פעולות ----------
-  const CARD = 'כרטיס אשראי';
   function buildDon() {
     const a = Number(st.amt) || 0;
     if (!a || !(st.who || st.ext) || st.busy) return null;
@@ -404,10 +464,12 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const tierTag = st.tier ? ` [tier:${st.tier}]` : '';
     const d = {
       contact_id: st.who ? Number(st.who.contact_id) : '', donor_name: st.who ? '' : st.ext, date: today, hebrew_date: formatHebrew(toHebrew(today)),
-      event_tags: c.event_tags || '', event_year: c.year || '', event_note: withDisp(`טאבלט${tierTag} [q:${tok}]`, st.disp, st.dispName), campaign: c.name, org,
+      event_tags: c.event_tags || '', event_year: c.year || '', event_note: withDisp(`טאבלט${tierTag}${st.img ? ` [img:${st.img}]` : ''} [q:${tok}]`, st.disp, st.dispName), campaign: c.name, org,
       amount_usd: a, is_paid: !pledge, paid_date: pledge ? '' : today, payment_method: pledge ? '' : st.method,
-      check_number: st.method === 'צ\'ק' ? st.check.trim() : '', payment_note: st.note.trim(),
+      check_number: st.method === CHECK ? st.check.trim() : '',
+      payment_note: [st.method === FUND ? `${st.fund === 'אחר' ? FUND : st.fund}${st.fundNo.trim() ? ` #${st.fundNo.trim()}` : ''}` : '', st.note.trim()].filter(Boolean).join(' · '),
     };
+    if (st.method === FUND && !st.fund) return null;
     return { d, a, tok, name: st.who ? nameOf(st.who) : st.ext, who: st.who };
   }
   /** אחרי שנרשמה תרומה ששולמה: לרענן ברקע, ולשאול על הקבלה */
@@ -417,7 +479,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
   async function record() {
     const x = buildDon(); if (!x) return;
-    if (st.method === CARD) { openCard(x); return; }
+    if (st.method === CARD) { chargeInline(x); return; }
     const { d, a, tok, name } = x;
     st.busy = true; drawBody();
     let id = '';
@@ -497,6 +559,130 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         } catch (x) { toast(`❌ ${errMsg(x)}`, 'error'); }
       })();
     };
+  }
+
+  // ---------- 💳 כרטיס בתוך עמודה 3 (שדות Sola נטענים פעם אחת ונשארים) ----------
+  const IF_STY = { border: '1px solid #d9cfbd', 'border-radius': '10px', padding: '8px 10px', 'font-size': '18px', width: '100%', 'box-sizing': 'border-box', height: '42px' };
+  const cardNames = (x) => {
+    const ct = x.who;
+    return { first: ct ? (ct.first_name_en || ct.first_name_he || '') : String(x.name).split(' ')[0], last: ct ? (ct.last_name_en || ct.last_name_he || '') : String(x.name).split(' ').slice(1).join(' ') };
+  };
+  const cardMsg = (code, extra = '') => { const m = card.box && $('[data-cmsg]', card.box); if (m) m.textContent = code ? (L()[`e_${code}`] || L().e_gateway) + (extra ? ` (${extra})` : '') : ''; };
+  const redrawGo = () => { const g = $('[data-c3b]', bodyEl); if (g) g.innerHTML = c3bHtml(); };
+  function cardSetup(cb) {
+    if (card.box === cb) return;
+    card.box = cb; card.ready = false;
+    const ifr = (id, ph) => `<iframe class="tm-if" data-ifields-id="${id}" data-ifields-placeholder="${ph}" src="about:blank" title="${id}"></iframe>`;
+    cb.innerHTML = `<label>${L().cardNo}${ifr('card-number', '•••• •••• •••• ••••')}</label>
+      <div class="tm-g3"><label>${L().exp}<input class="tm-in" data-cexp inputmode="numeric" dir="ltr" placeholder="MM/YY" maxlength="5" autocomplete="off"></label>
+        <label>CVV${ifr('cvv', 'CVV')}</label>
+        <label>${L().zip}<input class="tm-in" data-czip inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off"></label></div>
+      <input type="hidden" data-ifields-id="card-number-token"><input type="hidden" data-ifields-id="cvv-token">
+      <label data-ifields-id="card-data-error" class="tm-err"></label>
+      <p class="tm-err" data-cmsg>${L().cardLoading}</p>`;
+    const ex = $('[data-cexp]', cb);
+    ex.addEventListener('input', () => { const v = ex.value.replace(/\D/g, '').slice(0, 4); ex.value = v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v; });
+    (async () => {
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        await ifReady();
+        if (card.box !== cb) return;
+        await Promise.all([...cb.querySelectorAll('.tm-if')].map((fr) => new Promise((ok) => { fr.addEventListener('load', ok, { once: true }); setTimeout(ok, 8000); fr.src = `https://cdn.cardknox.com/ifields/${IF_VER}/ifield.htm`; })));
+        if (card.box !== cb) return;
+        window.setAccount(IF_KEY, 'KhalUngvar', '1.0');
+        window.setIfieldStyle?.('card-number', IF_STY); window.setIfieldStyle?.('cvv', IF_STY);
+        window.enableAutoFormatting?.(' ');
+        card.ready = true; cardMsg(''); redrawGo();
+      } catch (e) { cardMsg(String(e?.message || e)); }
+    })();
+  }
+  const cardClear = () => {
+    try { window.clearIfield?.('card-number'); window.clearIfield?.('cvv'); } catch { /* */ }
+    if (card.box) { $('[data-cexp]', card.box).value = ''; $('[data-czip]', card.box).value = ''; }
+  };
+  function chargeInline(x) {
+    const cb = card.box; if (!cb || !card.ready) return;
+    if (!navigator.onLine) { cardMsg('offline'); return; }
+    const exp = $('[data-cexp]', cb).value.replace(/\D/g, '');
+    if (!/^(0[1-9]|1[0-2])\d{2}$/.test(exp)) { cardMsg('bad-exp'); $('[data-cexp]', cb).focus(); return; }
+    if (typeof window.getTokens !== 'function') { cardMsg('gateway'); return; }
+    st.busy = true; cardMsg(''); redrawGo();
+    const fail = (code, extra) => { st.busy = false; redrawGo(); cardMsg(code, extra); };
+    const { first, last } = cardNames(x);
+    window.getTokens(async () => {
+      const cn = $('[data-ifields-id="card-number-token"]', cb).value; const cv = $('[data-ifields-id="cvv-token"]', cb).value;
+      if (!cn || !cv) { fail('need-card'); return; }
+      let r;
+      try { r = await guard({ action: 'tmCard', op: 'charge', tok: x.tok, d: x.d, card: cn, cvv: cv, exp, zip: $('[data-czip]', cb).value.trim(), first, last }); }
+      catch { fail('gateway'); return; }
+      if (r.error) { fail(r.error, r.error === 'declined' ? r.msg : ''); return; }
+      toast(`${L().cardOk} ${money(x.a)} ···· ${r.last4 || ''} — ${x.name}`);
+      let id = r.donation_id;
+      if (!id) {
+        try { id = await saveDonation({ ...x.d, payment_method: CARD, card_last4: r.last4 || '', payment_note: [x.d.payment_note, `Sola ${r.ref || ''}`].filter(Boolean).join(' · ') }); }
+        catch (e2) { toast(`⚠ ${L().cardOk} (Sola ${r.ref}) — ${errMsg(e2)}`, 'error'); }
+      }
+      cardClear(); resetForm(); st.busy = false; drawAll();
+      if (id) afterPaid(id, x);
+    }, () => fail('need-card'), 30000);
+  }
+  /** נסלק כבר במכשיר אחר — רק לרשום (4 ספרות אחרונות) */
+  function openOther() {
+    const x = buildDon(); if (!x) return;
+    const dlg = dialog(`${L().otherDev} — ${h(x.name)} · ${money(x.a)}`, `<form class="tm-eform" novalidate>
+      <label>${L().last4}<input class="tm-in" name="l4" maxlength="4" inputmode="numeric" dir="ltr" style="max-width:180px"></label>
+      <div class="tm-row"><button type="button" class="tm-b ghost" data-close>${L().closeB}</button><span class="spacer"></span><button type="submit" class="tm-go sm">${L().justRec}</button></div></form>`);
+    const l4 = $('[name=l4]', dlg);
+    l4.addEventListener('input', () => { l4.value = l4.value.replace(/\D/g, '').slice(0, 4); });
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    $('form', dlg).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const id = await saveDonation({ ...x.d, payment_method: CARD, card_last4: l4.value.trim() });
+        dlg.close(); cardClear(); resetForm(); drawAll(); toast(`✅ ${L().recorded} ${money(x.a)} — ${x.name}`);
+        afterPaid(id, x);
+      } catch (x2) { toast(`❌ ${errMsg(x2)}`, 'error'); }
+    };
+  }
+
+  // ---------- 📷 צילום: צ'ק / שובר (ברקוד) ----------
+  const pickPhoto = () => new Promise((ok) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment');
+    i.onchange = () => ok(i.files?.[0] || null);
+    i.click();
+  });
+  async function shrink(file, max = 1800) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return { b64: cv.toDataURL('image/jpeg', 0.85).split(',')[1], bmp };
+  }
+  async function photo(kind) {
+    const file = await pickPhoto(); if (!file) return;
+    if (!navigator.onLine) { toast(L().e_offline, 'error'); return; }
+    st.reading = true; drawBody();
+    try {
+      const { b64, bmp } = await shrink(file);
+      if (kind === 'voucher' && 'BarcodeDetector' in window) { // ברקוד — מיד, בטאבלט עצמו
+        try { const bc = await new window.BarcodeDetector().detect(bmp); if (bc[0]?.rawValue) { st.fundNo = bc[0].rawValue; drawBody(); } } catch { /* */ }
+      }
+      const r = await guard({ action: 'tmCard', op: kind, img: b64, campaign: c.name });
+      if (r.error) throw new Error(r.error);
+      const D = r.data || {};
+      if (r.file) st.img = r.file;
+      const am = Number(D.amount) || 0;
+      if (am > 0 && !Number(st.amt)) { st.amt = String(Math.round(am * 100) / 100); st.tier = ''; }
+      if (kind === 'check') { if (D.check_number) st.check = String(D.check_number).replace(/[^\dA-Za-z-]/g, ''); }
+      else {
+        if (!st.fundNo && D.number) st.fundNo = String(D.number).trim();
+        const f = FUNDS.find((x) => x !== 'אחר' && norm(D.fund).replace(/\s/g, '').includes(norm(x).replace(/\s/g, ''))) || (/achisomoch|אחיסמך/i.test(String(D.fund)) ? 'AK' : '');
+        if (f) st.fund = f; else if (D.fund && !st.fund) { st.fund = 'אחר'; st.note = [st.note, String(D.fund)].filter(Boolean).join(' · '); }
+      }
+      if (!st.who && !st.ext && D.name) st.q = String(D.name).replace(/\s+(or|and|&)\s+.*$/i, '').trim();
+      toast(D.error ? L().readFail : L().readOk);
+    } catch (e) { toast(`${L().readFail} (${errMsg(e)})`, 'error'); }
+    st.reading = false; drawBody();
   }
 
   // ---------- 💳 חיוב כרטיס (Sola iFields — מספר הכרטיס לא עובר דרכנו) ----------
@@ -653,6 +839,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     if (t.matches('[data-q]')) { st.q = t.value; drawBody(); }
     else if (t.matches('[data-lq]')) { st.lq = t.value; drawBody(); }
     else if (t.matches('[data-chk]')) st.check = t.value;
+    else if (t.matches('[data-fno]')) st.fundNo = t.value;
     else if (t.matches('[data-note]')) st.note = t.value;
     else if (t.matches('[data-dname]')) st.dispName = t.value;
   });
@@ -685,7 +872,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
     const D = b.dataset;
     if (D.exit !== undefined) { close(); return; }
-    if (D.lang) { setLangT(D.lang); drawAll(); return; }
+    if (D.lang) { setLangT(D.lang); bodyEl.innerHTML = ''; drawAll(); return; }
     if (D.sort) {
       const cur = sortOf(st.tab);
       SORT[st.tab] = cur.k === D.sort ? { k: D.sort, dir: -cur.dir } : { k: D.sort, dir: D.sort === 'name' ? 1 : -1 };
@@ -699,8 +886,18 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     if (D.same) { st.amt = String(Number(D.same)); st.tier = ''; drawBody(); return; }
     if (D.qa) { st.amt = D.qa; st.tier = ''; drawBody(); return; }
     if (D.tier) { const x = tiers.find((y) => y.id === D.tier); st.tier = st.tier === D.tier ? '' : D.tier; if (st.tier && x?.suggested) st.amt = String(x.suggested); drawBody(); return; }
-    if (D.k) { const k = D.k; st.amt = k === '⌫' ? st.amt.slice(0, -1) : (st.amt + k).replace(/^0+/, '').slice(0, 7); drawBody(); return; }
+    if (D.k) {
+      const k = D.k; let v = st.amt;
+      if (k === '⌫') v = v.slice(0, -1);
+      else if (k === '.') { if (!v.includes('.')) v = `${v || '0'}.`; }
+      else if (v.includes('.')) { if (v.split('.')[1].length < 2) v += k; }
+      else if (v.replace(/^0+/, '').length < 6) v = (v + k).replace(/^0+(?=\d)/, '');
+      st.amt = v; st.tier = ''; drawBody(); return;
+    }
     if (D.m) { st.method = D.m; drawBody(); return; }
+    if (D.fund) { st.fund = st.fund === D.fund ? '' : D.fund; drawBody(); return; }
+    if (D.photo) { if (!st.reading) photo(D.photo); return; }
+    if (D.cardother !== undefined) { openOther(); return; }
     if (D.disp) { st.disp = D.disp; drawBody(); if (D.disp === 'name') $('[data-dname]', bodyEl)?.focus(); return; }
     if (D.go !== undefined) { record(); return; }
     if (D.edit) { const d = byId(D.edit); if (d) openEdit(d); return; }
