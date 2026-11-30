@@ -607,6 +607,13 @@ function campaignMailText(name) {
   const c = allCampaigns().find((x) => x.name === name) || { name, kind: 'once', series: name };
   return String(settingsOf(c).mail_text || '').trim();
 }
+/** מצב השליחה האוטומטית של הקמפיין: '' = לפי הכללי, off / test / live */
+function campaignAutoMode(name) {
+  if (!name || !settingsCached()) return '';
+  const c = allCampaigns().find((x) => x.name === name) || { name, kind: 'once', series: name };
+  const m = String(settingsOf(c).auto_mode || '');
+  return ['off', 'test', 'live'].includes(m) ? m : '';
+}
 function forWhat(c) {
   if (c.kind === 'year') return `שנת ${c.period}`;
   const d = c.list?.[0] || {};
@@ -1981,11 +1988,16 @@ async function arRun({ manual = false } = {}) {
     const tabs = await readTabs(['WebDonations', AR_LOG]);
     const web = arObjs(tabs.WebDonations).filter((w) => w.donation_id);
     let log = arObjs(tabs[AR_LOG]);
-    const todo = web.filter((w) => (String(w.email).trim() || cfg.mode === 'test') && arState(log, w.donation_id, cfg.mode) === 'todo').slice(0, AR_MAX);
+    // מצב לכל תרומה: לפי הגדרת הקמפיין שלה (⚙ במסוף הקמפיין), אחרת הכללי
+    const don = (id) => state.donations.find((d) => String(d.donation_id) === String(id));
+    const pre = web.filter((w) => arState(log, w.donation_id, 'live') === 'todo' || arState(log, w.donation_id, 'test') === 'todo');
+    if (pre.some((w) => !don(w.donation_id))) { dirtyTabs.add('Donations'); dirtyTabs.add('Receipts'); await loadAll(); }
+    const modeOf = (w) => campaignAutoMode(don(w.donation_id)?.campaign) || cfg.mode;
+    const todo = web.filter((w) => { const m = modeOf(w); return m !== 'off' && (String(w.email).trim() || m === 'test') && arState(log, w.donation_id, m) === 'todo'; }).slice(0, AR_MAX);
     arLast.at = nowStamp();
     if (!todo.length) { arLast.msg = 'אין קבלות ממתינות'; return 0; }
-    if (todo.some((w) => !state.donations.some((d) => String(d.donation_id) === String(w.donation_id)))) { dirtyTabs.add('Donations'); dirtyTabs.add('Receipts'); await loadAll(); }
     for (const w of todo) {
+      const mode = modeOf(w);
       const id = String(w.donation_id);
       const tok = Math.random().toString(36).slice(2, 10);
       await appendRow(AR_LOG, [nowStamp(), id, 'claim', '', '', state.email, tok]);
@@ -1996,8 +2008,8 @@ async function arRun({ manual = false } = {}) {
       const fresh = (r) => Date.now() - new Date(String(r.at).replace(' ', 'T')).getTime() < 10 * 60000; // תביעה ישנה שנתקעה לא חוסמת
       const first = rowsId.slice(lastFinal + 1).find((r) => r.status === 'claim' && fresh(r));
       if (!first || String(first.note) !== tok) continue; // גבאי אחר לקח אותה
-      const to = cfg.mode === 'test' ? cfg.test_to : String(w.email).trim();
-      let status = cfg.mode === 'test' ? 'test' : 'sent';
+      const to = mode === 'test' ? cfg.test_to : String(w.email).trim();
+      let status = mode === 'test' ? 'test' : 'sent';
       let no = '';
       let note = '';
       try {
@@ -2015,7 +2027,7 @@ async function arRun({ manual = false } = {}) {
         const m = mailContent(full);
         const b64 = await receiptPdf(full, campaignLetter(d.campaign), { ct: synth }); // המכתב של הקמפיין; בלי — קבלה בלבד
         const { html, inline } = emailLayout(c.org, m.html, [], '', { banner: m.banner });
-        const subject = cfg.mode === 'test' ? `[בדיקה → ${String(w.email).trim() || 'אין אימייל'}] ${m.subject}` : m.subject;
+        const subject = mode === 'test' ? `[בדיקה → ${String(w.email).trim() || 'אין אימייל'}] ${m.subject}` : m.subject;
         const r = await sendJobs([{ to, contact_id: c.contact_id, subject, html, text: m.text, inline, kind: 'receipt', org: c.org, fromName: m.fromName,
           attachments: [{ name: `${no}.pdf`, mime: 'application/pdf', b64 }] }], { fromName: m.fromName });
         if (r.errors) throw new Error('המייל לא יצא');
@@ -2073,7 +2085,7 @@ async function arDialog() {
     <fieldset class="ar-mode"><legend>למי לשלוח</legend>
       <label class="check"><input type="radio" name="ar-mode" value="test"${cfg.mode === 'test' ? ' checked' : ''}> 🧪 בדיקה — הכל לכתובת: <input id="ar-testto" dir="ltr" value="${h(cfg.test_to)}"></label>
       <label class="check"><input type="radio" name="ar-mode" value="live"${cfg.mode === 'live' ? ' checked' : ''}> ✅ לתורמים עצמם</label></fieldset>
-    <p class="muted small">📄 המכתב נבחר בהגדרות של כל קמפיין (⚙ הגדרות קמפיין › קבלה ומכתב תודה). תרומה בלי קמפיין, או לקמפיין בלי מכתב — קבלה בלבד.</p>
+    <p class="muted small">📄 המכתב, הנוסח — וגם מצב השליחה לכל קמפיין בנפרד — נקבעים במסוף הקמפיין (תרומות וקמפיינים › הקמפיין › 📧 קבלות במייל). כאן — ברירת המחדל לקמפיין שלא נקבע לו מצב, ולתרומה בלי קמפיין.</p>
     <h4>יומן</h4>
     ${log.length ? `<table class="lapsed-table no-sort ar-log"><thead><tr><th>מתי</th><th>תרומה</th><th>מצב</th><th>קבלה</th><th>אל</th><th>הערה</th></tr></thead><tbody>
       ${log.map((r) => `<tr><td dir="ltr">${h(String(r.at).slice(5, 16))}</td><td>${h(r.donation_id)}</td><td>${SL[r.status] || h(r.status)}</td><td>${h(r.receipt_no)}</td><td dir="ltr">${h(r.to)}</td><td class="small">${h(r.note)}</td></tr>`).join('')}</tbody></table>`
