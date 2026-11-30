@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>תורמים – קהל אונגוואר</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Heebo', system-ui, sans-serif; min-height: 100vh; }
+    body.cs-dark { background: #2a0a0d; color: #f7ecd9; --gold: #e0b860; --soft: rgba(255,255,255,.07); --muted: #cdb9a0; }
+    body.cs-light { background: #f7f1e6; color: #2a1d1a; --gold: #b58a2a; --soft: #fffdf8; --muted: #7a6a5c; }
+    #cs-root { max-width: 1100px; margin: 0 auto; padding: 24px 18px 40px; }
+    .cs-head { display: flex; align-items: center; gap: 16px; justify-content: center; text-align: center; }
+    .cs-logo { width: 64px; height: auto; }
+    h1 { margin: 0; font-size: 34px; font-weight: 800; }
+    .cs-subt { margin: 4px 0 0; color: var(--muted); font-size: 18px; }
+    .cs-total { text-align: center; margin: 22px 0; }
+    .cs-big { font-size: 72px; font-weight: 800; color: var(--gold); line-height: 1.1; }
+    .cs-line { font-size: 20px; color: var(--muted); }
+    .cs-line b { color: inherit; }
+    .cs-bar { position: relative; height: 26px; border-radius: 13px; background: var(--soft); border: 1px solid var(--gold); margin: 14px auto 0; max-width: 760px; overflow: hidden; }
+    .cs-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--gold); border-radius: 13px; transition: width 1s; }
+    .cs-bar span { position: relative; font-weight: 700; font-size: 15px; line-height: 26px; }
+    .cs-list h2 { font-size: 20px; color: var(--gold); margin: 24px 0 10px; text-align: center; }
+    .cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .cs-dn { background: var(--soft); border: 1px solid rgba(201,162,63,.45); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; animation: in .6s ease; }
+    .cs-dn b { font-size: 18px; }
+    .cs-dn.anon b { font-style: italic; color: var(--muted); }
+    .cs-amt { color: var(--gold); font-weight: 700; }
+    .cs-none, .cs-err { text-align: center; color: var(--muted); font-size: 20px; }
+    .cs-foot { text-align: center; color: var(--muted); margin-top: 28px; font-size: 15px; }
+    @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    /* מסך בבית המדרש: הכל גדול */
+    body.cs-screen #cs-root { max-width: none; padding: 3vh 4vw; }
+    body.cs-screen h1 { font-size: 5vh; }
+    body.cs-screen .cs-logo { width: 9vh; }
+    body.cs-screen .cs-subt { font-size: 2.6vh; }
+    body.cs-screen .cs-big { font-size: 13vh; }
+    body.cs-screen .cs-line { font-size: 3vh; }
+    body.cs-screen .cs-bar { height: 4.5vh; max-width: 70vw; border-radius: 3vh; }
+    body.cs-screen .cs-bar span { line-height: 4.5vh; font-size: 2.4vh; }
+    body.cs-screen .cs-list h2 { font-size: 3vh; }
+    body.cs-screen .cs-grid { grid-template-columns: repeat(5, 1fr); gap: 1.4vh; }
+    body.cs-screen .cs-dn b { font-size: 2.6vh; }
+    body.cs-screen .cs-amt { font-size: 2.4vh; }
+    body.cs-screen .cs-foot { font-size: 2.2vh; }
+    /* טלפון הגבאי: רשימה צפופה */
+    body.cs-phone #cs-root { padding: 14px 12px 30px; }
+    body.cs-phone .cs-logo { width: 42px; }
+    body.cs-phone h1 { font-size: 22px; }
+    body.cs-phone .cs-big { font-size: 46px; }
+    body.cs-phone .cs-line { font-size: 16px; }
+    body.cs-phone .cs-grid { grid-template-columns: 1fr; gap: 6px; }
+    body.cs-phone .cs-dn { flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 12px; }
+    body.cs-phone .cs-dn b { font-size: 16px; }
+  </style>
+  <script type="importmap">{"imports": {"./js/config.js": "./js/config.js?v=704", "./js/public/campscreen.js": "./js/public/campscreen.js?v=800"}}</script>
+  <script type="module" src="./js/public/campscreen.js?v=800"></script>
+</head>
+<body>
+  <main id="cs-root"><p class="cs-none">…</p></main>
+</body>
+</html>
