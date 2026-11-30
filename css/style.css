@@ -2782,3 +2782,13 @@ select.need-fill, input.need-fill { outline: 2px solid #c0392b; outline-offset: 
 .l2-more-head [data-mdel] { margin-inline-start: auto; }
 .l2-more-body { margin-top: 6px; }
 .l2-more-add { margin-top: 8px; gap: 8px; }
+
+/* מסוף הקמפיין: קו טלפוני · דף באתר · קבלות במייל */
+.camp-console { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+.cc-tile { border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.cc-tile h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.cc-tile p { margin: 6px 0; }
+.cc-tile .cc-big { font-size: 1.3rem; font-weight: 700; }
+.cc-tile select { display: block; width: 100%; margin-top: 4px; }
+.cc-tile a { word-break: break-all; }
+.mx-camp-letters summary { cursor: pointer; font-weight: 600; margin: 10px 0; }
