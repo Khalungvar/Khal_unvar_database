@@ -27,6 +27,17 @@ export const DISPLAY_DEF = { names: true, amounts: true, anon: 'label', goal: tr
 const displayOf = (S) => ({ ...DISPLAY_DEF, ...(S?.display || {}) });
 const copy = async (txt, ui) => { try { await navigator.clipboard.writeText(txt); ui.toast('✓ הועתק'); } catch { prompt('העתק:', txt); } };
 
+/** 🔗 הקישור הקבוע למסוף הגבאי (לטאבלט) — עם שפה */
+async function termLink(c, ctx) {
+  const m = await import('./terminal.js');
+  const L = [['', 'רגיל (כמו שנבחר בטאבלט)'], ['he', 'עברית'], ['yi', 'אידיש'], ['en', 'English']];
+  const dlg = panel(`🔗 קישור למסוף הגבאי — ${h(c.name)}`, `<p class="muted small">הקישור פותח רק את המסוף של הקמפיין הזה (בלי שאר האתר). בפעם הראשונה בטאבלט — כניסה עם Google, ואחר כך ישר למסוף.</p>
+    ${L.map(([k, n]) => `<div class="dk-link-row"><b>${h(n)}</b><input class="dk-link" dir="ltr" readonly value="${h(m.terminalUrl(c.name, k))}">
+      <button type="button" class="btn" data-copy="${h(k)}">📋 העתקה</button><a class="btn" target="_blank" rel="noopener" href="${h(m.terminalUrl(c.name, k))}">↗ פתיחה</a></div>`).join('')}`);
+  dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-copy]'); if (b) copy(m.terminalUrl(c.name, b.dataset.copy), ctx.ui); });
+  dlg.addEventListener('focusin', (e) => { if (e.target.matches('.dk-link')) e.target.select(); });
+}
+
 /** חלון אחיד לכל חלק */
 function panel(title, body, { wide = false } = {}) {
   const dlg = document.createElement('dialog');
@@ -60,6 +71,7 @@ const PARTS = [
 export function deskHtml() {
   return `<div class="dk-head"><h3>🎛 מסוף הקמפיין</h3><span class="spacer"></span>
       <button type="button" class="btn" data-dk-term>💳 מסוף גבאי</button>
+      <button type="button" class="btn" data-dk-tlink>🔗 קישור למסוף</button>
       <button type="button" class="btn primary" data-dk-edit>⚙ עריכת הקמפיין</button></div>
     <div class="dk-grid">${PARTS.map(([k, ico, name]) => `<button type="button" class="dk-btn" data-dk="${k}">
       <span class="dk-ico">${ico}</span><b>${h(name)}</b><span class="dk-sub muted small" data-dk-sub="${k}">…</span></button>`).join('')}</div>`;
@@ -92,6 +104,7 @@ export function wireDesk(box, c, ctx) {
   box.onclick = (e) => {
     if (e.target.closest('[data-dk-edit]')) { openEdit(c, { ...ctx, D, after }); return; }
     if (e.target.closest('[data-dk-term]')) { openTerm(c, ctx); return; }
+    if (e.target.closest('[data-dk-tlink]')) { termLink(c, ctx); return; }
     const b = e.target.closest('[data-dk]');
     if (!b) return;
     const k = b.dataset.dk;
