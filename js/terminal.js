@@ -12,7 +12,7 @@ import { money } from './donations.js';
 import { campaignOrg } from './scope.js';
 import { settingsOf, loadSettings, invitesOf, addInvite } from './campx.js';
 import { CONFIG } from './config.js';
-import { currentToken } from './google.js';
+import { currentToken, tokenLeft, requestToken } from './google.js';
 import { allCampaigns } from './campaigns.js';
 import { getLang } from './i18n.js';
 
@@ -35,6 +35,7 @@ const T = {
     payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם',
     rcT: '📧 קבלה במייל', noRcPledge: 'על הבטחה שעוד לא שולמה אין קבלה — קודם "✓ שולם"', hasRc: 'כבר יש קבלה מס\'', otherAmt: 'בסכום אחר: היא תבוטל ותצא קבלה חדשה', resend: 'היא תישלח שוב',
     toEmail: 'לאיזה אימייל?', send: '📧 לשלוח', sending: 'שולח…', rcSent: 'נשלחה ל-', rcWord: 'קבלה',
+    renew: '🔑 לחדש כניסה', renewed: '🔑 הכניסה חודשה',
     byAddr: 'לפי הכתובת', fundNo: 'מספר שובר / כרטיס', otherFund: 'אחר', scan: '📷 ברקוד', chkPhoto: '📷 צילום', reading: 'קורא…', readOk: '📷 מולא מהתמונה — נא לבדוק', readFail: '📷 לא הצלחתי לקרוא — נא למלא ידנית',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'תאריך', zech: 'זכויות', lastGave: 'תרם לאחרונה', notInYears: 'לא תרם ב',
     cardT: '💳 חיוב כרטיס', cardNo: 'מספר כרטיס', exp: 'תוקף (MM/YY)', zip: 'מיקוד (לא חובה)', charge: '💳 לחייב', charging: 'מחייב…', cardOk: '✅ חויב',
@@ -61,6 +62,7 @@ const T = {
     payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט',
     rcT: '📧 קבלה אין אימעיל', noRcPledge: 'אויף א הבטחה וואס איז נאך נישט באצאלט איז נישטא קיין קבלה — ערשט "✓ באצאלט"', hasRc: 'ס\'איז שוין דא קבלה נומ\'', otherAmt: 'אויף אן אנדער סכום: זי וועט בטל ווערן און א נייע קבלה גייט ארויס', resend: 'זי וועט נאכאמאל געשיקט ווערן',
     toEmail: 'צו וועלכע אימעיל?', send: '📧 שיקן', sending: 'שיקט…', rcSent: 'געשיקט צו', rcWord: 'קבלה',
+    renew: '🔑 נאכאמאל אריינלאגן', renewed: '🔑 אריינגעלאגט',
     byAddr: 'לויט דער אדרעס', fundNo: 'וואוטשער / קארד נומער', otherFund: 'אנדערע', scan: '📷 בארקאוד', chkPhoto: '📷 בילד', reading: 'לייענט…', readOk: '📷 אויסגעפילט פונעם בילד — ביטע קוקט איבער', readFail: '📷 קען נישט לייענען — ביטע פילט אויס אליין',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'דאטום', zech: 'זכותים', lastGave: 'לעצטע מאל געגעבן', notInYears: 'נישט געגעבן אין',
     cardT: '💳 קרעדיט קארד', cardNo: 'קארד נומער', exp: 'ביז (MM/YY)', zip: 'זיפ (נישט נויטיג)', charge: '💳 טשארדזשן', charging: 'טשארדזשט…', cardOk: '✅ געטשארדזשט',
@@ -87,6 +89,7 @@ const T = {
     payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid',
     rcT: '📧 Email receipt', noRcPledge: 'An unpaid pledge has no receipt — first "✓ Paid"', hasRc: 'There is already receipt #', otherAmt: 'for a different amount: it will be voided and a new receipt issued', resend: 'it will be sent again',
     toEmail: 'To which email?', send: '📧 Send', sending: 'Sending…', rcSent: 'sent to', rcWord: 'Receipt',
+    renew: '🔑 Renew sign-in', renewed: '🔑 Signed in again',
     byAddr: 'by address', fundNo: 'Voucher / card number', otherFund: 'Other', scan: '📷 Barcode', chkPhoto: '📷 Photo', reading: 'Reading…', readOk: '📷 Filled from the photo — please check', readFail: '📷 Could not read — please fill in',
     s_amt: 'Amount', s_name: 'A-Z', s_date: 'Date', zech: 'Sponsorships', lastGave: 'Last gave', notInYears: 'did not give in',
     cardT: '💳 Card charge', cardNo: 'Card number', exp: 'Exp. (MM/YY)', zip: 'Zip (optional)', charge: '💳 Charge', charging: 'Charging…', cardOk: '✅ Charged',
@@ -226,7 +229,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     online = true;
   };
   const flush = async () => {
-    if (flushing || !qGet().length || !navigator.onLine) return;
+    if (flushing || !qGet().length || !navigator.onLine || !authOk()) return;
     flushing = true;
     try {
       await refresh();
@@ -241,6 +244,19 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       toast(L().allUp);
     } catch { online = false; } finally { flushing = false; drawHead(); }
   };
+
+  // ---------- 🔑 הכניסה (Google נותנת שעה): מחדשים רק ברגע פנוי — מעבר לשונית, סגירת חלון הקבלה, לחיצה על החיפוש.
+  //   חייב להיקרא ישר מלחיצה (אחרת הדפדפן חוסם את החלון הקטן של Google). באמצע הקלדה — לא.
+  const NEAR = 10 * 60 * 1000;
+  let renewing = false;
+  const authOk = () => tokenLeft() > 60 * 1000;
+  function renewMaybe(force = false) {
+    if (renewing || !navigator.onLine || (!force && tokenLeft() > NEAR)) return;
+    renewing = true;
+    requestToken('').then(() => { toast(L().renewed); drawHead(); flush(); })
+      .catch(() => { /* הכפתור 🔑 למעלה נשאר */ })
+      .finally(() => { renewing = false; drawHead(); });
+  }
 
   // ---------- מצב ----------
   const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false };
@@ -273,6 +289,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       <span class="spacer"></span>
       <span class="tm-net ${net ? 'ok' : 'off'}">${net ? L().online : L().offline}${q.length ? ` · ⏳ ${q.length} ${L().waiting}` : ''}</span>
       <span class="tm-lang">${[['he', 'עב'], ['yi', 'יי'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${n}</button>`).join('')}</span>
+      ${authOk() ? '' : `<button type="button" class="tm-renew" data-renew>${L().renew}</button>`}
       ${kiosk ? '' : `<button type="button" class="tm-x" data-exit>${L().close}</button>`}`;
   }
   // ---------- הלשוניות (מתחת לשורה האדומה) ----------
@@ -532,7 +549,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     let warned = '';
     if (!cur) setTimeout(() => inp.focus(), 50);
     inp.addEventListener('input', () => { hint.innerHTML = ''; go.textContent = goTxt; warned = ''; });
-    const no = () => { if (manual || confirm(L().sureNo)) dlg.close(); };
+    const no = () => { if (manual || confirm(L().sureNo)) { dlg.close(); renewMaybe(); } };
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); no(); }); // Esc — גם הוא צריך אישור
     $('[data-no]', dlg).onclick = no;
     dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-fix]'); if (b) { inp.value = b.dataset.fix; hint.innerHTML = ''; go.textContent = goTxt; warned = ''; } });
@@ -546,7 +563,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         hint.innerHTML = `<p class="tm-warn">${L().didYouMean} <b dir="ltr">${h(fx)}</b> <button type="button" class="tm-b sm" data-fix="${h(fx)}">${L().fixIt}</button></p>`;
         go.textContent = L().sendAnyway; return;
       }
-      dlg.close();
+      dlg.close(); renewMaybe();
       (async () => {
         try {
           if (ct && await updateEmail(ct, to)) toast(`${L().emailUpd} ${nameOf(ct)}: ${to}`);
@@ -869,8 +886,10 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     } catch (x) { btn.disabled = false; btn.textContent = L().saveGo; toast(`❌ ${errMsg(x)}`, 'error'); }
   });
   el.addEventListener('click', (e) => {
+    if (e.target.matches?.('[data-q]')) { renewMaybe(); return; } // לחיצה על החיפוש = תחילת תורם חדש
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
     const D = b.dataset;
+    if (D.renew !== undefined) { renewMaybe(true); return; }
     if (D.exit !== undefined) { close(); return; }
     if (D.lang) { setLangT(D.lang); bodyEl.innerHTML = ''; drawAll(); return; }
     if (D.sort) {
@@ -879,7 +898,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       try { localStorage.setItem(SK, JSON.stringify(SORT)); } catch { /* */ }
       drawBody(); return;
     }
-    if (D.tab) { st.tab = D.tab; st.lq = ''; drawNav(); drawBody(); if (D.tab === 'new') $('[data-q]', bodyEl)?.focus(); return; }
+    if (D.tab) { renewMaybe(); st.tab = D.tab; st.lq = ''; drawNav(); drawBody(); if (D.tab === 'new') $('[data-q]', bodyEl)?.focus(); return; }
     if (D.id) { st.who = contactById(D.id); st.ext = ''; drawBody(); return; }
     if (D.clear !== undefined) { st.who = null; st.ext = ''; st.q = ''; drawBody(); $('[data-q]', bodyEl)?.focus(); return; }
     if (D.ext !== undefined) { st.ext = st.q.trim(); st.who = null; drawBody(); return; }
@@ -910,6 +929,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   // כל חצי דקה: להעלות מה שממתין + לרענן (כדי ששני גבאים יראו אותו דבר)
   const timer = setInterval(async () => {
     if (!navigator.onLine) { online = false; drawHead(); return; }
+    if (!authOk()) { drawHead(); return; } // בלי כניסה בתוקף לא מרעננים (אחרת Google ינסה לפתוח חלון בלי לחיצה)
     try { if (qGet().length) await flush(); else await refresh(); } catch { online = false; }
     drawHead();
     const typing = el.contains(document.activeElement) && document.activeElement.matches('input,select,textarea');
