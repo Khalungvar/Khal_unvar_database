@@ -27,7 +27,7 @@ export const ENTITIES = [
 const DEFAULTS = {
   name_he: '', name_yi: '', name_en: '', type: 'magbis', entity: 'Khal Ungvar', ein: '11-2330829', processor: 'sola',
   start_date: '', end_date: '', event_date: '', goods_desc: '', goods_value: '', methods: [], recurring: true, fee: true, fee_pct: 3,
-  gabbaim: [], notify: [], receipt_auto: true, receipt_for: '', mail_text: '', receipt_letter: '', letter: '', tiers: [], years_back: 3,
+  gabbaim: [], notify: [], receipt_auto: true, receipt_for: '', mail_text: '', receipt_letter: '', auto_mode: '', phone_line: '', letter: '', tiers: [], years_back: 3,
   match: { on: false, mult: 2, sponsor: '', cap: '' }, extras: { journal: false, seating: false, tickets: false },
 };
 
@@ -84,6 +84,13 @@ async function saveSettingsFor(key, scope, obj) {
   await loadSettings(true);
 }
 
+/** שינוי שדות בודדים בהגדרות של קמפיין (השנה/הקמפיין עצמו), בלי לגעת בשאר */
+export async function patchSettings(c, patch) {
+  await loadSettings(true);
+  const own = { ...(SET.get(c.name) || {}), ...patch };
+  await saveSettingsFor(c.name, 'campaign', own);
+}
+
 /** מי רשאי לשנות הגדרות: מנהל, או גבאי שאחראי על הקמפיין (אם לא הוגדרו אחראים — כל גבאי). */
 export function canManage(c) {
   if (state.isAdmin) return true;
@@ -94,14 +101,14 @@ export function canManage(c) {
 // ---------- שלב 1: חלון הגדרות ----------
 const methodsAll = () => state.lists?.payment_method || ['מזומן', 'צ\'ק', 'כרטיס אשראי', 'Zelle', 'OJC', 'Donors Fund', 'Matbia', 'אחר'];
 
-export async function openCampSettings(c, { toast = () => {}, after = () => {} } = {}) {
+export async function openCampSettings(c, { toast = () => {}, after = () => {}, open = '' } = {}) {
   const dlg = document.createElement('dialog'); dlg.className = 'sheet lx-dlg wc-dlg cx-dlg'; dlg.dir = 'rtl';
   dlg.innerHTML = '<p class="muted">טוען…</p>';
   document.body.append(dlg); dlg.showModal();
   const close = () => { dlg.close(); dlg.remove(); };
   try { await loadSettings(true); } catch (err) { dlg.innerHTML = `<button type="button" class="x-close">✕</button><p>❌ ${h(err.message || err)}</p>`; $('.x-close', dlg).onclick = close; return; }
   const isY = c.kind === 'yearly';
-  let level = isY ? 'series' : 'own'; // שנתי: ברירת המחדל היא הגדרה לכל השנים
+  let level = isY && open !== 'receipt' ? 'series' : 'own'; // שנתי: ברירת המחדל היא הגדרה לכל השנים
   const users = allUsers();
   const row = state.campaigns.find((x) => x.campaign === c.name) || {};
   const draw = () => {
@@ -145,7 +152,7 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {} }
           <div class="cx-chips">${users.map((u) => `<label><input type="checkbox" name="gabbaim" value="${h(u.email)}"${(s.gabbaim || []).includes(u.email) ? ' checked' : ''}> ${h(u.name)}</label>`).join('')}</div>
           <p class="lbl-s">התראה על תרומה חדשה מהאתר (מופיעה כשנכנסים למערכת)</p>
           <div class="cx-chips">${users.map((u) => `<label><input type="checkbox" name="notify" value="${h(u.email)}"${(s.notify || []).includes(u.email) ? ' checked' : ''}> ${h(u.name)}</label>`).join('')}</div></details>
-        <details><summary>קבלה ומכתב תודה</summary><div class="wc-grid">
+        <details${open === 'receipt' ? ' open' : ''}><summary>קבלה ומכתב תודה</summary><div class="wc-grid">
           ${chk('receipt_auto', s.receipt_auto, 'לשלוח קבלה אוטומטית לתורמים מהאתר')}
           ${inp('receipt_for', 'מה לכתוב בקבלה בשורה "For" (ריק = שם הקמפיין)', s.receipt_for)}
           ${inp('mail_text', 'נוסח במייל אחרי הסכום (למשל: בקמפיין ... לטובת ...) — ריק = הנוסח הרגיל', s.mail_text)}
@@ -187,7 +194,10 @@ export async function openCampSettings(c, { toast = () => {}, after = () => {} }
       if (ent && !obj.ein) obj.ein = ent.ein;
       msg.textContent = 'שומר…';
       try {
-        await saveSettingsFor(level === 'series' ? c.series : c.name, level === 'series' ? 'series' : 'campaign', obj);
+        const key = level === 'series' ? c.series : c.name;
+        const keep = SET.get(key) || {}; // שדות שנקבעים מהמסוף (מצב שליחה, מספר הקו) — לא למחוק
+        ['auto_mode', 'phone_line'].forEach((k) => { if (keep[k] !== undefined) obj[k] = keep[k]; });
+        await saveSettingsFor(key, level === 'series' ? 'series' : 'campaign', obj);
         // יעד ושווי — גם בשורת הקמפיין (הקבלות והלוח קוראים משם)
         if (level !== 'series') {
           const goal = f.goal?.value === '' ? '' : Number(f.goal?.value || 0);
