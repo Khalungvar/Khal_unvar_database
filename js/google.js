@@ -43,6 +43,9 @@ export function hasSavedSession() {
   return Boolean(accessToken) && expiresAt > Date.now() + 60_000;
 }
 
+/** כמה זמן (ms) נשאר לכניסה (מסוף הגבאי מחדש ברגעים פנויים) */
+export function tokenLeft() { return accessToken ? expiresAt - Date.now() : 0; }
+
 /** הממשק מבקש לדעת כשהכניסה עומדת לפוג. */
 export function setOnExpire(fn) { onExpire = fn; scheduleExpire(); }
 
