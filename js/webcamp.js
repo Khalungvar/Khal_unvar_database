@@ -43,6 +43,12 @@ async function translate(texts) {
 }
 const slugify = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
+/** דף האתר של קמפיין (למסוף): { slug, active } או null */
+export async function webInfo(name) {
+  const x = (await readAll()).find((r) => r.campaign === name);
+  return x ? { slug: x.slug, active: on(x.active) } : null;
+}
+
 /** פותח את האשף (c = אובייקט קמפיין מ-campaigns.js: name, org, goal...) */
 export async function openWebCampaign(c, toast = () => {}) {
   const dlg = document.createElement('dialog'); dlg.className = 'sheet lx-dlg wc-dlg'; dlg.dir = 'rtl';
