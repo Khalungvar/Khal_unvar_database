@@ -266,6 +266,17 @@ async function saveInvites(campaign, rows) {
   INV = { campaign, all: [...rest, ...rows], oldCount: rest.length + rows.length, rows };
 }
 export async function invitesOf(campaign) { return (INV && INV.campaign === campaign) ? INV.rows : loadInvites(campaign); }
+/** מוסיף איש קשר אחד לרשימת התפוצה של הקמפיין (שורה חדשה בסוף; אם כבר שם — לא נוגע). מחזיר את השורה. */
+export async function addInvite(campaign, row) {
+  const fresh = await readTab(INV_TAB, INV_HEAD);
+  const had = row.contact_id && fresh.find((o) => o.campaign === campaign && String(o.contact_id) === String(row.contact_id));
+  if (had) return had;
+  const r = { ...row, inv_id: Math.max(0, ...fresh.map((o) => Number(o.inv_id) || 0)) + 1, campaign, updated_at: stamp(), updated_by: state.email };
+  const n = fresh.length + 2;
+  await sheet().write(`${INV_TAB}!A${n}:${colL(INV_HEAD.length)}${n}`, [INV_HEAD.map((k) => (r[k] === undefined || r[k] === null ? '' : String(r[k])))]);
+  if (INV && INV.campaign === campaign) { INV.rows.push(r); INV.all.push(r); INV.oldCount += 1; }
+  return r;
+}
 
 /** לוח המוזמנים של קמפיין */
 export async function openInvites(c, { toast = () => {}, openCard = null, startTab = 'all' } = {}) {
