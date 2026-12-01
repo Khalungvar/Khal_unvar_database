@@ -150,7 +150,7 @@ function draw(force = false) {
   const vis = [...(D.title.show ? [D.title] : []), ...(D.total.show ? [D.total] : []), ...blocks.map((x) => x.b)];
   const nRows = Math.max(1, ...vis.map((o) => (Number(o.row) || 1) + (Number(o.rowSpan) || 1) - 1));
   root.style.gridTemplateRows = Array.from({ length: nRows }, (_, i) => { const v = D.rows[i] ?? '1'; return v === 'auto' ? 'auto' : `minmax(0, ${Number(v) || 1}fr)`; }).join(' ');
-  root.style.gap = `${px(14)} ${px(18)}`; root.style.padding = `${px(22)} ${px(30)}`;
+  const sp = D.space; root.style.gap = px(sp.gap); root.style.padding = `${px(sp.y)} ${px(sp.x)}`;
   const c = DATA.campaign;
   const goal = Number(c.goal) || 0; const pct = goal ? Math.min(100, Math.round((DATA.raised / goal) * 100)) : 0;
   const t = D.title;
