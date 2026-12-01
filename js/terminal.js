@@ -29,7 +29,7 @@ const T = {
     searchPl: '🔍 חיפוש בהבטחות', openPledges: 'הבטחות פתוחות', paid: '✓ שולם', noPl: 'אין הבטחות פתוחות 🎉', pledge: 'הבטחה',
     searchAny: '🔍 חיפוש', notYetN: 'עוד לא תרמו', firstPrev: 'קודם מי שתרם ב', inList: '✉ ברשימת התפוצה', give: '➕ לרשום תרומה', allGave: 'כולם כבר תרמו 🎉 (או שרשימת התפוצה ריקה)',
     fTitleHe: 'תואר (עברית)', fFirstHe: 'שם פרטי (עברית)', fLastHe: 'שם משפחה (עברית)', fTitleEn: 'תואר (אנגלית)', fFirstEn: 'שם פרטי (אנגלית)', fLastEn: 'שם משפחה (אנגלית)',
-    fPhone: 'טלפון', fEmail: 'אימייל', fAddr: 'כתובת', fCity: 'עיר', fState: 'מדינה', fZip: 'מיקוד', saveGo: '✓ לשמור ולעבור לתרומה', saving: 'שומר…', needName: 'צריך שם פרטי ושם משפחה', contactSaved: '👤 איש הקשר נשמר',
+    fPhone: 'טלפון', fEmail: 'אימייל', fAddr: 'כתובת', fCity: 'עיר', fState: 'מדינה', fZip: 'מיקוד', saveGo: '✓ לשמור ולעבור לתרומה', saving: 'שומר…', needName: 'צריך שם פרטי ושם משפחה', contactSaved: '👤 איש הקשר נשמר', editC: '✏ עריכה', contactUpd: '✏ הפרטים עודכנו', fWife: 'שם האישה', editCT: '✏ עריכת פרטים',
     editT: '✏ תיקון תרומה', amountUsd: 'סכום ($)', method: 'אופן תשלום', shownName: 'שם שיוצג (אם "שם אחר")', histNote: 'כל שינוי נשמר בהיסטוריה. אם כבר יצאה קבלה ושינית סכום — שלחו קבלה מחדש (📧).',
     cancelDon: '🗑 ביטול התרומה', closeB: 'סגירה', save: '✓ שמירה', saved: '✓ נשמר', cancelQ: 'לבטל את התרומה של', canceled: '🗑 בוטל',
     payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם',
@@ -57,7 +57,7 @@ const T = {
     searchPl: '🔍 זוכן אין די הבטחות', openPledges: 'אפענע הבטחות', paid: '✓ באצאלט', noPl: 'קיין אפענע הבטחות 🎉', pledge: 'הבטחה',
     searchAny: '🔍 זוכן', notYetN: 'נאך נישט געגעבן', firstPrev: 'פריער די וואס האבן געגעבן אין', inList: '✉ אין דער רשימה', give: '➕ פארשרייבן א נדבה', allGave: 'אלע האבן שוין געגעבן 🎉 (אדער די רשימה איז ליידיג)',
     fTitleHe: 'טיטל (לשון קודש)', fFirstHe: 'ערשטער נאמען (לשון קודש)', fLastHe: 'פאמיליע (לשון קודש)', fTitleEn: 'טיטל (ענגליש)', fFirstEn: 'ערשטער נאמען (ענגליש)', fLastEn: 'פאמיליע (ענגליש)',
-    fPhone: 'טעלעפאן', fEmail: 'אימעיל', fAddr: 'אדרעס', fCity: 'שטאט', fState: 'סטעיט', fZip: 'זיפ', saveGo: '✓ אפהיטן און גיין צו דער נדבה', saving: 'היט אפ…', needName: 'מ\'דארף א ערשטן נאמען און א פאמיליע', contactSaved: '👤 דער קאנטאקט איז אפגעהיטן',
+    fPhone: 'טעלעפאן', fEmail: 'אימעיל', fAddr: 'אדרעס', fCity: 'שטאט', fState: 'סטעיט', fZip: 'זיפ', saveGo: '✓ אפהיטן און גיין צו דער נדבה', saving: 'היט אפ…', needName: 'מ\'דארף א ערשטן נאמען און א פאמיליע', contactSaved: '👤 דער קאנטאקט איז אפגעהיטן', editC: '✏ רעדאקטירן', contactUpd: '✏ די פרטים זענען דערהיינטיגט', fWife: 'ווייב\'ס נאמען', editCT: '✏ רעדאקטירן פרטים',
     editT: '✏ פאררעכטן א נדבה', amountUsd: 'סכום ($)', method: 'ווי באצאלט', shownName: 'נאמען אויפן סקרין (ביי "אן אנדער נאמען")', histNote: 'יעדע ענדערונג ווערט פארשריבן. אויב א קבלה איז שוין ארויס און דער סכום האט זיך געטוישט — שיקט א נייע קבלה (📧).',
     cancelDon: '🗑 בטל\'ן די נדבה', closeB: 'צומאכן', save: '✓ אפהיטן', saved: '✓ אפגעהיטן', cancelQ: 'בטל\'ן די נדבה פון', canceled: '🗑 בטל געמאכט',
     payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט',
@@ -85,7 +85,7 @@ const T = {
     searchPl: '🔍 Search pledges', openPledges: 'open pledges', paid: '✓ Paid', noPl: 'No open pledges 🎉', pledge: 'Pledge',
     searchAny: '🔍 Search', notYetN: "haven't given yet", firstPrev: 'first those who gave in', inList: '✉ On the list', give: '➕ Record a donation', allGave: 'Everyone has given 🎉 (or the list is empty)',
     fTitleHe: 'Title (Hebrew)', fFirstHe: 'First name (Hebrew)', fLastHe: 'Last name (Hebrew)', fTitleEn: 'Title', fFirstEn: 'First name', fLastEn: 'Last name',
-    fPhone: 'Phone', fEmail: 'Email', fAddr: 'Address', fCity: 'City', fState: 'State', fZip: 'Zip', saveGo: '✓ Save and go to donation', saving: 'Saving…', needName: 'A first and last name are required', contactSaved: '👤 Contact saved',
+    fPhone: 'Phone', fEmail: 'Email', fAddr: 'Address', fCity: 'City', fState: 'State', fZip: 'Zip', saveGo: '✓ Save and go to donation', saving: 'Saving…', needName: 'A first and last name are required', contactSaved: '👤 Contact saved', editC: '✏ Edit', contactUpd: '✏ Details updated', fWife: "Wife's name", editCT: '✏ Edit details',
     editT: '✏ Fix donation', amountUsd: 'Amount ($)', method: 'Payment method', shownName: 'Name shown (if "Other name")', histNote: 'Every change is kept in the history. If a receipt was already sent and you changed the amount — send a new receipt (📧).',
     cancelDon: '🗑 Cancel donation', closeB: 'Close', save: '✓ Save', saved: '✓ Saved', cancelQ: 'Cancel the donation of', canceled: '🗑 Canceled',
     payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid',
@@ -266,7 +266,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
 
   // ---------- מצב ----------
-  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false, deds: [] };
+  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false, deds: [], editId: '' };
   const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', fund: '', fundNo: '', img: '', reading: false, deds: [] });
   const card = { ready: false, box: null };
   const donorKey = (d) => (d.contact_id ? `c:${d.contact_id}` : `n:${String(d.donor_name || '').trim()}`);
@@ -469,6 +469,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         ${c.kind === 'yearly' ? `<div class="tm-fact">${lo ? `${L().lastGave}: <b>${money(lo.amt)}</b> (<bdi>${h(lo.year)}</bdi>)` : `${L().notInYears} ${NB} ${LANG === 'en' ? 'years' : LANG === 'yi' ? 'יאר' : 'שנים'}`}</div>` : ''}
         <div class="tm-fact">${L().thisYear}: <b>${nw.length ? `${money(sum(nw))} (${nw.length})` : L().notYetGiven}</b></div>
         <div class="tm-row">${pv ? `<button type="button" class="tm-b" data-same="${pv}">${L().sameAs} · ${money(pv)}</button>` : ''}
+          <button type="button" class="tm-b ghost" data-editc>${L().editC}</button>
           <button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
       : st.ext ? `<div class="tm-who"><b class="tm-wn">${h(st.ext)}</b><small>${L().nameOnlyNote}</small>
           <div class="tm-row"><button type="button" class="tm-b ghost" data-clear>${L().other}</button></div></div>`
@@ -567,12 +568,17 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
   // ---------- 👤 איש קשר חדש ----------
   function contactHtml() {
-    const f = (n, lab, ex = '') => `<label>${h(lab)}<input class="tm-in" name="${n}" ${ex}></label>`;
-    return `<form class="tm-cform" data-cform>
+    const ct = st.editId ? contactById(st.editId) : null;
+    const ph = ct ? state.phones.get(String(ct.contact_id)) || {} : {};
+    const val = (n) => (ct ? String((n === 'mobile' || n === 'email_1' ? ph[n] : ct[n]) ?? '') : '');
+    const f = (n, lab, ex = '') => `<label>${h(lab)}<input class="tm-in" name="${n}" ${ex} value="${h(val(n))}"></label>`;
+    return `<form class="tm-cform" data-cform${ct ? ` data-edit="${h(ct.contact_id)}"` : ''}>
+      ${ct ? `<p class="tm-lbl">${L().editCT}: <b>${h(nameOf(ct))}</b></p>` : ''}
       <div class="tm-cgrid">${f('title_he', L().fTitleHe, 'dir="rtl" placeholder="הרב / ר\'"')}${f('first_name_he', L().fFirstHe, 'dir="rtl"')}${f('last_name_he', L().fLastHe, 'dir="rtl"')}
         ${f('title_en', L().fTitleEn, 'dir="ltr" placeholder="Rabbi / Mr."')}${f('first_name_en', L().fFirstEn, 'dir="ltr"')}${f('last_name_en', L().fLastEn, 'dir="ltr"')}
         ${f('mobile', L().fPhone, 'dir="ltr" inputmode="tel"')}${f('email_1', L().fEmail, 'dir="ltr" type="email"')}${f('address', L().fAddr, 'dir="ltr"')}
-        ${f('city', L().fCity, 'dir="ltr"')}${f('state', L().fState, 'dir="ltr" placeholder="NY"')}${f('zip', L().fZip, 'dir="ltr" inputmode="numeric"')}</div>
+        ${f('city', L().fCity, 'dir="ltr"')}${f('state', L().fState, 'dir="ltr" placeholder="NY"')}${f('zip', L().fZip, 'dir="ltr" inputmode="numeric"')}
+        ${f('wife_name_he', L().fWife, 'dir="rtl"')}</div>
       <div class="tm-row"><span class="spacer"></span><button type="submit" class="tm-go sm">${L().saveGo}</button></div></form>`;
   }
 
@@ -1003,6 +1009,20 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const btn = $('[type=submit]', e.target); btn.disabled = true; btn.textContent = L().saving;
     try {
       const em2 = e.target.elements.namedItem('email_1').value.trim();
+      const eid = e.target.dataset.edit;
+      if (eid) {
+        // ✏ עריכת איש קשר קיים — רק השדות שבטופס משתנים; הקודם נשמר בהיסטוריה
+        const { _row, ...base } = contactById(eid) || {};
+        const p0 = { ...(state.phones.get(String(eid)) || {}) }; delete p0._row;
+        p0.mobile = mobile || '';
+        const e1 = String(p0.email_1 || '').trim();
+        if (em2.toLowerCase() !== e1.toLowerCase()) { if (e1 && em2) p0.email_2 = e1; p0.email_1 = em2; }
+        await saveContact({ ...base, ...ct, contact_id: base.contact_id || eid }, p0);
+        dirtyTabs.add('Contacts'); dirtyTabs.add('Phones');
+        await loadAll();
+        st.who = contactById(eid) || st.who; st.editId = ''; st.tab = 'new';
+        drawAll(); toast(L().contactUpd); return;
+      }
       const id = await saveContact({ ...ct, is_alive: true }, { mobile: mobile || '', email_1: em2 });
       dirtyTabs.add('Contacts'); dirtyTabs.add('Phones');
       // גם לרשימת התפוצה של הקמפיין (בלי תגית)
@@ -1029,7 +1049,8 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       try { localStorage.setItem(SK, JSON.stringify(SORT)); } catch { /* */ }
       drawBody(); return;
     }
-    if (D.tab) { renewMaybe(); st.tab = D.tab; st.lq = ''; drawNav(); drawBody(); if (D.tab === 'new') $('[data-q]', bodyEl)?.focus(); return; }
+    if (D.editc !== undefined && st.who) { st.editId = String(st.who.contact_id); st.tab = 'contact'; drawNav(); drawBody(); return; }
+    if (D.tab) { renewMaybe(); st.editId = ''; st.tab = D.tab; st.lq = ''; drawNav(); drawBody(); if (D.tab === 'new') $('[data-q]', bodyEl)?.focus(); return; }
     if (D.id) { st.who = contactById(D.id); st.ext = ''; drawBody(); return; }
     if (D.clear !== undefined) { st.who = null; st.ext = ''; st.q = ''; drawBody(); $('[data-q]', bodyEl)?.focus(); return; }
     if (D.ext !== undefined) { st.ext = st.q.trim(); st.who = null; drawBody(); return; }
