@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>מסך התורמים – קהל אונגוואר</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body { font-family: 'Frank Ruhl Libre', 'David Libre', serif; background: #0f1d3a; color: #fff; }
+    #ds-bg { position: fixed; inset: 0; background-size: cover; background-position: center; }
+    #ds-dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+    #ds-root { position: fixed; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.2vh 1vw; padding: 2.2vh 2vw; }
+    .ds-blk { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .ds-head { text-align: center; line-height: 1.15; flex: none; }
+    .ds-tiles { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    .ds-track { display: grid; align-content: start; }
+    .ds-track.roll { animation: ds-roll linear infinite; }
+    @keyframes ds-roll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+    .ds-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; overflow: hidden; word-break: break-word; }
+    .ds-tile .tt { opacity: .85; }
+    .ds-tile .dd { opacity: .9; margin-top: .2em; }
+    .ds-tile .am { margin-top: .15em; font-weight: 700; }
+    .ds-tile.anon .nm { font-style: italic; opacity: .85; }
+    .ds-orn { position: absolute; width: .9em; height: .9em; border-style: solid; pointer-events: none; }
+    .ds-tile.flash { animation: ds-flash 1.2s ease-in-out 0s 6 alternate; }
+    @keyframes ds-flash { from { box-shadow: 0 0 0 0 var(--hl); transform: scale(1); } to { box-shadow: 0 0 1.4em .35em var(--hl); transform: scale(1.04); } }
+    .ds-total { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6vh; }
+    .ds-bar { width: 80%; height: 2.6vh; border-radius: 1.3vh; background: rgba(255,255,255,.18); overflow: hidden; }
+    .ds-bar i { display: block; height: 100%; border-radius: 1.3vh; transition: width 1.2s; }
+    .ds-err { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 4vh; opacity: .8; }
+    .ds-logo { max-height: 9vh; max-width: 30%; object-fit: contain; }
+  </style>
+  <script type="importmap">{"imports": {"./js/config.js": "./js/config.js?v=704", "./js/public/donorscreen.js": "./js/public/donorscreen.js?v=807", "./js/public/screendef.js": "./js/public/screendef.js?v=807"}}</script>
+  <script type="module" src="./js/public/donorscreen.js?v=807"></script>
+</head>
+<body>
+  <div id="ds-bg"></div><div id="ds-dim"></div>
+  <main id="ds-root"><p class="ds-err">…</p></main>
+</body>
+</html>
