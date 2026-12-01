@@ -2955,3 +2955,15 @@ body.tm-open #app-view { visibility: hidden; }
 .dk-link { font: inherit; font-size: .85rem; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
 @media (max-width: 700px) { .dk-link-row { grid-template-columns: 1fr auto auto; } .dk-link-row b { grid-column: 1 / -1; } }
 .tm-renew { font: inherit; font-weight: 700; padding: 6px 12px; border: 0; border-radius: 8px; background: #f0a020; color: #222; cursor: pointer; white-space: nowrap; }
+/* מסוף: הקדשות */
+.tm-deds { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.tm-deds .tm-lbl { margin: 0; }
+.tm-ded { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: .92rem; }
+.tm-ded small { color: var(--muted); }
+.tm-ded button { border: 0; background: none; font: inherit; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.tm-ded button:hover { background: rgba(0,0,0,.06); }
+.tm-dbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.tm-dbtns button { font: inherit; font-size: .9rem; font-weight: 700; padding: 7px 2px; border: 1px dashed var(--gold); border-radius: 9px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.tm-dbtns button.on { background: var(--gold); border-style: solid; }
+.tm-eform [data-lan], .tm-eform [data-plain] { display: flex; flex-direction: column; gap: 8px; }
+.tm-eform [hidden] { display: none !important; }
