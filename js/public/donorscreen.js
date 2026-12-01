@@ -147,7 +147,13 @@ function draw(force = false) {
   const byName = (a, b) => (a.x ? 1 : 0) - (b.x ? 1 : 0) || key(a).localeCompare(key(b), 'he');
   const ids = simple ? ['simple'] : TILE_IDS.slice(0, types.length);
   const blocks = ids.map((id, i) => ({ id, b: D.blocks[id], list: simple ? DATA.donors.slice().sort((a, b) => (b.a || 0) - (a.a || 0)) : DATA.donors.filter((x) => catOf(x) === i).sort(byName), head: simple ? '' : (D.blocks[id].headText || types[i].name || '') }));
-  const vis = [...(D.title.show ? [D.title] : []), ...(D.total.show ? [D.total] : []), ...blocks.map((x) => x.b)];
+  // קוביות המשך: השמות של סוג מתחלקים בין הקובייה הראשית וההמשכים (לפי הסדר)
+  blocks.forEach((x) => {
+    x.parts = [x.b, ...(x.b.cont || [])];
+    const n = x.parts.length; const per = Math.ceil(x.list.length / n) || 0;
+    x.chunks = x.parts.map((_, i) => x.list.slice(i * per, (i + 1) * per));
+  });
+  const vis = [...(D.title.show ? [D.title] : []), ...(D.total.show ? [D.total] : []), ...blocks.flatMap((x) => x.parts)];
   const nRows = Math.max(1, ...vis.map((o) => (Number(o.row) || 1) + (Number(o.rowSpan) || 1) - 1));
   root.style.gridTemplateColumns = `repeat(${D.grid || 24}, minmax(0, 1fr))`;
   root.style.gridTemplateRows = Array.from({ length: nRows }, (_, i) => { const v = D.rows[i] ?? '1'; return v === 'auto' ? 'auto' : `minmax(0, ${Number(v) || 1}fr)`; }).join(' ');
@@ -164,9 +170,9 @@ function draw(force = false) {
     D.total.show ? `<section class="ds-blk ds-total" data-blk="total" style="${blockStyle(D.total)};font-family:${fam(D.total.font || D.fonts.title)};color:${D.total.color}">
       <div style="font-size:${px(D.total.size)};font-weight:700"><span dir="ltr">${money(DATA.raised)}</span>${goal && D.total.goal ? ` <span style="font-size:55%;opacity:.85">מתוך <span dir="ltr">${money(goal)}</span></span>` : ''}${D.total.count ? ` <span style="font-size:45%;opacity:.8">· ${DATA.count} תורמים</span>` : ''}</div>
       ${goal && D.total.goal ? `<div class="ds-bar" style="height:${px(22)}"><i style="width:${pct}%;background:${D.total.bar}"></i></div>` : ''}</section>` : '',
-    ...blocks.map(({ id, b, list, head }) => `<section class="ds-blk" data-blk="${id}" style="${blockStyle(b)};background:${rgba(b.boxBg, b.boxAlpha)};${b.boxBorder ? `border:${px(b.boxBorder)} solid ${b.boxBorderColor};` : ''}border-radius:${px(b.boxRadius)};padding:${px(b.boxPad)}">
-      ${b.head && head ? `<div class="ds-head" style="font-size:${px(b.headSize)};color:${b.headColor};font-weight:700;margin-bottom:${px(8)};font-family:${fam(b.headFont || D.fonts.title)}">${h(head)}</div>` : ''}
-      <div class="ds-tiles"><div class="ds-track" style="gap:${px(b.gap)};font-family:${fam(b.font || D.fonts.names)}">${list.map((x) => tileHtml(D, b, x, simple)).join('')}</div></div></section>`),
+    ...blocks.flatMap(({ id, b, parts, chunks, head }) => parts.map((pp, pi) => `<section class="ds-blk" data-blk="${id}" data-part="${pi}" style="${blockStyle(pp)};background:${rgba(b.boxBg, b.boxAlpha)};${b.boxBorder ? `border:${px(b.boxBorder)} solid ${b.boxBorderColor};` : ''}border-radius:${px(b.boxRadius)};padding:${px(b.boxPad)}">
+      ${b.head && head && (pi === 0 || b.contHead) ? `<div class="ds-head" style="font-size:${px(b.headSize)};color:${b.headColor};font-weight:700;margin-bottom:${px(8)};font-family:${fam(b.headFont || D.fonts.title)}">${h(head)}</div>` : ''}
+      <div class="ds-tiles"><div class="ds-track" style="gap:${px(b.gap)};font-family:${fam(b.font || D.fonts.names)}">${chunks[pi].map((x) => tileHtml(D, b, x, simple)).join('')}</div></div></section>`)),
   ].join('');
   const sig = `${html}|${innerWidth}x${innerHeight}`;
   if (!force && sig === lastKey) return;
@@ -174,17 +180,40 @@ function draw(force = false) {
   root.innerHTML = html;
   // עיצוב המשבצות + התאמת גודל
   if (PREVIEW) root.querySelectorAll('.ds-blk').forEach((x) => x.insertAdjacentHTML('beforeend', '<i class="ds-rz"></i>'));
-  blocks.forEach(({ id, b, list }) => {
-    const sec = root.querySelector(`[data-blk="${id}"]`); if (!sec) return;
+  blocks.forEach(({ id, b }) => {
+    const secs = [...root.querySelectorAll(`[data-blk="${id}"]`)]; if (!secs.length) return;
     const css = tileCss(b);
-    sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; });
-    fit(sec, b, list.length);
+    secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; }));
+    if (secs.length > 1 && b.split === 'fill') fillParts(secs, b);
+    const res = secs.map((sec) => fit(sec, b, sec.querySelectorAll('.ds-tile').length));
+    // חלוקה שווה — כל הקוביות של אותו סוג באותו גודל אותיות
+    if (secs.length > 1 && b.split !== 'fill' && res.every(Boolean)) {
+      const s = Math.min(...res.map((r) => r.s));
+      secs.forEach((sec, i) => { const tr = sec.querySelector('.ds-track'); tr.style.fontSize = px(s); tr.style.gridTemplateColumns = `repeat(${res[i].pr}, minmax(0, 1fr))`; });
+    }
+  });
+}
+/** "למלא קודם את הראשונה": כל קובייה מקבלת כמה שנכנס בגודל המקסימלי, והשאר עובר לבאה */
+function fillParts(secs, b) {
+  const tiles = secs.flatMap((sec) => [...sec.querySelectorAll('.ds-tile')]);
+  const base = Math.max(1, Number(b.perRow) || 1); const mx = Number(b.maxSize) || 30;
+  let rest = tiles;
+  secs.forEach((sec, i) => {
+    const box = sec.querySelector('.ds-tiles'); const tr = box.querySelector('.ds-track');
+    tr.style.gridTemplateColumns = `repeat(${base}, minmax(0, 1fr))`; tr.style.fontSize = px(mx);
+    rest.forEach((el) => tr.append(el));
+    if (i === secs.length - 1) return;
+    const H = box.clientHeight; const top = tr.getBoundingClientRect().top;
+    let cnt = rest.findIndex((el) => el.getBoundingClientRect().bottom - top > H + 1);
+    if (cnt < 0) cnt = rest.length;
+    if (cnt === 0 && rest.length) cnt = 1;
+    rest = rest.slice(cnt);
   });
 }
 /** מקטין (ומוסיף משבצות בשורה) עד שהכל נכנס; אם לא — גלילה איטית */
 function fit(sec, b, n) {
   const box = sec.querySelector('.ds-tiles'); const tr = box.querySelector('.ds-track');
-  if (!n) return;
+  if (!n) return null;
   const H = box.clientHeight;
   const set = (pr, s) => { tr.style.gridTemplateColumns = `repeat(${pr}, minmax(0, 1fr))`; tr.style.fontSize = px(s); };
   const base = Math.max(1, Number(b.perRow) || 1); const mx = Number(b.maxSize) || 30; const mn = Math.min(mx, Number(b.minSize) || 12);
@@ -197,14 +226,15 @@ function fit(sec, b, n) {
       if (best && best.s >= mx) break;
     }
   }
-  if (best) { set(best.pr, best.s); return; }
-  if (b.overflow === 'shrink') { set(base * 2, mn); return; }
+  if (best) { set(best.pr, best.s); return best; }
+  if (b.overflow === 'shrink') { set(base * 2, mn); return { pr: base * 2, s: mn }; }
   set(base, b.overflow === 'scroll' ? mx : mn);
   // גלילה: עותק שני מתחת, וזזים לאט בלולאה
   tr.insertAdjacentHTML('beforeend', tr.innerHTML);
   const half = tr.scrollHeight / 2;
   tr.style.animationDuration = `${Math.max(12, half / (45 * k()))}s`;
   tr.classList.add('roll');
+  return null;
 }
 
 // ---------- טעינה ----------
@@ -265,7 +295,7 @@ function editMode() {
       return { c: Math.max(1, Math.min(DISP.grid || 24, c)), r: Math.max(1, rr) };
     } };
   };
-  const bObj = (id) => (id === 'title' ? DISP.title : id === 'total' ? DISP.total : DISP.blocks[id]);
+  const bObj = (id, part) => (id === 'title' ? DISP.title : id === 'total' ? DISP.total : part > 0 ? DISP.blocks[id].cont[part - 1] : DISP.blocks[id]);
   document.addEventListener('pointerdown', (e) => {
     if (!DISP || e.button !== 0) return;
     const im = e.target.closest('.ds-img');
@@ -286,10 +316,10 @@ function editMode() {
         else { out.x = Math.round((x0 + ((ev.clientX - sx) / W) * 100) * 10) / 10; out.y = Math.round((y0 + ((ev.clientY - sy) / H) * 100) * 10) / 10; im.style.left = `${out.x}%`; im.style.top = `${out.y}%`; }
       };
     } else {
-      const id = blk.dataset.blk; const o = bObj(id); const T = tracks();
+      const id = blk.dataset.blk; const part = Number(blk.dataset.part) || 0; const o = bObj(id, part); const T = tracks();
       const row = Number(o.row) || 1; const col = Number(o.col) || 1; const G = DISP.grid || 24; const span = Number(o.span) || G; const rs = Number(o.rowSpan) || 1;
       const s0 = T.cell(e.clientX, e.clientY); const dR = s0.r - row; const dC = s0.c - col;
-      out = { kind: 'blk', id, row, col, span, rowSpan: rs };
+      out = { kind: 'blk', id, part, row, col, span, rowSpan: rs };
       el.onpointermove = (ev) => {
         const p = T.cell(ev.clientX, ev.clientY);
         if (rz) { out.span = Math.max(1, Math.min(G + 1 - col, p.c - col + 1)); out.rowSpan = Math.max(1, p.r - row + 1); }
