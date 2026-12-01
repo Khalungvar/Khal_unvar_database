@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { currentToken } from './google.js';
 import { escapeHtml as h } from './util.js';
-import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, PRESETS, DEF, BG_FIT, BG_POS } from './public/screendef.js';
+import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, presetsFor, DEF, BG_FIT, BG_POS } from './public/screendef.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -158,7 +158,9 @@ export async function openScreenEditor(c, ctx, slug) {
       sec('mode', '1 · סוג המסך וסידור', `${fieldHtml(M, sel('mode', 'מה מוצג', [['types', 'סוגים (שמות בלבד, לפי א-ב)'], ['simple', 'פשוט — שם וסכום, מהגדול לקטן']]))}
         ${simple ? '' : `<label>כמה סוגים<select data-ntypes>${[1, 2, 3, 4].map((n) => `<option${M.types.length === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <p class="se-hint">סידור מוכן (אפשר אחר כך לשנות כל קובייה בנפרד):</p>
-        <div class="se-presets">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}">${h(p.label)}</button>`).join('')}</div>`}
+        <div class="se-presets">${Object.entries(presetsFor(M.types.length)).map(([k, p]) => `<button type="button" data-preset="${k}">${h(p.label)}</button>`).join('')}</div>`}
+        ${[num('space.y', 'שוליים למעלה ולמטה', 0, 300), num('space.x', 'שוליים בצדדים', 0, 400), num('space.gap', 'רווח בין הקוביות', 0, 200)].map((f) => fieldHtml(M, f)).join('')}
+        <p class="se-hint">השוליים והרווח — בפיקסלים של מסך רגיל (1080 שורות). 0 = בלי.</p>
         <label class="full">גובה השורות (מופרד בפסיק · auto = לפי התוכן · מספר = יחסי)<input data-rows dir="ltr" value="${h(M.rows.join(', '))}"></label>
         <p class="se-hint">המסך מחולק ל-12 עמודות ברוחב. כל קובייה (כותרת, סכום, כל סוג) מקבלת שורה, עמודה ורוחב.</p>
         <p class="se-hint">💡 אפשר גם לגרור קובייה בתצוגה עם העכבר, ולמשוך את הפינה הצהובה (למטה משמאל) כדי להרחיב או להגביה.</p>`, isOpen('mode', true)),
@@ -230,7 +232,7 @@ export async function openScreenEditor(c, ctx, slug) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.blk) { blk = b.dataset.blk; render(); return; }
     if (b.dataset.preset) {
-      const p = PRESETS[b.dataset.preset];
+      const p = presetsFor(M.types.length)[b.dataset.preset]; if (!p) return;
       M.rows = [...p.rows];
       Object.entries(p.pos).forEach(([id, [r, cc, sp, rs]]) => Object.assign(M.blocks[id], { row: r, col: cc, span: sp, rowSpan: rs || 1, perRow: Math.max(1, Math.round(sp / (id === 't1' ? 3 : 4))) }));
       Object.assign(M.title, { row: 1, col: 1, span: 12 }); Object.assign(M.total, { row: 2, col: 1, span: 12 });
