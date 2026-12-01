@@ -1,0 +1,218 @@
+// 📺 מסך התורמים המעוצב — ungvar.org/donor-screen.html?c=<slug>
+//   הנתונים וההגדרות מהשומר (campScreen). מתעדכן לבד כל 10 שניות. העיצוב נקבע בעורך שבאתר (מסוף הקמפיין › תצוגת התורמים).
+//   ?preview=1 — בתוך העורך: מקבל הגדרות חיות ב-postMessage (לא נשמר כלום).
+import { CONFIG } from '../config.js';
+import { mergeDisplay, FONTS, TILE_IDS } from './screendef.js';
+
+const Q = new URLSearchParams(location.search);
+const SLUG = String(Q.get('c') || '').toLowerCase();
+const PREVIEW = Q.get('preview') === '1';
+const root = document.getElementById('ds-root');
+const bgEl = document.getElementById('ds-bg');
+const dimEl = document.getElementById('ds-dim');
+const h = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => `$${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+const rgba = (hex, a = 100) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return hex || 'transparent';
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(100, Number(a))) / 100})`;
+};
+
+let DATA = null; let DISP = null; let OVER = null; let TOKEN = ''; let lastKey = '';
+const prevAt = new Map(); const flashUntil = new Map(); let firstLoad = true;
+const k = () => window.innerHeight / 1080; // קנה מידה לפי גובה המסך
+const px = (n) => `${Math.round(Number(n || 0) * k() * 10) / 10}px`;
+
+// ---------- קבצים (רקע / לוגו / מסגרת / גופן) מהשומר ----------
+const ASSETS = new Map();
+function asset(id) {
+  if (!id) return Promise.resolve('');
+  if (!ASSETS.has(id)) {
+    ASSETS.set(id, fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'screenAsset', id }) })
+      .then((r) => r.json()).then((r) => r.data || '').catch(() => ''));
+  }
+  return ASSETS.get(id);
+}
+const assetNow = new Map(); // id → data (כשכבר נטען)
+const need = (id) => { if (!id || assetNow.has(id)) return assetNow.get(id) || ''; asset(id).then((d) => { assetNow.set(id, d); if (d) draw(true); }); assetNow.set(id, ''); return ''; };
+
+// ---------- גופנים ----------
+const loadedFonts = new Set();
+function fonts(D) {
+  const want = new Set([D.fonts.title, D.fonts.names, D.title.font, D.total.font,
+    ...[...TILE_IDS, 'simple'].flatMap((id) => [D.blocks[id].font, D.blocks[id].titleFont, D.blocks[id].headFont])].filter(Boolean));
+  const g = [...want].filter((f) => FONTS.includes(f) && !loadedFonts.has(f));
+  if (g.length) {
+    g.forEach((f) => loadedFonts.add(f));
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?${g.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;700`).join('&')}&display=swap`;
+    l.onload = () => setTimeout(() => draw(true), 300);
+    document.head.append(l);
+  }
+  (D.fonts.custom || []).forEach((cf) => {
+    if (!cf || !cf.name || !cf.id || loadedFonts.has(`c:${cf.id}`)) return;
+    loadedFonts.add(`c:${cf.id}`);
+    asset(cf.id).then((data) => { if (!data) return; const ff = new FontFace(cf.name, `url(${data})`); ff.load().then((x) => { document.fonts.add(x); draw(true); }).catch(() => {}); });
+  });
+}
+const fam = (...f) => f.filter(Boolean).map((x) => `'${x}'`).concat(['serif']).join(', ');
+
+// ---------- שם במשבצת ----------
+function nameParts(D, x) {
+  if (x.x === 'hide') return null;
+  if (x.x === 'anon') return { full: D.anonText || 'הרוצה בעילום שמו', anon: true };
+  if (x.full) return { full: x.full };
+  const t = D.titles === 'none' ? '' : D.titles === 'fixed' ? D.fixedTitle : x.t;
+  return { t: t || '', f: x.f || '', l: x.l || '', s: x.s || '' };
+}
+function tileHtml(D, b, x, withAmt) {
+  const p = nameParts(D, x);
+  const lnS = b.lastBold ? 'font-weight:700' : '';
+  const tS = `font-size:${b.titleRel}%;${b.titleColor ? `color:${b.titleColor};` : ''}${b.titleFont ? `font-family:${fam(b.titleFont)};` : ''}`;
+  let name = '';
+  if (p && p.full !== undefined) name = `<div class="nm">${h(p.full)}</div>`;
+  else if (p) {
+    const ln = `<span class="ln" style="${lnS}">${h(p.l)}</span>${p.s ? ` <span class="tt" style="${tS}">${h(p.s)}</span>` : ''}`;
+    if (b.layout === 'stack3') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${h(p.f)}</div><div class="nm">${ln}</div>`;
+    else if (b.layout === 'stack2') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${h(p.f)} ${ln}</div>`;
+    else name = `<div class="nm">${p.t ? `<span class="tt" style="${tS}">${h(p.t)}</span> ` : ''}${h(p.f)} ${ln}</div>`;
+  }
+  const ded = b.dedShow && x.d && x.d.length ? x.d.map((s) => `<div class="dd" style="font-size:${p ? b.dedRel : 100}%;color:${b.dedColor}">${h(s)}</div>`).join('') : '';
+  const am = withAmt && x.a != null ? `<div class="am" style="color:${b.amtColor}">${money(x.a)}</div>` : '';
+  const fl = (flashUntil.get(x.k) || 0) > Date.now() ? ' flash' : '';
+  const orn = b.frame === 'corners' ? ['top:.25em;right:.25em;border-width:var(--ow) var(--ow) 0 0', 'top:.25em;left:.25em;border-width:var(--ow) 0 0 var(--ow)', 'bottom:.25em;right:.25em;border-width:0 var(--ow) var(--ow) 0', 'bottom:.25em;left:.25em;border-width:0 0 var(--ow) var(--ow)']
+    .map((s) => `<span class="ds-orn" style="${s};border-color:${b.frameColor}"></span>`).join('') : '';
+  return `<div class="ds-tile${p && p.anon ? ' anon' : ''}${fl}" data-k="${h(x.k)}">${orn}${name}${ded}${am}</div>`;
+}
+function tileCss(b) {
+  const W = px(b.frameW); const c = b.frameColor;
+  const fr = {
+    simple: `border:${W} solid ${c};`,
+    double: `border:${px(Math.max(4, b.frameW * 2))} double ${c};`,
+    dashed: `border:${W} dashed ${c};`,
+    corners: `border:${px(1)} solid ${rgba(c, 55)};--ow:${px(Math.max(2, b.frameW))};`,
+    gold: `border:${W} solid ${c};outline:${px(1)} solid ${c};outline-offset:-${px(b.frameW + 5)};box-shadow:0 0 ${px(14)} ${rgba(c, 55)};`,
+    none: 'border:none;',
+    image: b.frameImg && assetNow.get(b.frameImg) ? `border:${px(Math.max(8, b.frameW * 6))} solid transparent;border-image:url("${assetNow.get(b.frameImg)}") ${Number(b.frameSlice) || 30}% round;` : `border:${W} solid ${c};`,
+  }[b.frame] || '';
+  if (b.frame === 'image') need(b.frameImg);
+  return `${fr}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${px(b.pad)} ${px(b.pad * 0.8)};--hl:${DISP.hl.color};`;
+}
+
+// ---------- ציור ----------
+function blockStyle(o) { return `grid-row:${o.row} / span ${o.rowSpan || 1};grid-column:${o.col} / span ${o.span};`; }
+function draw(force = false) {
+  if (!DATA) return;
+  const D = DISP;
+  fonts(D);
+  // רקע
+  const bg = D.bg;
+  if (bg.kind === 'image' && bg.image) { const u = need(bg.image); bgEl.style.background = u ? `url("${u}") center / cover no-repeat` : bg.color; }
+  else if (bg.kind === 'grad') bgEl.style.background = `linear-gradient(160deg, ${bg.color}, ${bg.color2})`;
+  else bgEl.style.background = bg.color;
+  dimEl.style.opacity = bg.kind === 'image' ? String((Number(bg.dim) || 0) / 100) : '0';
+  document.body.style.fontFamily = fam(D.fonts.names, 'Frank Ruhl Libre');
+  const simple = D.mode === 'simple';
+  const types = D.types.slice(0, 4);
+  // סידור התורמים לסוגים
+  const catOf = (x) => {
+    if (x.a == null) return x.c;
+    for (let i = 0; i < types.length; i++) { const t = types[i]; const lo = Number(t.min) || 0; const hi = Number(t.max) || 0; if (x.a >= lo && (!hi || x.a <= hi)) return i; }
+    return -1;
+  };
+  const key = (x) => `${x.l || ''} ${x.f || ''} ${x.full || ''}`.trim();
+  const byName = (a, b) => (a.x ? 1 : 0) - (b.x ? 1 : 0) || key(a).localeCompare(key(b), 'he');
+  const ids = simple ? ['simple'] : TILE_IDS.slice(0, types.length);
+  const blocks = ids.map((id, i) => ({ id, b: D.blocks[id], list: simple ? DATA.donors.slice().sort((a, b) => (b.a || 0) - (a.a || 0)) : DATA.donors.filter((x) => catOf(x) === i).sort(byName), head: simple ? '' : (D.blocks[id].headText || types[i].name || '') }));
+  const vis = [...(D.title.show ? [D.title] : []), ...(D.total.show ? [D.total] : []), ...blocks.map((x) => x.b)];
+  const nRows = Math.max(1, ...vis.map((o) => (Number(o.row) || 1) + (Number(o.rowSpan) || 1) - 1));
+  root.style.gridTemplateRows = Array.from({ length: nRows }, (_, i) => { const v = D.rows[i] ?? '1'; return v === 'auto' ? 'auto' : `minmax(0, ${Number(v) || 1}fr)`; }).join(' ');
+  root.style.gap = `${px(14)} ${px(18)}`; root.style.padding = `${px(22)} ${px(30)}`;
+  const c = DATA.campaign;
+  const goal = Number(c.goal) || 0; const pct = goal ? Math.min(100, Math.round((DATA.raised / goal) * 100)) : 0;
+  const t = D.title;
+  const logo = t.logo ? need(t.logo) : '';
+  const html = [
+    t.show ? `<section class="ds-blk ds-head" style="${blockStyle(t)};justify-content:center;font-family:${fam(t.font || D.fonts.title)}">
+      ${logo ? `<div><img class="ds-logo" src="${logo}" alt=""></div>` : ''}
+      <div style="font-size:${px(t.size)};color:${t.color};font-weight:700">${h(t.text || c.title_he || c.name)}</div>
+      ${t.sub || c.sub_he ? `<div style="font-size:${px(t.subSize)};color:${t.subColor}">${h(t.sub || c.sub_he)}</div>` : ''}</section>` : '',
+    D.total.show ? `<section class="ds-blk ds-total" style="${blockStyle(D.total)};font-family:${fam(D.total.font || D.fonts.title)};color:${D.total.color}">
+      <div style="font-size:${px(D.total.size)};font-weight:700"><span dir="ltr">${money(DATA.raised)}</span>${goal && D.total.goal ? ` <span style="font-size:55%;opacity:.85">מתוך <span dir="ltr">${money(goal)}</span></span>` : ''}${D.total.count ? ` <span style="font-size:45%;opacity:.8">· ${DATA.count} תורמים</span>` : ''}</div>
+      ${goal && D.total.goal ? `<div class="ds-bar" style="height:${px(22)}"><i style="width:${pct}%;background:${D.total.bar}"></i></div>` : ''}</section>` : '',
+    ...blocks.map(({ id, b, list, head }) => `<section class="ds-blk" data-blk="${id}" style="${blockStyle(b)};background:${rgba(b.boxBg, b.boxAlpha)};${b.boxBorder ? `border:${px(b.boxBorder)} solid ${b.boxBorderColor};` : ''}border-radius:${px(b.boxRadius)};padding:${px(b.boxPad)}">
+      ${b.head && head ? `<div class="ds-head" style="font-size:${px(b.headSize)};color:${b.headColor};font-weight:700;margin-bottom:${px(8)};font-family:${fam(b.headFont || D.fonts.title)}">${h(head)}</div>` : ''}
+      <div class="ds-tiles"><div class="ds-track" style="gap:${px(b.gap)};font-family:${fam(b.font || D.fonts.names)}">${list.map((x) => tileHtml(D, b, x, simple)).join('')}</div></div></section>`),
+  ].join('');
+  const sig = `${html}|${innerWidth}x${innerHeight}`;
+  if (!force && sig === lastKey) return;
+  lastKey = sig;
+  root.innerHTML = html;
+  // עיצוב המשבצות + התאמת גודל
+  blocks.forEach(({ id, b, list }) => {
+    const sec = root.querySelector(`[data-blk="${id}"]`); if (!sec) return;
+    const css = tileCss(b);
+    sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; });
+    fit(sec, b, list.length);
+  });
+}
+/** מקטין (ומוסיף משבצות בשורה) עד שהכל נכנס; אם לא — גלילה איטית */
+function fit(sec, b, n) {
+  const box = sec.querySelector('.ds-tiles'); const tr = box.querySelector('.ds-track');
+  if (!n) return;
+  const H = box.clientHeight;
+  const set = (pr, s) => { tr.style.gridTemplateColumns = `repeat(${pr}, minmax(0, 1fr))`; tr.style.fontSize = px(s); };
+  const base = Math.max(1, Number(b.perRow) || 1); const mx = Number(b.maxSize) || 30; const mn = Math.min(mx, Number(b.minSize) || 12);
+  let best = null;
+  if (b.overflow !== 'scroll') {
+    for (let pr = base; pr <= base * 2; pr += 1) {
+      let lo = mn; let hi = mx; let ok = 0;
+      while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); set(pr, mid); if (tr.scrollHeight <= H + 1) { ok = mid; lo = mid + 1; } else hi = mid - 1; }
+      if (ok && (!best || ok > best.s)) best = { pr, s: ok };
+      if (best && best.s >= mx) break;
+    }
+  }
+  if (best) { set(best.pr, best.s); return; }
+  if (b.overflow === 'shrink') { set(base * 2, mn); return; }
+  set(base, b.overflow === 'scroll' ? mx : mn);
+  // גלילה: עותק שני מתחת, וזזים לאט בלולאה
+  tr.insertAdjacentHTML('beforeend', tr.innerHTML);
+  const half = tr.scrollHeight / 2;
+  tr.style.animationDuration = `${Math.max(12, half / (45 * k()))}s`;
+  tr.classList.add('roll');
+}
+
+// ---------- טעינה ----------
+async function load() {
+  try {
+    const r = await fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'campScreen', c: SLUG, token: TOKEN || undefined }) });
+    const d = await r.json();
+    if (!d || d.error) throw new Error(d?.error || 'no');
+    // תרומה חדשה / שהשתנתה → מהבהבת
+    const now = Date.now();
+    d.donors.forEach((x) => { const was = prevAt.get(x.k); if (!firstLoad && DISP?.hl?.on !== false && was !== x.at) flashUntil.set(x.k, now + 14000); prevAt.set(x.k, x.at); });
+    firstLoad = false;
+    DATA = d;
+    DISP = mergeDisplay(OVER || d.display);
+    draw();
+  } catch {
+    if (!DATA) root.innerHTML = '<p class="ds-err">לא ניתן לטעון את מסך התורמים</p>';
+  }
+}
+
+if (!SLUG) root.innerHTML = '<p class="ds-err">חסר קישור לקמפיין</p>';
+else { load(); setInterval(load, 10000); setInterval(() => { if (DATA && [...flashUntil.values()].some((t) => t > Date.now() - 2000)) draw(true); }, 4000); }
+let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => draw(true), 200); });
+if (!PREVIEW) document.addEventListener('dblclick', () => { document.documentElement.requestFullscreen?.().catch(() => {}); });
+
+// ---------- תצוגה מקדימה בתוך העורך ----------
+if (PREVIEW) {
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'ds-preview') return;
+    OVER = e.data.display || null;
+    if (e.data.token && e.data.token !== TOKEN) { TOKEN = e.data.token; load(); }
+    if (DATA) { DISP = mergeDisplay(OVER || DATA.display); draw(true); }
+  });
+  window.parent?.postMessage({ type: 'ds-ready' }, location.origin);
+}
