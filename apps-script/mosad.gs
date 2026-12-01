@@ -190,13 +190,16 @@ function doPost(e) {
     if (req.action === 'webSignup') return out(webSignup_(req)); // 🌐 ungvar.org: הרשמה ל-SMS (בלי כניסה)
     if (req.action === 'webBooks') return out(webBooks_()); // 🌐 ungvar.org: ספרים ומחירים (בלי כניסה)
     if (req.action === 'webCampaign') return out(webCampaign_(req)); // 🌐 ungvar.org: דף קמפיין (בלי כניסה)
+    if (req.action === 'campScreen') return out(campScreen_(req)); // 📺 מסך התורמים (בלי כניסה)
+    if (req.action === 'screenAsset') return out(screenAsset_(req)); // 📺 קובץ של המסך (רקע/לוגו/גופן)
     if (req.action === 'webDonate') return out(webDonate_(req)); // 🌐 ungvar.org: תרומה בכרטיס דרך Sola (בלי כניסה)
     if (req.action === 'twDonation') return out(twDonation_(req)); // ☎ קו התרומות הטלפוני (Twilio) — עם מפתח
     if (KPUB[req.action]) { const KM = mosadOf(req.mosad); if (!KM) return out({ error: 'no-mosad' }); return out(KPUB[req.action](KM, req)); } // 🍳 דף המטבח (סיסמה, אן גוגל)
     if (PUBLIC[req.action]) { const PM = mosadOf(req.mosad); if (!PM) return out({ error: 'no-mosad' }); return out(PUBLIC[req.action](PM, req)); } // דער טופס רישום (אן לאגאין)
     const email = whoIs(req.token);
     if (!email) return out({ error: 'not-signed-in' });
-    if (req.action === 'tmCard') return out(tmCard_(req, email)); // 💳 מסוף הגבאי: חיוב כרטיס (Sola)
+    if (req.action === 'tmCard') return out(tmCard_(req, email));
+    if (req.action === 'screenUpload') return out(screenUpload_(req, email)); // 📺 העלאת קובץ למסך התורמים // 💳 מסוף הגבאי: חיוב כרטיס (Sola)
     if (req.action === 'wcTranslate') return out(wcTranslate_(req)); // 🌐 אשף דף הקמפיין: תרגום עברית → אידיש/אנגלית
     if (req.action === 'touch') return out(touchAll()); // דער הויפט-אתר האט געשריבן — פריש לאדן
     const M = mosadOf(req.mosad);
@@ -3198,6 +3201,117 @@ function webCampaign_(req) {
   try { cache.put(ck, JSON.stringify(res), res.campaign && res.campaign.donors_mode === 'none' && !Number(res.campaign.goal) ? 600 : 20); } catch (e) { /* */ }
   return res;
 }
+// ====================================================================== 📺 מסך התורמים (campaign-screen.html) — ציבורי לפי slug
+// מחזיר: הגדרות המסך (CampaignSettings → screen; הסדרה ואז השנה), וכל תורם פעם אחת (תרומות מחוברות, כולל הבטחות),
+// עם תואר / שם / משפחה בנפרד, הקדשות, ומצב התצוגה ([anon] = הרוצה בעילום שמו, [hide] = לא להציג, [show:..] = שם אחר).
+// סכומים לכל תורם — רק במצב "פשוט", או לעורך המחובר (token). במצב סוגים — רק מספר הסוג.
+function csSettings_(book, camp) {
+  const sh = book.getSheetByName('CampaignSettings');
+  if (!sh || sh.getLastRow() < 2) return {};
+  const v = sh.getDataRange().getValues(); v.shift();
+  const map = {}; v.forEach(function (r) { try { map[S(r[0])] = JSON.parse(S(r[2]) || '{}'); } catch (e) { map[S(r[0])] = {}; } });
+  const series = camp.replace(/\s+\S*["״׳']\S*$/, '').trim();
+  const ser = (series && series !== camp && map[series] && map[series].screen) || {};
+  const own = (map[camp] && map[camp].screen) || {};
+  const d = {}; Object.keys(ser).forEach(function (k) { d[k] = ser[k]; }); Object.keys(own).forEach(function (k) { d[k] = own[k]; });
+  return d;
+}
+function csCat_(types, amt) {
+  for (var i = 0; i < types.length; i++) {
+    const t = types[i] || {}; const lo = Number(t.min) || 0; const hi = Number(t.max) || 0;
+    if (amt >= lo && (!hi || amt <= hi)) return i;
+  }
+  return -1;
+}
+function campScreen_(req) {
+  const slug = S(req.c).toLowerCase();
+  if (!slug) return { error: 'not-found' };
+  let editor = false;
+  if (S(req.token)) { const em = whoIs(req.token); editor = !!(em && tmAllowed_(req.token, em)); }
+  const cache = CacheService.getScriptCache(); const ck = 'cscreen:' + slug + (editor ? ':e' : '');
+  const hit = cache.get(ck); if (hit) return JSON.parse(hit);
+  const o = wcRows_().filter(function (x) { return S(x.slug).toLowerCase() === slug; })[0];
+  if (!o) return { error: 'not-found' };
+  const camp = S(o.campaign);
+  const book = SpreadsheetApp.openById(MAIN_ID);
+  const D = csSettings_(book, camp);
+  const types = Array.isArray(D.types) ? D.types.slice(0, 4) : [];
+  const simple = S(D.mode) === 'simple' || !types.length;
+  const dsh = book.getSheetByName('Donations');
+  const v = dsh.getDataRange().getValues(); const hd = v.shift().map(S);
+  const ix = function (k) { return hd.indexOf(k); };
+  const iC = ix('campaign'), iA = ix('amount_usd'), iId = ix('contact_id'), iN = ix('donor_name'), iNote = ix('event_note'), iCr = ix('created_at'), iDt = ix('dedication_type'), iDx = ix('dedication_text');
+  const csh = book.getSheetByName('Contacts');
+  const cv = csh.getDataRange().getValues(); const ch = cv.shift().map(S);
+  const ci = function (k) { return ch.indexOf(k); };
+  const cs = {}; cv.forEach(function (r) { cs[S(r[0])] = r; });
+  const cf = function (r, k) { const i = ci(k); return i < 0 ? '' : S(r[i]); };
+  const G = {}; let raised = 0;
+  v.forEach(function (r) {
+    if (S(r[iC]) !== camp) return;
+    const a = Number(r[iA]) || 0; if (!(a > 0)) return;
+    raised += a;
+    const note = S(r[iNote]); const cid = S(r[iId]);
+    const k = cid && cs[cid] ? 'c' + cid : 'n' + (S(r[iN]) || ('row' + Math.random()));
+    const g = G[k] || (G[k] = { k: k, cid: cid, a: 0, n: 0, at: '', anon: false, hide: true, show: '', d: [], dn: S(r[iN]) });
+    g.a += a; g.n += 1;
+    const at = S(r[iCr]); if (at > g.at) g.at = at;
+    const anon = /\[anon\]/.test(note) || (/\[phone\]/.test(note) && !cs[cid]);
+    const hide = /\[hide\]/.test(note);
+    if (!hide) g.hide = false;
+    if (anon) g.anon = true;
+    const sm = /\[show:([^\]]+)\]/.exec(note); if (sm) g.show = sm[1];
+    const tt = S(r[iDt]).split('|'); const xx = S(r[iDx]).split('|');
+    xx.forEach(function (x, i) { x = x.trim(); if (x) { const s = ((i < tt.length ? tt[i] : '').trim() + ' ' + x).trim(); if (g.d.indexOf(s) < 0) g.d.push(s); } });
+  });
+  const donors = [];
+  Object.keys(G).forEach(function (k) {
+    const g = G[k];
+    const mode = g.hide ? 'hide' : g.anon ? 'anon' : '';
+    if (mode === 'hide' && !g.d.length) return; // לא להציג, ובלי הקדשה → לא מופיע
+    const c = cs[g.cid];
+    const rec = { k: k, x: mode, at: g.at, d: g.d };
+    if (!mode) {
+      if (g.show) rec.full = g.show;
+      else if (c) { rec.t = cf(c, 'title_he'); rec.f = cf(c, 'first_name_he'); rec.l = cf(c, 'last_name_he'); rec.s = cf(c, 'suffix_he'); if (!rec.f && !rec.l) rec.full = [cf(c, 'title_en'), cf(c, 'first_name_en'), cf(c, 'last_name_en')].filter(String).join(' '); }
+      else rec.full = g.dn;
+    }
+    rec.c = simple ? -1 : csCat_(types, g.a);
+    if (simple || editor) rec.a = Math.round(g.a * 100) / 100;
+    donors.push(rec);
+  });
+  const res = { campaign: { name: camp, title_he: S(o.title_he), sub_he: S(o.sub_he), goal: Number(o.goal) || 0 }, raised: Math.round(raised * 100) / 100, count: donors.length, donors: donors, display: D, editor: editor, at: now() };
+  try { const js = JSON.stringify(res); if (js.length < 95000) cache.put(ck, js, 15); } catch (e) { /* */ }
+  return res;
+}
+/** קבצים של המסך (רקע / לוגו / מסגרת / גופן) — נשמרים בדרייב (מוסדות אונגוואר / מסך תורמים), ומוגשים מכאן (בלי שיתוף ציבורי) */
+function csFolder_() { return folderPath(['מוסדות אונגוואר', 'מסך תורמים']); }
+function screenAsset_(req) {
+  const id = S(req.id).replace(/[^\w-]/g, '');
+  if (!id) return { error: 'bad-id' };
+  const cache = CacheService.getScriptCache(); const ck = 'csa:' + id;
+  const hit = cache.get(ck); if (hit) return { data: hit };
+  let f;
+  try { f = DriveApp.getFileById(id); } catch (e) { return { error: 'not-found' }; }
+  const ps = f.getParents(); let ok = false; const fid = csFolder_().getId();
+  while (ps.hasNext()) { if (ps.next().getId() === fid) ok = true; }
+  if (!ok) return { error: 'not-found' };
+  const b = f.getBlob();
+  const data = 'data:' + (b.getContentType() || 'application/octet-stream') + ';base64,' + Utilities.base64Encode(b.getBytes());
+  try { if (data.length < 95000) cache.put(ck, data, 21600); } catch (e) { /* */ }
+  return { data: data };
+}
+/** העלאת קובץ למסך — רק למשתמש מחובר של האתר */
+function screenUpload_(req, email) {
+  if (!tmAllowed_(req.token, email)) return { error: 'not-allowed' };
+  const b64 = S(req.data); const name = S(req.name).slice(0, 80) || 'file';
+  if (!b64 || b64.length > 9000000) return { error: 'too-big' };
+  const mime = S(req.mime) || 'application/octet-stream';
+  if (!/^(image\/(png|jpeg|webp|gif|svg\+xml)|font\/(ttf|otf|woff2?)|application\/(font-woff|x-font-ttf|octet-stream|vnd\.ms-fontobject))$/.test(mime)) return { error: 'bad-type' };
+  const f = csFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, name));
+  f.setDescription('הועלה מעורך מסך התורמים ע"י ' + email);
+  return { ok: true, id: f.getId(), name: name, mime: mime };
+}
 function wcStats_(campaign, mode, packages) {
   const book = SpreadsheetApp.openById(MAIN_ID);
   const dsh = book.getSheetByName('Donations');
@@ -3403,6 +3517,7 @@ function tmRecord_(d, amount, last4, ref, email) {
       event_tags: wcClean_(d.event_tags, 200), event_year: wcClean_(d.event_year, 20), event_note: wcClean_(d.event_note, 300), campaign: wcClean_(d.campaign, 100), org: wcClean_(d.org, 60),
       amount_usd: amount, is_paid: 'TRUE', paid_date: today, payment_method: 'כרטיס אשראי', card_last4: last4,
       payment_note: [wcClean_(d.payment_note, 200), 'Sola ' + ref].filter(String).join(' · '),
+      dedication_type: wcClean_(d.dedication_type, 200), dedication_text: wcClean_(d.dedication_text, 500),
       created_at: st, created_by: email, updated_at: st, updated_by: email
     };
     dsh.getRange(lastRow + 1, 1, 1, hd.length).setNumberFormat('@').setValues([hd.map(function (k) { return rec[k] === undefined ? '' : String(rec[k]); })]);
