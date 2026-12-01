@@ -8,6 +8,17 @@ const Q = new URLSearchParams(location.search);
 const SLUG = String(Q.get('c') || '').toLowerCase();
 const PREVIEW = Q.get('preview') === '1';
 const root = document.getElementById('ds-root');
+// ✨ ברק שרץ לאט על המסגרת של המשבצת (פס אור שמסתובב סביב הקו)
+(() => {
+  const st = document.createElement('style');
+  st.textContent = `@property --ds-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  .ds-tile.shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: var(--sw, 2px); pointer-events: none;
+    background: conic-gradient(from var(--ds-a), transparent 0deg 300deg, var(--sc) 335deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: ds-shine var(--ss, 8s) linear infinite; animation-delay: var(--sd, 0s); }
+  @keyframes ds-shine { to { --ds-a: 360deg; } }`;
+  document.head.append(st);
+})();
 const bgEl = document.getElementById('ds-bg');
 const dimEl = document.getElementById('ds-dim');
 const h = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -93,12 +104,15 @@ function tileCss(b) {
     double: `border:${px(Math.max(4, b.frameW * 2))} double ${c};`,
     dashed: `border:${W} dashed ${c};`,
     corners: `border:${px(1)} solid ${rgba(c, 55)};--ow:${px(Math.max(2, b.frameW))};`,
-    gold: `border:${W} solid ${c};outline:${px(1)} solid ${c};outline-offset:-${px(b.frameW + 5)};box-shadow:0 0 ${px(14)} ${rgba(c, 55)};`,
+    gold: `border:${W} solid ${c};outline:${px(1)} solid ${c};outline-offset:-${px(b.frameW + 5)};`,
     none: 'border:none;',
     image: b.frameImg && assetNow.get(b.frameImg) ? `border:${px(Math.max(8, b.frameW * 6))} solid transparent;border-image:url("${assetNow.get(b.frameImg)}") ${Number(b.frameSlice) || 30}% round;` : `border:${W} solid ${c};`,
   }[b.frame] || '';
   if (b.frame === 'image') need(b.frameImg);
-  return `${fr}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
+  // הצללה (ומסגרת זהב — זוהר)
+  const sh = [b.frame === 'gold' ? `0 0 ${px(14)} ${rgba(c, 55)}` : '', b.shadow ? `0 ${px(6)} ${px(16)} rgba(0,0,0,${((Number(b.shadowStr) || 0) / 100).toFixed(2)})` : ''].filter(Boolean).join(',');
+  const shine = b.shine ? `--sc:${b.shineColor || '#ffffff'};--sw:${px(Math.max(2, Number(b.frameW) || 2))};--ss:${Math.max(1, Number(b.shineSpeed) || 8)}s;` : '';
+  return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
 }
 
 // ---------- ציור ----------
@@ -165,9 +179,14 @@ function draw(force = false) {
   const logo = t.logo ? need(t.logo) : '';
   const html = [
     t.show ? `<section class="ds-blk ds-head" data-blk="title" style="${blockStyle(t)};justify-content:center;font-family:${fam(t.font || D.fonts.title)}">
-      ${logo ? `<div><img class="ds-logo" src="${logo}" alt=""></div>` : ''}
-      <div style="font-size:${px(t.size)};color:${t.color};font-weight:700">${h(t.text || c.title_he || c.name)}</div>
-      ${t.sub || c.sub_he ? `<div style="font-size:${px(t.subSize)};color:${t.subColor}">${h(t.sub || c.sub_he)}</div>` : ''}</section>` : '',
+      ${(() => {
+        const txt = `<div><div style="font-size:${px(t.size)};color:${t.color};font-weight:700">${h(t.text || c.title_he || c.name)}</div>
+      ${t.sub || c.sub_he ? `<div style="font-size:${px(t.subSize)};color:${t.subColor}">${h(t.sub || c.sub_he)}</div>` : ''}</div>`;
+        if (!logo) return txt;
+        const img = `<img class="ds-logo" src="${logo}" alt="" style="height:${px(t.logoH)};max-height:none;max-width:60%">`;
+        if (t.logoPos === 'right' || t.logoPos === 'left') return `<div style="display:flex;align-items:center;justify-content:center;gap:${px(28)}">${t.logoPos === 'right' ? img + txt : txt + img}</div>`;
+        return `<div>${img}</div>${txt}`;
+      })()}</section>` : '',
     D.total.show ? `<section class="ds-blk ds-total" data-blk="total" style="${blockStyle(D.total)};font-family:${fam(D.total.font || D.fonts.title)};color:${D.total.color}">
       <div style="font-size:${px(D.total.size)};font-weight:700"><span dir="ltr">${money(DATA.raised)}</span>${goal && D.total.goal ? ` <span style="font-size:55%;opacity:.85">מתוך <span dir="ltr">${money(goal)}</span></span>` : ''}${D.total.count ? ` <span style="font-size:45%;opacity:.8">· ${DATA.count} תורמים</span>` : ''}</div>
       ${goal && D.total.goal ? `<div class="ds-bar" style="height:${px(22)}"><i style="width:${pct}%;background:${D.total.bar}"></i></div>` : ''}</section>` : '',
@@ -184,7 +203,8 @@ function draw(force = false) {
   blocks.forEach(({ id, b }) => {
     const secs = [...root.querySelectorAll(`[data-blk="${id}"]`)]; if (!secs.length) return;
     const css = tileCss(b);
-    secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; }));
+    let ti = 0;
+    secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; if (b.shine) { el.classList.add('shine'); el.style.setProperty('--sd', `${-((ti++ * 1.37) % (Number(b.shineSpeed) || 8))}s`); } }));
     if (secs.length > 1 && b.split === 'fill') fillParts(secs, b);
     const res = secs.map((sec) => fit(sec, b, sec.querySelectorAll('.ds-tile').length));
     // חלוקה שווה — כל הקוביות של אותו סוג באותו גודל אותיות
