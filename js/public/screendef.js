@@ -13,7 +13,7 @@ export const TILE_IDS = ['t1', 't2', 't3', 't4'];
 export const TILE = {
   row: 4, col: 1, span: 4, rowSpan: 1,
   perRow: 2, frame: 'simple', frameColor: '#c9a23f', frameW: 2, radius: 10, frameImg: '', frameSlice: 30,
-  tileBg: '#ffffff', tileAlpha: 92, pad: 10, padY: 45, padX: 40, gap: 10, // padY / padX = ריווח פנימי באחוזים מגובה האות (קטן יחד עם השמות)
+  tileBg: '#ffffff', tileAlpha: 92, shadow: false, shadowStr: 35, shine: false, shineColor: '#ffffff', shineSpeed: 8, pad: 10, padY: 45, padX: 40, gap: 10, // padY / padX = ריווח פנימי באחוזים מגובה האות (קטן יחד עם השמות)
   font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true, firstBold: false, titleBold: false,
   titleRel: 75, titleColor: '', titleFont: '', dedShow: true, dedColor: '#8a6a12', dedRel: 62, amtColor: '#8a6a12',
   head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
