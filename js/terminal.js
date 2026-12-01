@@ -4,10 +4,10 @@
 //   בלי אינטרנט: התרומה נשמרת בטאבלט (localStorage) ועולה לבד כשהחיבור חוזר.
 //   פתיחה: מתוך מסוף הקמפיין, או ישר בקישור ungvar.org/login/?go=terminal&c=<שם הקמפיין> (מצב טאבלט — בלי יציאה לאתר).
 //   הצגה על המסך — תגיות ב-event_note: [anon] אנונימי · [hide] לא להציג · [show:שם] שם אחר (המסך עצמו ייבנה בהמשך).
-import { state, saveDonation, deleteDonation, saveContact, loadAll } from './data.js';
+import { state, saveDonation, deleteDonation, saveContact, loadAll, saveOccasion } from './data.js';
 import { dirtyTabs } from './google.js';
 import { escapeHtml as h, isTrue } from './util.js';
-import { todayIso, toHebrew, formatHebrew, yearFromLabel } from './hebdate.js';
+import { todayIso, toHebrew, formatHebrew, yearFromLabel, hebrewNumber, monthHe, yearLabel } from './hebdate.js';
 import { money } from './donations.js';
 import { campaignOrg } from './scope.js';
 import { settingsOf, loadSettings, invitesOf, addInvite } from './campx.js';
@@ -35,6 +35,7 @@ const T = {
     payT: '✓ תשלום על הבטחה', checkIf: "מספר צ'ק (אם צ'ק)", paidOk: '✓ שולם',
     rcT: '📧 קבלה במייל', noRcPledge: 'על הבטחה שעוד לא שולמה אין קבלה — קודם "✓ שולם"', hasRc: 'כבר יש קבלה מס\'', otherAmt: 'בסכום אחר: היא תבוטל ותצא קבלה חדשה', resend: 'היא תישלח שוב',
     toEmail: 'לאיזה אימייל?', send: '📧 לשלוח', sending: 'שולח…', rcSent: 'נשלחה ל-', rcWord: 'קבלה',
+    ded: 'הקדשה', dedText: 'נוסח', yzName: 'שם הנפטר', benBat: 'בן / בת', yzFather: 'שם האב', yzRel: 'קרבה (ליארצייט בכרטיס)', yzDate: 'תאריך יארצייט (עברי)', noYear: 'בלי שנה', orType: 'או להקליד', yzSaved: 'עם תאריך — נשמר גם כיארצייט בכרטיס של התורם', ok: 'אישור', save: 'שמירה', needName: 'חסר שם הנפטר', badDate: 'צריך יום וחודש (או לא כלום)', fromTerm: 'ממסוף הגבאי', yzFail: 'היארצייט לא נשמר', yzAdded: 'נוסף יארצייט בכרטיס', dedSaved: 'ההקדשה נשמרה', dedBtn: '🕯 הקדשה',
     renew: '🔑 לחדש כניסה', renewed: '🔑 הכניסה חודשה',
     byAddr: 'לפי הכתובת', fundNo: 'מספר שובר / כרטיס', otherFund: 'אחר', scan: '📷 ברקוד', chkPhoto: '📷 צילום', reading: 'קורא…', readOk: '📷 מולא מהתמונה — נא לבדוק', readFail: '📷 לא הצלחתי לקרוא — נא למלא ידנית',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'תאריך', zech: 'זכויות', lastGave: 'תרם לאחרונה', notInYears: 'לא תרם ב',
@@ -45,7 +46,7 @@ const T = {
     rcAsk: '📧 קבלה', rcTo: 'לשלוח קבלה לאימייל הזה?', rcYes: '✓ נכון — לשלוח קבלה', rcNo: 'לא לשלוח קבלה', noEmail: 'אין אימייל — להוסיף אימייל לקבלה:',
     saveSend: '✓ לשמור ולשלוח', sureNo: 'בטוח לא לשלוח קבלה?', badEmail: 'האימייל לא תקין', didYouMean: 'אולי התכוונת ל:', fixIt: 'כן, לתקן', sendAnyway: 'לשלוח בכל זאת',
     emailUpd: '✉ האימייל עודכן אצל', nameOnlyRc: 'שם בלבד: האימייל ישמש רק לקבלה הזו', rcOffline: 'קבלה — אפשר לשלוח מ"קבלות ותיקונים" כשיחזור החיבור',
-    d_normal: 'רגיל', d_anon: 'אנונימי', d_name: 'שם אחר', d_hide: 'לא להציג', nameOnlyBtn: 'שם בלבד' },
+    d_normal: 'רגיל', d_anon: 'הרוצה בעילום שמו', d_name: 'שם אחר', d_hide: 'לא להציג', nameOnlyBtn: 'שם בלבד' },
   yi: { new: 'נייע נדבה', list: 'קבלות און תיקונים', pledges: 'הבטחות', notyet: 'ווער האט נאך נישט געגעבן', contact: 'נייער קאנטאקט',
     cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן',
     who: '1 · ווער איז דער נדבן?', amount: '2 · סכום', orTier: ' / זכות', pay: '3 · באצאלן', search: '🔍 נאמען אדער טעלעפאן', typeName: 'שרייבט א נאמען אדער טעלעפאן…', notFound: 'נישט געטראפן',
@@ -62,6 +63,7 @@ const T = {
     payT: '✓ באצאלט א הבטחה', checkIf: 'טשעק נומער (ביי א טשעק)', paidOk: '✓ באצאלט',
     rcT: '📧 קבלה אין אימעיל', noRcPledge: 'אויף א הבטחה וואס איז נאך נישט באצאלט איז נישטא קיין קבלה — ערשט "✓ באצאלט"', hasRc: 'ס\'איז שוין דא קבלה נומ\'', otherAmt: 'אויף אן אנדער סכום: זי וועט בטל ווערן און א נייע קבלה גייט ארויס', resend: 'זי וועט נאכאמאל געשיקט ווערן',
     toEmail: 'צו וועלכע אימעיל?', send: '📧 שיקן', sending: 'שיקט…', rcSent: 'געשיקט צו', rcWord: 'קבלה',
+    ded: 'הקדשה', dedText: 'נוסח', yzName: 'נאמען פונעם נפטר', benBat: 'בן / בת', yzFather: 'נאמען פונעם טאטן', yzRel: 'קרובישאפט (פאר\'ן יארצייט)', yzDate: 'יארצייט דאטום', noYear: 'אן א יאר', orType: 'אדער שרייבן', yzSaved: 'מיט א דאטום — ווערט אויך א יארצייט ביים נדבן', ok: 'גוט', save: 'אפהיטן', needName: 'פעלט דער נאמען פונעם נפטר', badDate: 'מען דארף א טאג און א חודש (אדער גארנישט)', fromTerm: 'פונעם גבאי טערמינאל', yzFail: 'דער יארצייט איז נישט אפגעהיטן', yzAdded: 'צוגעלייגט א יארצייט', dedSaved: 'די הקדשה איז אפגעהיטן', dedBtn: '🕯 הקדשה',
     renew: '🔑 נאכאמאל אריינלאגן', renewed: '🔑 אריינגעלאגט',
     byAddr: 'לויט דער אדרעס', fundNo: 'וואוטשער / קארד נומער', otherFund: 'אנדערע', scan: '📷 בארקאוד', chkPhoto: '📷 בילד', reading: 'לייענט…', readOk: '📷 אויסגעפילט פונעם בילד — ביטע קוקט איבער', readFail: '📷 קען נישט לייענען — ביטע פילט אויס אליין',
     s_amt: 'סכום', s_name: 'א-ב', s_date: 'דאטום', zech: 'זכותים', lastGave: 'לעצטע מאל געגעבן', notInYears: 'נישט געגעבן אין',
@@ -72,7 +74,7 @@ const T = {
     rcAsk: '📧 קבלה', rcTo: 'שיקן די קבלה צו דעם אימעיל?', rcYes: '✓ ריכטיג — שיקן קבלה', rcNo: 'נישט שיקן קיין קבלה', noEmail: 'קיין אימעיל — צולייגן אן אימעיל פאר דער קבלה:',
     saveSend: '✓ אפהיטן און שיקן', sureNo: 'זיכער נישט שיקן קיין קבלה?', badEmail: 'דער אימעיל איז נישט ריכטיג', didYouMean: 'אפשר האט איר געמיינט:', fixIt: 'יא, פאררעכטן', sendAnyway: 'שיקן סיי ווי',
     emailUpd: '✉ דער אימעיל איז דערהיינטיגט ביי', nameOnlyRc: 'נאר א נאמען: דער אימעיל איז נאר פאר די קבלה', rcOffline: 'קבלה — מ\'קען שיקן פון "קבלות און תיקונים" ווען עס איז פארבונדן',
-    d_normal: 'געווענליך', d_anon: 'אנאנים', d_name: 'אן אנדער נאמען', d_hide: 'נישט ווייזן', nameOnlyBtn: 'נאר א נאמען' },
+    d_normal: 'געווענליך', d_anon: 'הרוצה בעילום שמו', d_name: 'אן אנדער נאמען', d_hide: 'נישט ווייזן', nameOnlyBtn: 'נאר א נאמען' },
   en: { new: 'New donation', list: 'Receipts & fixes', pledges: 'Pledges', notyet: "Haven't given yet", contact: 'New contact',
     cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close',
     who: '1 · Who is the donor?', amount: '2 · Amount', orTier: ' / Sponsorship', pay: '3 · Payment', search: '🔍 Name or phone', typeName: 'Type a name or phone…', notFound: 'Not found',
@@ -89,6 +91,7 @@ const T = {
     payT: '✓ Pledge payment', checkIf: 'Check number (if check)', paidOk: '✓ Paid',
     rcT: '📧 Email receipt', noRcPledge: 'An unpaid pledge has no receipt — first "✓ Paid"', hasRc: 'There is already receipt #', otherAmt: 'for a different amount: it will be voided and a new receipt issued', resend: 'it will be sent again',
     toEmail: 'To which email?', send: '📧 Send', sending: 'Sending…', rcSent: 'sent to', rcWord: 'Receipt',
+    ded: 'Dedication', dedText: 'Text', yzName: 'Name of the deceased', benBat: 'ben / bas', yzFather: "Father's name", yzRel: 'Relation (for the yahrzeit)', yzDate: 'Yahrzeit date (Hebrew)', noYear: 'No year', orType: 'or type it', yzSaved: "With a date — also saved as a yahrzeit on the donor's card", ok: 'OK', save: 'Save', needName: 'Name of the deceased is missing', badDate: 'Day and month are needed (or neither)', fromTerm: 'from the gabbai terminal', yzFail: 'Yahrzeit not saved', yzAdded: 'Yahrzeit added to the card', dedSaved: 'Dedication saved', dedBtn: '🕯 Dedication',
     renew: '🔑 Renew sign-in', renewed: '🔑 Signed in again',
     byAddr: 'by address', fundNo: 'Voucher / card number', otherFund: 'Other', scan: '📷 Barcode', chkPhoto: '📷 Photo', reading: 'Reading…', readOk: '📷 Filled from the photo — please check', readFail: '📷 Could not read — please fill in',
     s_amt: 'Amount', s_name: 'A-Z', s_date: 'Date', zech: 'Sponsorships', lastGave: 'Last gave', notInYears: 'did not give in',
@@ -99,11 +102,15 @@ const T = {
     rcAsk: '📧 Receipt', rcTo: 'Send the receipt to this email?', rcYes: '✓ Correct — send receipt', rcNo: "Don't send a receipt", noEmail: 'No email — add an email for the receipt:',
     saveSend: '✓ Save and send', sureNo: 'Are you sure — no receipt?', badEmail: 'The email is not valid', didYouMean: 'Did you mean:', fixIt: 'Yes, fix it', sendAnyway: 'Send anyway',
     emailUpd: '✉ Email updated for', nameOnlyRc: 'Name only: the email is used just for this receipt', rcOffline: 'Receipt — can be sent from "Receipts & fixes" when back online',
-    d_normal: 'Normal', d_anon: 'Anonymous', d_name: 'Other name', d_hide: "Don't show", nameOnlyBtn: 'Name only' },
+    d_normal: 'Normal', d_anon: 'Wishes to remain anonymous', d_name: 'Other name', d_hide: "Don't show", nameOnlyBtn: 'Name only' },
 };
 const METH = { 'מזומן': { yi: 'קעש', en: 'Cash' }, "צ'ק": { yi: 'טשעק', en: 'Check' }, 'כרטיס אשראי': { yi: 'קרעדיט קארד', en: 'Credit card' }, 'הבטחה': { yi: 'הבטחה', en: 'Pledge' }, 'קרן צדקה': { yi: 'צדקה פאנד', en: 'Charity fund' } };
 const CARD = 'כרטיס אשראי'; const CHECK = "צ'ק"; const FUND = 'קרן צדקה';
 const FUNDS = ['OJC', 'AK', 'Pledger', "Donors' Fund", 'Matbia', 'ABF', 'אחר'];
+const YZ = 'יארצייט';
+const MONTHS_HE = ['Tishri', 'Heshvan', 'Kislev', 'Tevet', 'Shevat', 'Adar', 'Adar I', 'Adar II', 'Nisan', 'Iyar', 'Sivan', 'Tamuz', 'Av', 'Elul'].map((k) => monthHe(k));
+const YEARS = (() => { const y0 = toHebrew(todayIso()).y; const o = []; for (let y = y0; y >= 5660; y -= 1) o.push(yearLabel(y)); return o; })();
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let LANG = 'he';
 const L = () => T[LANG] || T.he;
 const mLabel = (m) => (LANG === 'he' ? m : METH[m]?.[LANG] || m);
@@ -236,7 +243,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       let l = qGet();
       while (l.length) {
         const d = l[0];
-        if (!hasTok(d._tok)) { const { _tok, _name, ...rest } = d; await saveDonation(rest); }
+        if (!hasTok(d._tok)) { const { _tok, _name, _yz, ...rest } = d; await saveDonation(rest); if (_yz && _yz.length) await saveYz(rest.contact_id, _yz); }
         l = qGet().filter((x) => x._tok !== d._tok);
         qSet(l);
       }
@@ -259,8 +266,8 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
 
   // ---------- מצב ----------
-  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false };
-  const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', fund: '', fundNo: '', img: '', reading: false });
+  const st = { tab: 'new', q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', lq: '', busy: false, fund: '', fundNo: '', img: '', reading: false, deds: [] };
+  const resetForm = () => Object.assign(st, { q: '', who: null, ext: '', amt: '', tier: '', method: methods[0], check: '', note: '', disp: 'normal', dispName: '', fund: '', fundNo: '', img: '', reading: false, deds: [] });
   const card = { ready: false, box: null };
   const donorKey = (d) => (d.contact_id ? `c:${d.contact_id}` : `n:${String(d.donor_name || '').trim()}`);
   const labelOf = (d) => (d.contact_id ? nameOf(contactById(d.contact_id)) : String(d.donor_name || '').trim()) || '—';
@@ -299,6 +306,125 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   }
 
   // ---------- ➕ תרומה חדשה ----------
+  // ---------- 🕯 הקדשות (לזכות / לע"נ / לרפו"ש / אחר) — כמה לתרומה; לע"נ גם יארצייט בכרטיס התורם ----------
+  const DED = ['לזכות', 'לע"נ', 'לרפו"ש', 'אחר'];
+  const LAN = 'לע"נ';
+  const yzDate = (z) => (z && z.d && z.m ? [hebrewNumber(Number(z.d)), z.m, z.y].filter(Boolean).join(' ') : '');
+  const encDeds = (l) => ({ dedication_type: l.map((x) => (x.ty === 'אחר' ? '' : x.ty)).join(' | '), dedication_text: l.map((x) => x.tx).join(' | ') });
+  const decDeds = (d) => {
+    const tt = String(d.dedication_type || '').split('|').map((s) => s.trim());
+    const xx = String(d.dedication_text || '').split('|').map((s) => s.trim());
+    return xx.map((tx, i) => ({ ty: (i < tt.length ? tt[i] : '') || 'אחר', tx })).filter((x) => x.tx);
+  };
+  const dedLine = (d) => decDeds(d).map((x) => `${x.ty === 'אחר' ? '' : `${x.ty} `}${x.tx}`).join(' · ');
+  const gem = (s) => { const V = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 }; return [...String(s || '')].reduce((a, ch) => a + (V[ch] || 0), 0); };
+  /** "י"ז תמוז" / "יז תמוז תשפ"ה" / "17 תמוז" → { d, m, y } */
+  const parseYz = (s) => {
+    const t = String(s || '').replace(/[״“”]/g, '"').replace(/[׳’]/g, "'").replace(/\s+/g, ' ').trim();
+    const m = MONTHS_HE.slice().sort((a, b) => b.length - a.length).find((x) => t.includes(x));
+    if (!m) return null;
+    const [a, b = ''] = t.split(m);
+    const dd = /\d/.test(a) ? Number(a.replace(/\D/g, '')) : gem(a);
+    if (!(dd >= 1 && dd <= 30)) return null;
+    const y = b.trim() ? (yearFromLabel(b.trim()) ? b.trim() : '') : '';
+    return { d: dd, m, y };
+  };
+  const dedChips = (l, pre = '') => `${l.map((x, i) => `<div class="tm-ded"><b>${h(x.ty === 'אחר' ? '' : x.ty)}</b> <bdi>${h(x.tx)}</bdi>${x.yz && x.yz.d ? ` <small>· ${h(yzDate(x.yz))}</small>` : ''}
+      <span class="spacer"></span><button type="button" data-${pre}dedit="${i}" aria-label="edit">✎</button><button type="button" data-${pre}ddel="${i}" aria-label="remove">✕</button></div>`).join('')}
+    <div class="tm-dbtns">${DED.map((ty) => `<button type="button" data-${pre}dadd="${h(ty)}">${l.length ? '＋ ' : ''}${h(ty)}</button>`).join('')}</div>`;
+  /** חלון להקדשה אחת. ok(ded) */
+  function openDed(ded, ty0, ok) {
+    const x = ded ? JSON.parse(JSON.stringify(ded)) : { ty: ty0, tx: '', yz: null };
+    const z = x.yz || {};
+    const rels = state.lists.occasion_relation || [];
+    const ph = { 'לזכות': 'ר\' יעקב בן שרה וכל משפחתו', 'לרפו"ש': 'פלוני בן פלונית', 'אחר': 'להצלחת …' };
+    const dlg = dialog(`🕯 ${L().ded}`, `<form class="tm-eform" novalidate>
+      <div class="tm-dbtns" data-tys>${DED.map((t2) => `<button type="button" data-ty="${h(t2)}" class="${t2 === x.ty ? 'on' : ''}">${h(t2)}</button>`).join('')}</div>
+      <div data-plain><label>${L().dedText}<input class="tm-in" name="tx" value="${h(x.ty === LAN ? '' : x.tx)}" placeholder="${h(ph[x.ty] || '')}"></label></div>
+      <div data-lan>
+        <div class="tm-g3"><label>${L().yzName}<input class="tm-in" name="nm" value="${h(z.name || '')}" placeholder="ר' יעקב"></label>
+          <label>${L().benBat}<select class="tm-in" name="bb"><option${z.bb !== 'בת' ? ' selected' : ''}>בן</option><option${z.bb === 'בת' ? ' selected' : ''}>בת</option></select></label>
+          <label>${L().yzFather}<input class="tm-in" name="fa" value="${h(z.fa || '')}" placeholder="ר' משה"></label></div>
+        <label>${L().yzRel}<input class="tm-in" name="rel" list="tm-rels" value="${h(z.rel || '')}" autocomplete="off"></label>
+        <datalist id="tm-rels">${rels.map((r) => `<option value="${h(r)}">`).join('')}</datalist>
+        <p class="tm-lbl small">${L().yzDate}</p>
+        <div class="tm-row tm-nowrap"><select class="tm-in" name="d"><option value=""></option>${Array.from({ length: 30 }, (_, i) => i + 1).map((n) => `<option value="${n}"${Number(z.d) === n ? ' selected' : ''}>${hebrewNumber(n)}</option>`).join('')}</select>
+          <select class="tm-in" name="m"><option value=""></option>${MONTHS_HE.map((m) => `<option${m === z.m ? ' selected' : ''}>${h(m)}</option>`).join('')}</select>
+          <select class="tm-in" name="y"><option value="">${L().noYear}</option>${YEARS.map((y) => `<option${y === z.y ? ' selected' : ''}>${h(y)}</option>`).join('')}</select></div>
+        <label>${L().orType}<input class="tm-in" name="typed" placeholder='י"ז תמוז' autocomplete="off"></label>
+        <p class="muted small">${L().yzSaved}</p>
+      </div>
+      <p class="tm-err" data-msg></p>
+      <div class="tm-row"><button type="button" class="tm-b ghost" data-close>${L().closeB}</button><span class="spacer"></span><button type="submit" class="tm-go sm">✓ ${L().ok}</button></div></form>`);
+    const f = $('form', dlg); const el2 = (n) => f.elements.namedItem(n);
+    const show = () => { $('[data-plain]', dlg).hidden = x.ty === LAN; $('[data-lan]', dlg).hidden = x.ty !== LAN; el2('tx').placeholder = ph[x.ty] || ''; $$('[data-ty]', dlg).forEach((b) => b.classList.toggle('on', b.dataset.ty === x.ty)); };
+    show();
+    $('[data-tys]', dlg).onclick = (e) => { const b = e.target.closest('[data-ty]'); if (b) { x.ty = b.dataset.ty; show(); } };
+    el2('typed').addEventListener('input', () => {
+      const p = parseYz(el2('typed').value); if (!p) return;
+      el2('d').value = String(p.d); el2('m').value = p.m; if (p.y) el2('y').value = p.y;
+    });
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    setTimeout(() => (x.ty === LAN ? el2('nm') : el2('tx')).focus(), 50);
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (x.ty === LAN) {
+        const yz = { name: el2('nm').value.trim(), bb: el2('bb').value, fa: el2('fa').value.trim(), rel: el2('rel').value.trim(), d: el2('d').value, m: el2('m').value, y: el2('y').value };
+        if (!yz.name) { $('[data-msg]', dlg).textContent = L().needName; el2('nm').focus(); return; }
+        if ((yz.d && !yz.m) || (!yz.d && yz.m)) { $('[data-msg]', dlg).textContent = L().badDate; return; }
+        const zl = /ז"?ל$/.test(yz.fa || yz.name) ? '' : ' ז"ל';
+        x.tx = `${yz.name}${yz.fa ? ` ${yz.bb} ${yz.fa}` : ''}${zl}`;
+        x.yz = yz;
+      } else {
+        x.tx = el2('tx').value.trim(); x.yz = null;
+        if (!x.tx) { dlg.close(); return; } // לא כתבו → בלי
+      }
+      dlg.close(); ok(x);
+    };
+  }
+  /** לע"נ עם תאריך → יארצייט בכרטיס של התורם (אם עוד אין) */
+  async function saveYz(cid, l) {
+    if (!cid) return 0;
+    let n = 0;
+    for (const x of l) {
+      const z = x.yz; if (x.ty !== LAN || !z || !z.name || !z.d || !z.m) continue;
+      const same = (state.occasions || []).some((o) => String(o.contact_id) === String(cid) && o.occasion_type === YZ
+        && String(o.person_name || '').trim() === z.name && String(o.father_name || '').trim() === z.fa);
+      if (same) continue;
+      try {
+        await saveOccasion({ contact_id: Number(cid), occasion_type: YZ, relation: z.rel, person_name: z.name, ben_bat: z.bb, father_name: z.fa, hebrew_day: Number(z.d), hebrew_month: z.m, hebrew_year: z.y || '', note: `${L().fromTerm} · ${c.name}` });
+        n += 1;
+      } catch (e) { toast(`⚠ ${L().yzFail}: ${errMsg(e)}`, 'error'); }
+    }
+    if (n) { dirtyTabs.add('Occasions'); toast(`🕯 ${L().yzAdded}${n > 1 ? ` (${n})` : ''}`); }
+    return n;
+  }
+  /** 🕯 תיקון / הוספה של הקדשות לתרומה קיימת (מ"קבלות ותיקונים") */
+  function openDedsFor(d) {
+    let l = decDeds(d);
+    const dlg = dialog(`🕯 ${L().ded} — ${h(labelOf(d))} · ${money(amt(d))}`, `<div data-dl></div>
+      <div class="tm-row"><button type="button" class="tm-b ghost" data-close>${L().closeB}</button><span class="spacer"></span><button type="button" class="tm-go sm" data-save>✓ ${L().save}</button></div>`);
+    const draw = () => { $('[data-dl]', dlg).innerHTML = `<div class="tm-deds">${dedChips(l, 'x')}</div>`; };
+    draw();
+    $('[data-close]', dlg).onclick = () => dlg.close();
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const D = b.dataset;
+      if (D.xdadd) openDed(null, D.xdadd, (x) => { l.push(x); draw(); });
+      else if (D.xdedit !== undefined) openDed(l[Number(D.xdedit)], '', (x) => { l[Number(D.xdedit)] = x; draw(); });
+      else if (D.xddel !== undefined) { l.splice(Number(D.xddel), 1); draw(); }
+    });
+    $('[data-save]', dlg).onclick = async () => {
+      const { _row, ...rest } = d;
+      try {
+        await saveDonation({ ...rest, ...encDeds(l) });
+        dlg.close(); toast(`🕯 ${L().dedSaved}`);
+        await saveYz(d.contact_id, l);
+        refresh().catch(() => {}).finally(() => { if (st.tab === 'list') drawBody(); });
+      } catch (e) { toast(`❌ ${errMsg(e)}`, 'error'); }
+    };
+  }
+
   // ---------- חיפוש: שם (עברית + אנגלית, תמיד), ואחריו כתובת / אימייל / שם האישה ----------
   const norm = (s) => String(s || '').toLowerCase().replace(/["'׳״`’]/g, '').replace(/\s+/g, ' ').trim();
   const nameHay = (x) => norm([x.title_he, x.first_name_he, x.last_name_he, x.title_en, x.first_name_en, x.last_name_en, x.legal_first_name].join(' '));
@@ -357,7 +483,8 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
           ${st.q.trim() ? `<button type="button" class="tm-b ghost" data-ext>${L().nameOnlyBtn}: "${h(st.q.trim())}"</button>` : ''}</div>`;
     return `<p class="tm-lbl">${L().who}</p>
         ${st.who || st.ext ? '' : `<input class="tm-in" data-q placeholder="${L().search}" value="${h(st.q)}" autocomplete="off">`}
-        ${body}`;
+        ${body}
+        ${st.who || st.ext ? `<div class="tm-deds"><p class="tm-lbl small">🕯 ${L().ded}</p>${dedChips(st.deds)}</div>` : ''}`;
   }
   /** הסכום כמו שמוקלד: בלי נקודה → ‎.00 ; עם נקודה → מה שהוקלד אחריה */
   const amtShow = () => {
@@ -404,7 +531,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     return l.filter((d) => `${labelOf(d)} ${amt(d)} ${d.payment_method || ''} ${d.payment_note || ''}`.toLowerCase().includes(q));
   };
   const rowHtml = (d, acts) => `<div class="tm-li"><div class="tm-lm"><b>${h(labelOf(d))}</b>
-      <small>${[h(String(d.date || '').slice(0, 10)), (isTrue(d.is_paid) ? h(mLabel(d.payment_method || '')) : `<span class="tm-pl">${L().pledge}</span>`) + (d.check_number ? ` #${h(d.check_number)}` : ''), h(d.payment_note || ''), h(dispLabel(d))].filter(Boolean).join(' · ')}</small></div>
+      <small>${[h(String(d.date || '').slice(0, 10)), (isTrue(d.is_paid) ? h(mLabel(d.payment_method || '')) : `<span class="tm-pl">${L().pledge}</span>`) + (d.check_number ? ` #${h(d.check_number)}` : ''), h(d.payment_note || ''), h(dispLabel(d)), dedLine(d) ? `🕯 ${h(dedLine(d))}` : ''].filter(Boolean).join(' · ')}</small></div>
       <span class="tm-la">${money(amt(d))}</span><div class="tm-acts">${acts}</div></div>`;
   const DGET = { amt, name: labelOf, date: (d) => `${String(d.created_at || d.date || '')}#${String(d.donation_id).padStart(8, '0')}` };
   function listHtml() {
@@ -413,7 +540,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     return `<div class="tm-listwrap"><div class="tm-row"><input class="tm-in" data-lq placeholder="${L().searchDon}" value="${h(st.lq)}"><span class="muted">${l.length} ${L().donations}</span><span class="spacer"></span>${sortBar('list', ['amt', 'name', 'date'])}</div>
       <div class="tm-list">${q.map((d) => `<div class="tm-li pend"><div class="tm-lm"><b>${h(d._name || labelOf(d))}</b><small>${L().pending}</small></div><span class="tm-la">${money(amt(d))}</span><div class="tm-acts"></div></div>`).join('')}
         ${l.map((d) => { const r = rcOf(d); return rowHtml(d, `${r ? `<span class="tm-rc">🧾 ${h(r.receipt_no)}</span>` : ''}
-          <button type="button" class="tm-b sm" data-rc="${h(d.donation_id)}">${L().receipt}</button><button type="button" class="tm-b sm ghost" data-edit="${h(d.donation_id)}">${L().fix}</button>`); }).join('') || `<p class="muted">${L().noDon}</p>`}</div></div>`;
+          <button type="button" class="tm-b sm" data-rc="${h(d.donation_id)}">${L().receipt}</button><button type="button" class="tm-b sm ghost" data-ded="${h(d.donation_id)}">🕯</button><button type="button" class="tm-b sm ghost" data-edit="${h(d.donation_id)}">${L().fix}</button>`); }).join('') || `<p class="muted">${L().noDon}</p>`}</div></div>`;
   }
   // ---------- 🤝 הבטחות ----------
   function pledgesHtml() {
@@ -487,7 +614,8 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       payment_note: [st.method === FUND ? `${st.fund === 'אחר' ? FUND : st.fund}${st.fundNo.trim() ? ` #${st.fundNo.trim()}` : ''}` : '', st.note.trim()].filter(Boolean).join(' · '),
     };
     if (st.method === FUND && !st.fund) return null;
-    return { d, a, tok, name: st.who ? nameOf(st.who) : st.ext, who: st.who };
+    if (st.deds.length) Object.assign(d, encDeds(st.deds));
+    return { d, a, tok, name: st.who ? nameOf(st.who) : st.ext, who: st.who, deds: st.deds.slice() };
   }
   /** אחרי שנרשמה תרומה ששולמה: לרענן ברקע, ולשאול על הקבלה */
   function afterPaid(id, x) {
@@ -504,11 +632,12 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       if (!navigator.onLine) throw new Error('offline');
       id = await saveDonation(d);
       online = true;
+      if (x.deds.length) saveYz(d.contact_id, x.deds);
       resetForm(); st.busy = false;
       toast(`✅ ${L().recorded} ${money(a)} — ${name}`);
     } catch {
       online = false;
-      qSet([...qGet(), { ...d, _tok: tok, _name: name }]);
+      qSet([...qGet(), { ...d, _tok: tok, _name: name, _yz: x.deds.filter((y) => y.yz) }]);
       resetForm(); st.busy = false;
       toast(`${L().savedOffline}: ${money(a)} — ${name}${isTrue(d.is_paid) ? ` · ${L().rcOffline}` : ''}`);
     }
@@ -640,6 +769,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         catch (e2) { toast(`⚠ ${L().cardOk} (Sola ${r.ref}) — ${errMsg(e2)}`, 'error'); }
       }
       cardClear(); resetForm(); st.busy = false; drawAll();
+      if (id && x.deds && x.deds.length) saveYz(x.d.contact_id, x.deds);
       if (id) afterPaid(id, x);
     }, () => fail('need-card'), 30000);
   }
@@ -657,6 +787,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       try {
         const id = await saveDonation({ ...x.d, payment_method: CARD, card_last4: l4.value.trim() });
         dlg.close(); cardClear(); resetForm(); drawAll(); toast(`✅ ${L().recorded} ${money(x.a)} — ${x.name}`);
+        if (x.deds && x.deds.length) saveYz(x.d.contact_id, x.deds);
         afterPaid(id, x);
       } catch (x2) { toast(`❌ ${errMsg(x2)}`, 'error'); }
     };
@@ -915,6 +1046,10 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     }
     if (D.m) { st.method = D.m; drawBody(); return; }
     if (D.fund) { st.fund = st.fund === D.fund ? '' : D.fund; drawBody(); return; }
+    if (D.dadd) { openDed(null, D.dadd, (x) => { st.deds.push(x); drawBody(); }); return; }
+    if (D.dedit !== undefined) { openDed(st.deds[Number(D.dedit)], '', (x) => { st.deds[Number(D.dedit)] = x; drawBody(); }); return; }
+    if (D.ddel !== undefined) { st.deds.splice(Number(D.ddel), 1); drawBody(); return; }
+    if (D.ded) { const d = byId(D.ded); if (d) openDedsFor(d); return; }
     if (D.photo) { if (!st.reading) photo(D.photo); return; }
     if (D.cardother !== undefined) { openOther(); return; }
     if (D.disp) { st.disp = D.disp; drawBody(); if (D.disp === 'name') $('[data-dname]', bodyEl)?.focus(); return; }
