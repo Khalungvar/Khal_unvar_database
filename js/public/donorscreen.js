@@ -12,10 +12,12 @@ const root = document.getElementById('ds-root');
 (() => {
   const st = document.createElement('style');
   st.textContent = `@property --ds-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-  .ds-tile.shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: var(--sw, 2px); pointer-events: none;
-    background: conic-gradient(from var(--ds-a), transparent 0deg 300deg, var(--sc) 335deg, transparent 360deg);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  .ds-tile.shine { overflow: visible; }
+  .ds-tile.shine::after, .ds-tile.shine::before { content: ''; position: absolute; inset: calc(-1 * var(--bw, 0px)); border-radius: inherit; pointer-events: none;
+    background: conic-gradient(from var(--ds-a), transparent 0deg 290deg, var(--sc) 335deg, transparent 360deg);
     animation: ds-shine var(--ss, 8s) linear infinite; animation-delay: var(--sd, 0s); }
+  .ds-tile.shine::after { padding: var(--sw, 2px); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .ds-tile.shine::before { inset: calc(-1 * var(--bw, 0px) - var(--sw, 2px)); filter: blur(calc(var(--sw, 2px) * 2.5)); opacity: .75; z-index: -1; }
   @keyframes ds-shine { to { --ds-a: 360deg; } }`;
   document.head.append(st);
 })();
@@ -111,7 +113,10 @@ function tileCss(b) {
   if (b.frame === 'image') need(b.frameImg);
   // הצללה (ומסגרת זהב — זוהר)
   const sh = [b.frame === 'gold' ? `0 0 ${px(14)} ${rgba(c, 55)}` : '', b.shadow ? `0 ${px(6)} ${px(16)} rgba(0,0,0,${((Number(b.shadowStr) || 0) / 100).toFixed(2)})` : ''].filter(Boolean).join(',');
-  const shine = b.shine ? `--sc:${b.shineColor || '#ffffff'};--sw:${px(Math.max(2, Number(b.frameW) || 2))};--ss:${Math.max(1, Number(b.shineSpeed) || 8)}s;` : '';
+  // הברק רץ על הקו של המסגרת עצמו: --bw = עובי המסגרת (המקום שלה), --sw = עובי הברק
+  const fw = Number(b.frameW) || 0;
+  const bw = { simple: fw, dashed: fw, gold: fw, double: Math.max(4, fw * 2), corners: 1, none: 0, image: b.frameImg && assetNow.get(b.frameImg) ? Math.max(8, fw * 6) : fw }[b.frame] ?? fw;
+  const shine = b.shine ? `--sc:${b.shineColor || '#ffffff'};--bw:${px(bw)};--sw:${px(Math.max(2, bw))};--ss:${Math.max(1, Number(b.shineSpeed) || 8)}s;` : '';
   return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
 }
 
