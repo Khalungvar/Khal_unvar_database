@@ -199,7 +199,7 @@ function useDisplay(c, ctx) {
   const MODES = [['screen', '🖥', 'מסך בבית המדרש', 'מסך מלא, אותיות גדולות, מתעדכן לבד כל חצי דקה'], ['web', '🌐', 'דף ציבורי', 'כל אחד יכול לפתוח — לשלוח בקישור'], ['phone', '📱', 'טלפון הגבאי', 'רשימה קומפקטית למסך קטן']];
   const big = `${SITE}donor-screen.html?c=${encodeURIComponent(W.slug)}`;
   const dlg = panel('📺 תצוגת התורמים', `<div class="dk-row"><span class="dk-ico">🎛</span><div><b>מסך התורמים המעוצב (בית המדרש)</b><div class="muted small">משבצות לפי סוגים, הקדשות, מתעדכן לבד כל 10 שניות · לחיצה כפולה = מסך מלא</div></div><span class="spacer"></span>
-      <a class="btn small-btn" href="${h(big)}" target="_blank" rel="noopener">↗ פתיחה</a><button type="button" class="btn small-btn" data-copy="${h(big)}">📋 קישור</button></div>
+      <button type="button" class="btn small-btn primary" data-design>✏ עיצוב</button><a class="btn small-btn" href="${h(big)}" target="_blank" rel="noopener">↗ פתיחה</a><button type="button" class="btn small-btn" data-copy="${h(big)}">📋 קישור</button></div>
     ${MODES.map(([m, ico, name, sub]) => {
     const u = displayUrl(W.slug, D, m);
     return `<div class="dk-row"><span class="dk-ico">${ico}</span><div><b>${h(name)}</b><div class="muted small">${h(sub)}</div></div><span class="spacer"></span>
@@ -209,6 +209,7 @@ function useDisplay(c, ctx) {
     <p class="dk-acts"><button type="button" class="btn" data-edit>⚙ מה מוצג בתצוגה</button></p>`);
   $$('[data-copy]', dlg).forEach((b) => { b.onclick = () => copy(b.dataset.copy, ctx.ui); });
   $('[data-edit]', dlg).onclick = () => { dlg.close(); editDisplay(c, ctx); };
+  $('[data-design]', dlg).onclick = async () => { dlg.close(); try { (await import('./screenedit.js')).openScreenEditor(c, ctx, W.slug); } catch (x) { ctx.ui.toast(String(x.message || x), 'error'); } };
 }
 function editDisplay(c, ctx) {
   const D = displayOf(ctx.D.S);
