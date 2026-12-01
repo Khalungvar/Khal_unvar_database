@@ -64,6 +64,7 @@ const pos = (b) => [num(`${b}.row`, 'שורה', 1, 12), num(`${b}.rowSpan`, 'כ�
 function blockFields(b) {
   return [
     { t: 'sub', lab: 'מקום במסך' }, ...pos(b),
+    { t: 'cont', b },
     { t: 'sub', lab: 'כותרת הקובייה' }, chk(`${b}.head`, 'להציג כותרת'), txt(`${b}.headText`, 'טקסט (ריק = שם הסוג)', false), num(`${b}.headSize`, 'גודל', 10, 120), col(`${b}.headColor`, 'צבע'), fnt(`${b}.headFont`, 'גופן'),
     { t: 'sub', lab: 'המשבצות' }, num(`${b}.perRow`, 'משבצות בשורה', 1, 12), sel(`${b}.overflow`, 'כשאין מקום', OVERFLOW),
     sel(`${b}.frame`, 'מסגרת', FRAMES), col(`${b}.frameColor`, 'צבע המסגרת'), num(`${b}.frameW`, 'עובי המסגרת', 0, 20), num(`${b}.radius`, 'עיגול פינות', 0, 60),
@@ -82,6 +83,15 @@ function fontOpts(M) {
   return [['', '— ברירת מחדל —'], ...custom.map((f) => [f, `${f} (שלי)`]), ...FONTS.map((f) => [f, f])];
 }
 function fieldHtml(M, f) {
+  if (f.t === 'cont') {
+    const B = getP(M, f.b); const cont = B.cont || [];
+    return `<div class="full" style="border:1px dashed #d8c9a6;border-radius:8px;padding:6px 8px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <b style="grid-column:1/-1;color:#8a6a12">↪ המשך — קוביות נוספות לאותו סוג</b>
+      <p class="se-hint">השמות מתחלקים בין הקובייה הראשית לקוביות ההמשך לפי הסדר (א-ב). אפשר לגרור כל קובייה בתצוגה.</p>
+      ${cont.map((o, i) => `<div class="full" style="font-weight:700">קובייה ${i + 2} <button type="button" class="btn small-btn" data-delcont="${i}" style="float:left">✕</button></div>${pos(`${f.b}.cont.${i}`).map((x) => fieldHtml(M, x)).join('')}`).join('')}
+      ${cont.length ? `${fieldHtml(M, sel(`${f.b}.split`, 'איך לחלק', [['even', 'חלוקה שווה'], ['fill', 'למלא קודם את הראשונה']]))}${fieldHtml(M, chk(`${f.b}.contHead`, 'כותרת גם מעל ההמשך'))}` : ''}
+      <div class="full"><button type="button" class="btn small-btn" data-addcont>➕ קובייה נוספת (המשך)</button></div></div>`;
+  }
   if (f.t === 'sub') return `<div class="full" style="font-weight:700;color:#8a6a12;margin-top:6px">${h(f.lab)}</div>`;
   const v = getP(M, f.p);
   const full = f.full || f.t === 'file' ? ' full' : '';
@@ -139,7 +149,7 @@ export async function openScreenEditor(c, ctx, slug) {
     if (e.data.type === 'ds-move') {
       const d = e.data;
       if (d.kind === 'img' && M.images[d.i]) Object.assign(M.images[d.i], { x: d.x, y: d.y, w: d.w });
-      if (d.kind === 'blk') { const o = d.id === 'title' ? M.title : d.id === 'total' ? M.total : M.blocks[d.id]; if (o) Object.assign(o, { row: d.row, col: d.col, span: d.span, rowSpan: d.rowSpan }); if (TILE_IDS.includes(d.id) || d.id === 'simple') blk = d.id; }
+      if (d.kind === 'blk') { const o = d.id === 'title' ? M.title : d.id === 'total' ? M.total : d.part > 0 ? M.blocks[d.id]?.cont?.[d.part - 1] : M.blocks[d.id]; if (o) Object.assign(o, { row: d.row, col: d.col, span: d.span, rowSpan: d.rowSpan }); if (TILE_IDS.includes(d.id) || d.id === 'simple') blk = d.id; }
       change(true);
     }
   }
@@ -234,15 +244,21 @@ export async function openScreenEditor(c, ctx, slug) {
     if (b.dataset.preset) {
       const p = presetsFor(M.types.length)[b.dataset.preset]; if (!p) return;
       M.rows = [...p.rows];
-      Object.entries(p.pos).forEach(([id, [r, cc, sp, rs]]) => Object.assign(M.blocks[id], to24({ row: r, col: cc, span: sp, rowSpan: rs || 1, perRow: Math.max(1, Math.round(sp / (id === 't1' ? 3 : 4))) })));
+      Object.entries(p.pos).forEach(([id, [r, cc, sp, rs, ct]]) => Object.assign(M.blocks[id], to24({ row: r, col: cc, span: sp, rowSpan: rs || 1, perRow: Math.max(1, Math.round(sp / (id === 't1' ? 3 : 4))) }), { cont: (ct || []).map(([r2, c2, s2, rs2]) => to24({ row: r2, col: c2, span: s2, rowSpan: rs2 || 1 })) }));
       Object.assign(M.title, { row: 1, col: 1, span: 24 }); Object.assign(M.total, { row: 2, col: 1, span: 24 });
       change(true); return;
     }
     if (b.dataset.clear) { setP(M, b.dataset.clear, ''); change(true); return; }
+    if (b.matches('[data-addcont]')) {
+      const B = M.blocks[blk]; const G = M.grid || 24; const sp = Number(B.span) || 8; const end = (Number(B.col) || 1) + sp;
+      B.cont = [...(B.cont || []), { row: Number(B.row) || 3, col: end + sp - 1 <= G ? end : 1, span: Math.min(sp, G), rowSpan: Number(B.rowSpan) || 1 }];
+      change(true); return;
+    }
+    if (b.dataset.delcont) { const B = M.blocks[blk]; B.cont = (B.cont || []).filter((_, i) => i !== Number(b.dataset.delcont)); change(true); return; }
     if (b.dataset.delimg && confirm('למחוק את התמונה?')) { M.images.splice(Number(b.dataset.delimg), 1); change(true); return; }
     if (b.dataset.delfont) { M.fonts.custom.splice(Number(b.dataset.delfont), 1); change(true); return; }
     if (b.matches('[data-copyblk]')) {
-      const keep = (({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont }) => ({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont }))(M.blocks[blk]);
+      const keep = (({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont, cont, split, contHead }) => ({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont, cont, split, contHead }))(M.blocks[blk]);
       const from = M.blocks[b.dataset.copyblk || 't1']; if (!from) return;
       M.blocks[blk] = { ...clone(from), ...keep }; change(true); return;
     }
