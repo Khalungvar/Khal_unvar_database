@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { currentToken } from './google.js';
 import { escapeHtml as h } from './util.js';
-import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, presetsFor, DEF, BG_FIT, BG_POS } from './public/screendef.js';
+import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, presetsFor, DEF, BG_FIT, BG_POS, to24 } from './public/screendef.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -59,7 +59,7 @@ const sel = (p, lab, opts) => ({ p, lab, t: 'sel', opts });
 const rng = (p, lab, mn = 0, mx = 100) => ({ p, lab, t: 'range', mn, mx });
 const fnt = (p, lab) => ({ p, lab, t: 'font' });
 const file = (p, lab, accept = 'image/*') => ({ p, lab, t: 'file', accept });
-const pos = (b) => [num(`${b}.row`, 'שורה', 1, 12), num(`${b}.rowSpan`, 'כמה שורות גובה', 1, 12), num(`${b}.col`, 'עמודה (1 = ימין)', 1, 12), num(`${b}.span`, 'רוחב (מתוך 12)', 1, 12)];
+const pos = (b) => [num(`${b}.row`, 'שורה', 1, 12), num(`${b}.rowSpan`, 'כמה שורות גובה', 1, 12), num(`${b}.col`, 'עמודה (1 = ימין)', 1, 24), num(`${b}.span`, 'רוחב (מתוך 24)', 1, 24)];
 
 function blockFields(b) {
   return [
@@ -162,7 +162,7 @@ export async function openScreenEditor(c, ctx, slug) {
         ${[num('space.y', 'שוליים למעלה ולמטה', 0, 300), num('space.x', 'שוליים בצדדים', 0, 400), num('space.gap', 'רווח בין הקוביות', 0, 200)].map((f) => fieldHtml(M, f)).join('')}
         <p class="se-hint">השוליים והרווח — בפיקסלים של מסך רגיל (1080 שורות). 0 = בלי.</p>
         <label class="full">גובה השורות (מופרד בפסיק · auto = לפי התוכן · מספר = יחסי)<input data-rows dir="ltr" value="${h(M.rows.join(', '))}"></label>
-        <p class="se-hint">המסך מחולק ל-12 עמודות ברוחב. כל קובייה (כותרת, סכום, כל סוג) מקבלת שורה, עמודה ורוחב.</p>
+        <p class="se-hint">המסך מחולק ל-24 עמודות ברוחב (12 = חצי מסך, 8 = שליש, 6 = רבע). כל קובייה (כותרת, סכום, כל סוג) מקבלת שורה, עמודה ורוחב.</p>
         <p class="se-hint">💡 אפשר גם לגרור קובייה בתצוגה עם העכבר, ולמשוך את הפינה הצהובה (למטה משמאל) כדי להרחיב או להגביה.</p>`, isOpen('mode', true)),
       simple ? '' : sec('types', '2 · הסוגים והסכומים', `${M.types.map((ty, i) => `<div class="se-type"><label>סוג ${i + 1} — שם<input data-p="types.${i}.name" dir="auto" value="${h(ty.name)}"></label>
           <label>מ-$<input type="number" data-num data-p="types.${i}.min" value="${h(ty.min)}"></label><label>עד $ (0 = בלי גבול)<input type="number" data-num data-p="types.${i}.max" value="${h(ty.max)}"></label></div>`).join('')}
@@ -234,8 +234,8 @@ export async function openScreenEditor(c, ctx, slug) {
     if (b.dataset.preset) {
       const p = presetsFor(M.types.length)[b.dataset.preset]; if (!p) return;
       M.rows = [...p.rows];
-      Object.entries(p.pos).forEach(([id, [r, cc, sp, rs]]) => Object.assign(M.blocks[id], { row: r, col: cc, span: sp, rowSpan: rs || 1, perRow: Math.max(1, Math.round(sp / (id === 't1' ? 3 : 4))) }));
-      Object.assign(M.title, { row: 1, col: 1, span: 12 }); Object.assign(M.total, { row: 2, col: 1, span: 12 });
+      Object.entries(p.pos).forEach(([id, [r, cc, sp, rs]]) => Object.assign(M.blocks[id], to24({ row: r, col: cc, span: sp, rowSpan: rs || 1, perRow: Math.max(1, Math.round(sp / (id === 't1' ? 3 : 4))) })));
+      Object.assign(M.title, { row: 1, col: 1, span: 24 }); Object.assign(M.total, { row: 2, col: 1, span: 24 });
       change(true); return;
     }
     if (b.dataset.clear) { setP(M, b.dataset.clear, ''); change(true); return; }
