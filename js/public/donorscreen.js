@@ -102,16 +102,38 @@ function tileCss(b) {
 
 // ---------- ציור ----------
 function blockStyle(o) { return `grid-row:${o.row} / span ${o.rowSpan || 1};grid-column:${o.col} / span ${o.span};`; }
+// תמונות נוספות (מאחורי השמות / מעל השמות)
+function layer(id, after) {
+  let el = document.getElementById(id);
+  if (!el) { el = document.createElement('div'); el.id = id; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden'; after.after(el); }
+  return el;
+}
+function drawImages(D) {
+  const back = layer('ds-back', dimEl); const front = layer('ds-front', root);
+  const html = (fr) => D.images.map((im, i) => ({ im, i })).filter(({ im }) => !!im.front === fr).map(({ im, i }) => {
+    const u = need(im.id);
+    return `<div class="ds-img" data-img="${i}" style="position:absolute;left:${Number(im.x) || 0}%;top:${Number(im.y) || 0}%;width:${Number(im.w) || 20}%;opacity:${(im.op ?? 100) / 100}">${u ? `<img src="${u}" alt="" style="display:block;width:100%;height:auto" draggable="false">` : ''}${PREVIEW ? '<i class="ds-rz"></i>' : ''}</div>`;
+  }).join('');
+  const b = html(false); const f = html(true);
+  if (back._h !== b) { back.innerHTML = b; back._h = b; }
+  if (front._h !== f) { front.innerHTML = f; front._h = f; }
+}
+let dragging = false;
 function draw(force = false) {
-  if (!DATA) return;
+  if (!DATA || dragging) return;
   const D = DISP;
   fonts(D);
   // רקע
   const bg = D.bg;
-  if (bg.kind === 'image' && bg.image) { const u = need(bg.image); bgEl.style.background = u ? `url("${u}") center / cover no-repeat` : bg.color; }
+  if (bg.kind === 'image' && bg.image) {
+    const u = need(bg.image);
+    const sz = bg.fit === 'contain' ? 'contain' : bg.fit === 'stretch' ? '100% 100%' : 'cover';
+    bgEl.style.background = u ? `${bg.color} url("${u}") ${bg.pos || 'center'} / ${sz} no-repeat` : bg.color;
+  }
   else if (bg.kind === 'grad') bgEl.style.background = `linear-gradient(160deg, ${bg.color}, ${bg.color2})`;
   else bgEl.style.background = bg.color;
   dimEl.style.opacity = bg.kind === 'image' ? String((Number(bg.dim) || 0) / 100) : '0';
+  drawImages(D);
   document.body.style.fontFamily = fam(D.fonts.names, 'Frank Ruhl Libre');
   const simple = D.mode === 'simple';
   const types = D.types.slice(0, 4);
@@ -134,11 +156,11 @@ function draw(force = false) {
   const t = D.title;
   const logo = t.logo ? need(t.logo) : '';
   const html = [
-    t.show ? `<section class="ds-blk ds-head" style="${blockStyle(t)};justify-content:center;font-family:${fam(t.font || D.fonts.title)}">
+    t.show ? `<section class="ds-blk ds-head" data-blk="title" style="${blockStyle(t)};justify-content:center;font-family:${fam(t.font || D.fonts.title)}">
       ${logo ? `<div><img class="ds-logo" src="${logo}" alt=""></div>` : ''}
       <div style="font-size:${px(t.size)};color:${t.color};font-weight:700">${h(t.text || c.title_he || c.name)}</div>
       ${t.sub || c.sub_he ? `<div style="font-size:${px(t.subSize)};color:${t.subColor}">${h(t.sub || c.sub_he)}</div>` : ''}</section>` : '',
-    D.total.show ? `<section class="ds-blk ds-total" style="${blockStyle(D.total)};font-family:${fam(D.total.font || D.fonts.title)};color:${D.total.color}">
+    D.total.show ? `<section class="ds-blk ds-total" data-blk="total" style="${blockStyle(D.total)};font-family:${fam(D.total.font || D.fonts.title)};color:${D.total.color}">
       <div style="font-size:${px(D.total.size)};font-weight:700"><span dir="ltr">${money(DATA.raised)}</span>${goal && D.total.goal ? ` <span style="font-size:55%;opacity:.85">מתוך <span dir="ltr">${money(goal)}</span></span>` : ''}${D.total.count ? ` <span style="font-size:45%;opacity:.8">· ${DATA.count} תורמים</span>` : ''}</div>
       ${goal && D.total.goal ? `<div class="ds-bar" style="height:${px(22)}"><i style="width:${pct}%;background:${D.total.bar}"></i></div>` : ''}</section>` : '',
     ...blocks.map(({ id, b, list, head }) => `<section class="ds-blk" data-blk="${id}" style="${blockStyle(b)};background:${rgba(b.boxBg, b.boxAlpha)};${b.boxBorder ? `border:${px(b.boxBorder)} solid ${b.boxBorderColor};` : ''}border-radius:${px(b.boxRadius)};padding:${px(b.boxPad)}">
@@ -150,6 +172,7 @@ function draw(force = false) {
   lastKey = sig;
   root.innerHTML = html;
   // עיצוב המשבצות + התאמת גודל
+  if (PREVIEW) root.querySelectorAll('.ds-blk').forEach((x) => x.insertAdjacentHTML('beforeend', '<i class="ds-rz"></i>'));
   blocks.forEach(({ id, b, list }) => {
     const sec = root.querySelector(`[data-blk="${id}"]`); if (!sec) return;
     const css = tileCss(b);
@@ -215,4 +238,67 @@ if (PREVIEW) {
     if (DATA) { DISP = mergeDisplay(OVER || DATA.display); draw(true); }
   });
   window.parent?.postMessage({ type: 'ds-ready' }, location.origin);
+  editMode();
+}
+
+// ---------- גרירה בתוך העורך: קוביות (נצמדות לטבלה של 12 עמודות) ותמונות (חופשי) ----------
+function editMode() {
+  const st = document.createElement('style');
+  st.textContent = `#ds-root { pointer-events: none; } .ds-blk { pointer-events: auto; cursor: move; outline: 2px dashed transparent; outline-offset: -2px; }
+  .ds-blk:hover, .ds-blk.drag { outline-color: rgba(255,213,74,.9); }
+  #ds-back, #ds-front { pointer-events: none; } .ds-img { pointer-events: auto; cursor: move; outline: 2px dashed transparent; }
+  .ds-img:hover, .ds-img.drag { outline-color: rgba(120,200,255,.95); }
+  .ds-rz { position: absolute; bottom: 0; left: 0; width: 26px; height: 26px; cursor: nesw-resize; background: rgba(255,213,74,.95); border-radius: 0 8px 0 0; display: none; z-index: 5; }
+  .ds-img .ds-rz { left: auto; right: 0; cursor: nwse-resize; background: rgba(120,200,255,.95); border-radius: 8px 0 0 0; }
+  .ds-blk:hover > .ds-rz, .ds-img:hover > .ds-rz, .drag > .ds-rz { display: block; }`;
+  document.head.append(st);
+  // גבולות השורות והעמודות של הטבלה (בפיקסלים)
+  const tracks = () => {
+    const cs = getComputedStyle(root); const r = root.getBoundingClientRect();
+    const gapC = parseFloat(cs.columnGap) || 0; const gapR = parseFloat(cs.rowGap) || 0;
+    const cols = cs.gridTemplateColumns.split(' ').map(parseFloat); const rows = cs.gridTemplateRows.split(' ').map(parseFloat);
+    const xR = r.right - parseFloat(cs.paddingRight); const yT = r.top + parseFloat(cs.paddingTop);
+    return { cell: (x, y) => {
+      let c = 1; let edge = xR; for (let i = 0; i < cols.length; i++) { edge -= cols[i] + gapC; if (x > edge) { c = i + 1; break; } c = i + 1; }
+      let rr = 1; let top = yT; for (let i = 0; i < rows.length; i++) { top += rows[i] + gapR; rr = i + 1; if (y < top) break; if (i === rows.length - 1) rr = rows.length + Math.max(0, Math.floor((y - top) / 120)) + 1; }
+      return { c: Math.max(1, Math.min(12, c)), r: Math.max(1, rr) };
+    } };
+  };
+  const bObj = (id) => (id === 'title' ? DISP.title : id === 'total' ? DISP.total : DISP.blocks[id]);
+  document.addEventListener('pointerdown', (e) => {
+    if (!DISP || e.button !== 0) return;
+    const im = e.target.closest('.ds-img');
+    const blk = im ? null : e.target.closest('.ds-blk[data-blk]');
+    if (!im && !blk) return;
+    e.preventDefault();
+    const rz = !!e.target.closest('.ds-rz');
+    const el = im || blk; el.classList.add('drag'); dragging = true;
+    el.setPointerCapture?.(e.pointerId);
+    let out = null;
+    if (im) {
+      const i = Number(im.dataset.img); const o = DISP.images[i]; const W = innerWidth; const H = innerHeight;
+      const x0 = Number(o.x) || 0; const y0 = Number(o.y) || 0; const w0 = Number(o.w) || 20; const sx = e.clientX; const sy = e.clientY;
+      const left = im.getBoundingClientRect().left;
+      out = { kind: 'img', i, x: x0, y: y0, w: w0 };
+      el.onpointermove = (ev) => {
+        if (rz) { out.w = Math.max(2, Math.round(((ev.clientX - left) / W) * 1000) / 10); im.style.width = `${out.w}%`; }
+        else { out.x = Math.round((x0 + ((ev.clientX - sx) / W) * 100) * 10) / 10; out.y = Math.round((y0 + ((ev.clientY - sy) / H) * 100) * 10) / 10; im.style.left = `${out.x}%`; im.style.top = `${out.y}%`; }
+      };
+    } else {
+      const id = blk.dataset.blk; const o = bObj(id); const T = tracks();
+      const row = Number(o.row) || 1; const col = Number(o.col) || 1; const span = Number(o.span) || 12; const rs = Number(o.rowSpan) || 1;
+      const s0 = T.cell(e.clientX, e.clientY); const dR = s0.r - row; const dC = s0.c - col;
+      out = { kind: 'blk', id, row, col, span, rowSpan: rs };
+      el.onpointermove = (ev) => {
+        const p = T.cell(ev.clientX, ev.clientY);
+        if (rz) { out.span = Math.max(1, Math.min(13 - col, p.c - col + 1)); out.rowSpan = Math.max(1, p.r - row + 1); }
+        else { out.col = Math.max(1, Math.min(13 - span, p.c - dC)); out.row = Math.max(1, p.r - dR); }
+        el.style.gridRow = `${out.row} / span ${out.rowSpan}`; el.style.gridColumn = `${out.col} / span ${out.span}`;
+      };
+    }
+    el.onpointerup = el.onpointercancel = () => {
+      el.onpointermove = el.onpointerup = el.onpointercancel = null; el.classList.remove('drag'); dragging = false;
+      window.parent?.postMessage({ type: 'ds-move', ...out }, location.origin);
+    };
+  });
 }
