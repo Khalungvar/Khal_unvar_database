@@ -4,7 +4,7 @@
 import { CONFIG } from './config.js';
 import { currentToken } from './google.js';
 import { escapeHtml as h } from './util.js';
-import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, PRESETS, DEF } from './public/screendef.js';
+import { mergeDisplay, FONTS, FRAMES, LAYOUTS, OVERFLOW, TILE_IDS, PRESETS, DEF, BG_FIT, BG_POS } from './public/screendef.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -133,7 +133,16 @@ export async function openScreenEditor(c, ctx, slug) {
   window.addEventListener('resize', fitView);
   let t = 0;
   const push = (now = false) => { clearTimeout(t); const go = () => ifr.contentWindow?.postMessage({ type: 'ds-preview', display: M, token: currentToken() }, location.origin); if (now) go(); else t = setTimeout(go, 150); };
-  function onMsg(e) { if (e.origin === location.origin && e.data?.type === 'ds-ready') push(true); }
+  function onMsg(e) {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.type === 'ds-ready') push(true);
+    if (e.data.type === 'ds-move') {
+      const d = e.data;
+      if (d.kind === 'img' && M.images[d.i]) Object.assign(M.images[d.i], { x: d.x, y: d.y, w: d.w });
+      if (d.kind === 'blk') { const o = d.id === 'title' ? M.title : d.id === 'total' ? M.total : M.blocks[d.id]; if (o) Object.assign(o, { row: d.row, col: d.col, span: d.span, rowSpan: d.rowSpan }); if (TILE_IDS.includes(d.id) || d.id === 'simple') blk = d.id; }
+      change(true);
+    }
+  }
   window.addEventListener('message', onMsg);
 
   // קמפיינים אחרים עם עיצוב — להעתקה
@@ -151,7 +160,8 @@ export async function openScreenEditor(c, ctx, slug) {
         <p class="se-hint">סידור מוכן (אפשר אחר כך לשנות כל קובייה בנפרד):</p>
         <div class="se-presets">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}">${h(p.label)}</button>`).join('')}</div>`}
         <label class="full">גובה השורות (מופרד בפסיק · auto = לפי התוכן · מספר = יחסי)<input data-rows dir="ltr" value="${h(M.rows.join(', '))}"></label>
-        <p class="se-hint">המסך מחולק ל-12 עמודות ברוחב. כל קובייה (כותרת, סכום, כל סוג) מקבלת שורה, עמודה ורוחב.</p>`, isOpen('mode', true)),
+        <p class="se-hint">המסך מחולק ל-12 עמודות ברוחב. כל קובייה (כותרת, סכום, כל סוג) מקבלת שורה, עמודה ורוחב.</p>
+        <p class="se-hint">💡 אפשר גם לגרור קובייה בתצוגה עם העכבר, ולמשוך את הפינה הצהובה (למטה משמאל) כדי להרחיב או להגביה.</p>`, isOpen('mode', true)),
       simple ? '' : sec('types', '2 · הסוגים והסכומים', `${M.types.map((ty, i) => `<div class="se-type"><label>סוג ${i + 1} — שם<input data-p="types.${i}.name" dir="auto" value="${h(ty.name)}"></label>
           <label>מ-$<input type="number" data-num data-p="types.${i}.min" value="${h(ty.min)}"></label><label>עד $ (0 = בלי גבול)<input type="number" data-num data-p="types.${i}.max" value="${h(ty.max)}"></label></div>`).join('')}
         <p class="se-hint">תורם שתרם כמה פעמים — הסכום שלו מצטבר. הבטחות נכללות.</p>`, isOpen('types', false)),
@@ -163,8 +173,15 @@ export async function openScreenEditor(c, ctx, slug) {
         .map((f) => fieldHtml(M, f.lab ? f : { ...f, lab: 'לוגו' })).join(''), isOpen('title', false)),
       sec('total', '5 · סכום ויעד', [chk('total.show', 'להציג סכום'), chk('total.goal', 'יעד + מד התקדמות'), chk('total.count', 'מספר התורמים'), num('total.size', 'גודל', 10, 200),
         col('total.color', 'צבע'), col('total.bar', 'צבע המד'), fnt('total.font', 'גופן'), ...pos('total').filter((f) => f.p !== 'total.rowSpan')].map((f) => fieldHtml(M, f)).join(''), isOpen('total', false)),
-      sec('bg', '6 · רקע', [sel('bg.kind', 'סוג רקע', [['color', 'צבע אחד'], ['grad', 'מעבר בין 2 צבעים'], ['image', 'תמונה']]), col('bg.color', 'צבע'), col('bg.color2', 'צבע שני'),
-        file('bg.image', 'תמונת רקע'), rng('bg.dim', 'החשכת התמונה')].map((f) => fieldHtml(M, f)).join(''), isOpen('bg', false)),
+      sec('bg', '6 · רקע ותמונות', `${[sel('bg.kind', 'סוג רקע', [['color', 'צבע אחד'], ['grad', 'מעבר בין 2 צבעים'], ['image', 'תמונה']]), col('bg.color', M.bg.kind === 'image' ? 'צבע מסביב לתמונה' : 'צבע'),
+        ...(M.bg.kind === 'grad' ? [col('bg.color2', 'צבע שני')] : []),
+        ...(M.bg.kind === 'image' ? [file('bg.image', 'תמונת רקע'), sel('bg.fit', 'איך התמונה נכנסת', BG_FIT), sel('bg.pos', 'מיקום התמונה', BG_POS), rng('bg.dim', 'החשכת התמונה')] : [])].map((f) => fieldHtml(M, f)).join('')}
+        <div class="full" style="font-weight:700;color:#8a6a12;margin-top:6px">תמונות נוספות</div>
+        <p class="se-hint">מעלים תמונה (גם PNG שקוף), ואז גוררים אותה בתצוגה. הפינה הכחולה = הגדלה / הקטנה.</p>
+        ${M.images.map((im, i) => `<div class="full" style="border:1px solid #e8dcc4;border-radius:8px;padding:6px 8px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <b style="grid-column:1/-1">🖼 תמונה ${i + 1} <button type="button" class="btn small-btn" data-delimg="${i}" style="float:left">✕ מחיקה</button></b>
+          ${[chk(`images.${i}.front`, 'מעל השמות'), num(`images.${i}.w`, 'רוחב (% מהמסך)', 1, 100, 0.5), rng(`images.${i}.op`, 'אטימות')].map((f) => fieldHtml(M, f)).join('')}</div>`).join('')}
+        <div class="full"><label class="btn small-btn" style="cursor:pointer">➕ הוספת תמונה<input type="file" hidden accept="image/*" data-up="#img"></label></div>`, isOpen('bg', false)),
       sec('fonts', '7 · גופנים', `${fieldHtml(M, fnt('fonts.title', 'גופן לכותרות'))}${fieldHtml(M, fnt('fonts.names', 'גופן לשמות'))}
         <p class="se-hint">גופן משלך (ttf / otf / woff): כותבים שם, ומעלים את הקובץ. אחרי זה הוא מופיע בכל רשימות הגופנים.</p>
         <label>שם הגופן<input data-fname dir="auto" placeholder="למשל: סת״ם"></label><label class="btn small-btn" style="cursor:pointer;align-self:end">⬆ העלאת גופן<input type="file" hidden accept=".ttf,.otf,.woff,.woff2" data-ufont></label>
@@ -203,6 +220,7 @@ export async function openScreenEditor(c, ctx, slug) {
       try {
         const id = await upload(fo);
         if (up === '#font') M.fonts.custom = [...(M.fonts.custom || []).filter((f) => f.name !== fname), { name: fname, id }];
+        else if (up === '#img') M.images = [...M.images, { id, x: 40, y: 35, w: 20, op: 100, front: true }];
         else setP(M, up, id);
         ctx.ui.toast('✓ הועלה'); change(true);
       } catch (x) { ctx.ui.toast(x.message || String(x), 'error'); }
@@ -219,6 +237,7 @@ export async function openScreenEditor(c, ctx, slug) {
       change(true); return;
     }
     if (b.dataset.clear) { setP(M, b.dataset.clear, ''); change(true); return; }
+    if (b.dataset.delimg && confirm('למחוק את התמונה?')) { M.images.splice(Number(b.dataset.delimg), 1); change(true); return; }
     if (b.dataset.delfont) { M.fonts.custom.splice(Number(b.dataset.delfont), 1); change(true); return; }
     if (b.matches('[data-copyblk]')) {
       const keep = (({ row, col: cc, span, rowSpan }) => ({ row, col: cc, span, rowSpan }))(M.blocks[blk]);
