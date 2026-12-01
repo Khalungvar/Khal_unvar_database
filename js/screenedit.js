@@ -65,13 +65,13 @@ function blockFields(b) {
   return [
     { t: 'sub', lab: 'מקום במסך' }, ...pos(b),
     { t: 'cont', b },
-    { t: 'sub', lab: 'כותרת הקובייה' }, chk(`${b}.head`, 'להציג כותרת'), txt(`${b}.headText`, 'טקסט (ריק = שם הסוג)', false), num(`${b}.headSize`, 'גודל', 10, 120), col(`${b}.headColor`, 'צבע'), fnt(`${b}.headFont`, 'גופן'),
+    { t: 'sub', lab: 'כותרת הקובייה' }, chk(`${b}.head`, 'להציג כותרת'), num(`${b}.headLineH`, 'מרווח בין שורות', 0.6, 3, 0.05), txt(`${b}.headText`, 'טקסט (ריק = שם הסוג)', false), num(`${b}.headSize`, 'גודל', 10, 120), col(`${b}.headColor`, 'צבע'), fnt(`${b}.headFont`, 'גופן'),
     { t: 'sub', lab: 'המשבצות' }, num(`${b}.perRow`, 'משבצות בשורה', 1, 12), sel(`${b}.overflow`, 'כשאין מקום', OVERFLOW),
     sel(`${b}.frame`, 'מסגרת', FRAMES), col(`${b}.frameColor`, 'צבע המסגרת'), num(`${b}.frameW`, 'עובי המסגרת', 0, 20), num(`${b}.radius`, 'עיגול פינות', 0, 60),
     file(`${b}.frameImg`, 'תמונת מסגרת (למסגרת "תמונה שלי")'), num(`${b}.frameSlice`, 'חיתוך התמונה %', 1, 50),
     col(`${b}.tileBg`, 'רקע המשבצת'), rng(`${b}.tileAlpha`, 'אטימות הרקע'), chk(`${b}.shadow`, 'הצללה'), rng(`${b}.shadowStr`, 'עוצמת הצל'), chk(`${b}.shine`, '✨ ברק רץ על המסגרת'), col(`${b}.shineColor`, 'צבע הברק'), num(`${b}.shineSpeed`, 'זמן סיבוב (שניות)', 1, 60), num(`${b}.padY`, 'ריווח למעלה ולמטה (% מגובה האות)', 0, 200, 5), num(`${b}.padX`, 'ריווח בצדדים (% מגובה האות)', 0, 200, 5), num(`${b}.gap`, 'רווח בין משבצות', 0, 60),
     { t: 'sub', lab: 'השם' }, fnt(`${b}.font`, 'גופן השם'), col(`${b}.nameColor`, 'צבע השם'), num(`${b}.maxSize`, 'גודל מקסימלי', 8, 160), num(`${b}.minSize`, 'גודל מינימלי', 6, 120),
-    sel(`${b}.layout`, 'סידור', LAYOUTS), chk(`${b}.titleBold`, 'תואר מודגש'), chk(`${b}.firstBold`, 'שם פרטי מודגש'), chk(`${b}.lastBold`, 'שם משפחה מודגש'),
+    sel(`${b}.layout`, 'סידור', LAYOUTS), num(`${b}.lineH`, 'מרווח בין שורות בשם', 0.6, 3, 0.05), chk(`${b}.titleBold`, 'תואר מודגש'), chk(`${b}.firstBold`, 'שם פרטי מודגש'), chk(`${b}.lastBold`, 'שם משפחה מודגש'),
     num(`${b}.titleRel`, 'גודל התואר %', 30, 150), col(`${b}.titleColor`, 'צבע התואר'), fnt(`${b}.titleFont`, 'גופן התואר'),
     { t: 'sub', lab: 'הקדשה (לזכות / לע"נ)' }, chk(`${b}.dedShow`, 'להציג הקדשות'), col(`${b}.dedColor`, 'צבע'), num(`${b}.dedRel`, 'גודל %', 30, 150), col(`${b}.amtColor`, 'צבע הסכום (מצב פשוט)'),
     { t: 'sub', lab: 'רקע הקובייה כולה' }, col(`${b}.boxBg`, 'צבע'), rng(`${b}.boxAlpha`, 'אטימות'), num(`${b}.boxBorder`, 'עובי מסגרת', 0, 20), col(`${b}.boxBorderColor`, 'צבע מסגרת'), num(`${b}.boxRadius`, 'עיגול', 0, 60), num(`${b}.boxPad`, 'ריווח', 0, 80),
@@ -181,7 +181,7 @@ export async function openScreenEditor(c, ctx, slug) {
         ${!simple && ids.length > 1 ? `<div class="full" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="se-hint" style="grid-column:auto">📋 להעתיק את העיצוב מ:</span>${ids.filter((id) => id !== blk).map((id) => `<button type="button" class="btn small-btn" data-copyblk="${id}">${h(`${BLK_NAME[id]} · ${M.types[TILE_IDS.indexOf(id)]?.name || ''}`)}</button>`).join('')}<span class="se-hint" style="grid-column:auto">(בלי המקום והכותרת)</span></div>` : ''}
         ${blockFields(`blocks.${blk}`).map((f) => fieldHtml(M, f)).join('')}`, isOpen('blk', false)),
       sec('title', '4 · כותרת המסך', [chk('title.show', 'להציג כותרת'), txt('title.text', 'כותרת (ריק = מדף הקמפיין)'), txt('title.sub', 'שורה שנייה (ריק = מדף הקמפיין)'),
-        file('title.logo'), num('title.logoH', 'גובה הלוגו', 10, 600, 5), sel('title.logoPos', 'מיקום הלוגו', [['top', 'מעל הכותרת'], ['right', 'מימין לכותרת'], ['left', 'משמאל לכותרת']]), num('title.size', 'גודל', 10, 200), num('title.subSize', 'גודל שורה שנייה', 8, 150), col('title.color', 'צבע'), col('title.subColor', 'צבע שורה שנייה'), fnt('title.font', 'גופן'), ...pos('title').filter((f) => f.p !== 'title.rowSpan')]
+        file('title.logo'), num('title.logoH', 'גובה הלוגו', 10, 600, 5), sel('title.logoPos', 'מיקום הלוגו', [['top', 'מעל הכותרת'], ['right', 'מימין לכותרת'], ['left', 'משמאל לכותרת']]), num('title.size', 'גודל', 10, 200), num('title.lineH', 'מרווח בין שורות', 0.6, 3, 0.05), num('title.subSize', 'גודל שורה שנייה', 8, 150), col('title.color', 'צבע'), col('title.subColor', 'צבע שורה שנייה'), fnt('title.font', 'גופן'), ...pos('title').filter((f) => f.p !== 'title.rowSpan')]
         .map((f) => fieldHtml(M, f.lab ? f : { ...f, lab: 'לוגו' })).join(''), isOpen('title', false)),
       sec('total', '5 · סכום ויעד', [chk('total.show', 'להציג סכום'), chk('total.goal', 'יעד + מד התקדמות'), chk('total.count', 'מספר התורמים'), num('total.size', 'גודל', 10, 200),
         col('total.color', 'צבע'), col('total.bar', 'צבע המד'), fnt('total.font', 'גופן'), ...pos('total').filter((f) => f.p !== 'total.rowSpan')].map((f) => fieldHtml(M, f)).join(''), isOpen('total', false)),
