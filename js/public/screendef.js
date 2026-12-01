@@ -5,6 +5,8 @@ export const FONTS = ['Frank Ruhl Libre', 'David Libre', 'Noto Serif Hebrew', 'S
 export const FRAMES = [['simple', 'פשוטה'], ['double', 'כפולה (תעודה)'], ['dashed', 'מקווקוות'], ['corners', 'פינות מעוטרות'], ['gold', 'זהב'], ['none', 'בלי מסגרת'], ['image', 'תמונה שלי']];
 export const LAYOUTS = [['line', 'הכל בשורה אחת'], ['stack2', 'תואר מעל, השם מתחת'], ['stack3', 'שלוש שורות']];
 export const OVERFLOW = [['auto', 'הקטנה, ואם צריך — גלילה'], ['shrink', 'רק הקטנה'], ['scroll', 'רק גלילה']];
+export const BG_FIT = [['cover', 'מילוי (קצוות נחתכים)'], ['contain', 'התאמה (כל התמונה נראית)'], ['stretch', 'מתיחה על כל המסך']];
+export const BG_POS = [['center', 'מרכז'], ['top', 'למעלה'], ['bottom', 'למטה'], ['right', 'ימין'], ['left', 'שמאל']];
 export const TILE_IDS = ['t1', 't2', 't3', 't4'];
 
 /** עיצוב של קובייה עם משבצות שמות */
@@ -27,7 +29,8 @@ export const DEF = {
     { name: 'תומכים', min: 360, max: 719 },
     { name: 'ידידים', min: 1, max: 359 },
   ],
-  bg: { kind: 'grad', color: '#0f1d3a', color2: '#2a4a8a', image: '', dim: 35 },
+  bg: { kind: 'grad', color: '#0f1d3a', color2: '#2a4a8a', image: '', dim: 35, fit: 'cover', pos: 'center' },
+  images: [], // תמונות נוספות: { id, x, y, w (באחוזים מהמסך), op, front }
   fonts: { title: 'Suez One', names: 'Frank Ruhl Libre', custom: [] },
   rows: ['auto', 'auto', '1.15', '1', '1', '1'],
   title: { show: true, row: 1, col: 1, span: 12, text: '', sub: '', logo: '', size: 64, subSize: 30, color: '#ffffff', subColor: '#f0d58a', font: '' },
@@ -61,6 +64,7 @@ export function mergeDisplay(d) {
   return {
     ...DEF, ...s, types,
     bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
+    images: Array.isArray(s.images) ? s.images.filter((x) => x && x.id) : [],
     rows: Array.isArray(s.rows) && s.rows.length ? s.rows : DEF.rows,
     title: { ...DEF.title, ...obj(s.title) }, total: { ...DEF.total, ...obj(s.total) }, hl: { ...DEF.hl, ...obj(s.hl) }, blocks,
   };
