@@ -168,7 +168,7 @@ export async function openScreenEditor(c, ctx, slug) {
           <label>מ-$<input type="number" data-num data-p="types.${i}.min" value="${h(ty.min)}"></label><label>עד $ (0 = בלי גבול)<input type="number" data-num data-p="types.${i}.max" value="${h(ty.max)}"></label></div>`).join('')}
         <p class="se-hint">תורם שתרם כמה פעמים — הסכום שלו מצטבר. הבטחות נכללות.</p>`, isOpen('types', false)),
       sec('blk', '3 · עיצוב המשבצות', `<div class="se-tabs">${ids.map((id) => `<button type="button" data-blk="${id}" class="${id === blk ? 'on' : ''}">${h(simple ? BLK_NAME.simple : `${BLK_NAME[id]} · ${M.types[TILE_IDS.indexOf(id)]?.name || ''}`)}</button>`).join('')}</div>
-        ${!simple && blk !== 't1' ? '<div class="full"><button type="button" class="btn small-btn" data-copyblk>📋 להעתיק את העיצוב מסוג 1 (בלי המקום)</button></div>' : ''}
+        ${!simple && ids.length > 1 ? `<div class="full" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="se-hint" style="grid-column:auto">📋 להעתיק את העיצוב מ:</span>${ids.filter((id) => id !== blk).map((id) => `<button type="button" class="btn small-btn" data-copyblk="${id}">${h(`${BLK_NAME[id]} · ${M.types[TILE_IDS.indexOf(id)]?.name || ''}`)}</button>`).join('')}<span class="se-hint" style="grid-column:auto">(בלי המקום והכותרת)</span></div>` : ''}
         ${blockFields(`blocks.${blk}`).map((f) => fieldHtml(M, f)).join('')}`, isOpen('blk', false)),
       sec('title', '4 · כותרת המסך', [chk('title.show', 'להציג כותרת'), txt('title.text', 'כותרת (ריק = מדף הקמפיין)'), txt('title.sub', 'שורה שנייה (ריק = מדף הקמפיין)'),
         file('title.logo'), num('title.size', 'גודל', 10, 200), num('title.subSize', 'גודל שורה שנייה', 8, 150), col('title.color', 'צבע'), col('title.subColor', 'צבע שורה שנייה'), fnt('title.font', 'גופן'), ...pos('title').filter((f) => f.p !== 'title.rowSpan')]
@@ -242,8 +242,9 @@ export async function openScreenEditor(c, ctx, slug) {
     if (b.dataset.delimg && confirm('למחוק את התמונה?')) { M.images.splice(Number(b.dataset.delimg), 1); change(true); return; }
     if (b.dataset.delfont) { M.fonts.custom.splice(Number(b.dataset.delfont), 1); change(true); return; }
     if (b.matches('[data-copyblk]')) {
-      const keep = (({ row, col: cc, span, rowSpan }) => ({ row, col: cc, span, rowSpan }))(M.blocks[blk]);
-      M.blocks[blk] = { ...clone(M.blocks.t1), ...keep, headText: M.blocks[blk].headText }; change(true); return;
+      const keep = (({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont }) => ({ row, col: cc, span, rowSpan, head, headText, headColor, headSize, headFont }))(M.blocks[blk]);
+      const from = M.blocks[b.dataset.copyblk || 't1']; if (!from) return;
+      M.blocks[blk] = { ...clone(from), ...keep }; change(true); return;
     }
     if (b.matches('[data-reset]') && confirm('לחזור לעיצוב הבסיסי? (נשמר רק אחרי "שמירה")')) { M = mergeDisplay({}); change(true); }
   });
