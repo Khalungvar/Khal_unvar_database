@@ -117,7 +117,7 @@ function tileCss(b) {
   const fw = Number(b.frameW) || 0;
   const bw = { simple: fw, dashed: fw, gold: fw, double: Math.max(4, fw * 2), corners: 1, none: 0, image: b.frameImg && assetNow.get(b.frameImg) ? Math.max(8, fw * 6) : fw }[b.frame] ?? fw;
   const shine = b.shine ? `--sc:${b.shineColor || '#ffffff'};--bw:${px(bw)};--sw:${px(Math.max(2, bw))};--ss:${Math.max(1, Number(b.shineSpeed) || 8)}s;` : '';
-  return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
+  return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};line-height:${Number(b.lineH) || 1.15};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
 }
 
 // ---------- ציור ----------
@@ -183,7 +183,7 @@ function draw(force = false) {
   const t = D.title;
   const logo = t.logo ? need(t.logo) : '';
   const html = [
-    t.show ? `<section class="ds-blk ds-head" data-blk="title" style="${blockStyle(t)};justify-content:center;font-family:${fam(t.font || D.fonts.title)}">
+    t.show ? `<section class="ds-blk ds-head" data-blk="title" style="${blockStyle(t)};justify-content:center;line-height:${Number(t.lineH) || 1.15};font-family:${fam(t.font || D.fonts.title)}">
       ${(() => {
         const txt = `<div><div style="font-size:${px(t.size)};color:${t.color};font-weight:700">${h(t.text || c.title_he || c.name)}</div>
       ${t.sub || c.sub_he ? `<div style="font-size:${px(t.subSize)};color:${t.subColor}">${h(t.sub || c.sub_he)}</div>` : ''}</div>`;
@@ -196,7 +196,7 @@ function draw(force = false) {
       <div style="font-size:${px(D.total.size)};font-weight:700"><span dir="ltr">${money(DATA.raised)}</span>${goal && D.total.goal ? ` <span style="font-size:55%;opacity:.85">מתוך <span dir="ltr">${money(goal)}</span></span>` : ''}${D.total.count ? ` <span style="font-size:45%;opacity:.8">· ${DATA.count} תורמים</span>` : ''}</div>
       ${goal && D.total.goal ? `<div class="ds-bar" style="height:${px(22)}"><i style="width:${pct}%;background:${D.total.bar}"></i></div>` : ''}</section>` : '',
     ...blocks.flatMap(({ id, b, parts, chunks, head }) => parts.map((pp, pi) => `<section class="ds-blk" data-blk="${id}" data-part="${pi}" style="${blockStyle(pp)};background:${rgba(b.boxBg, b.boxAlpha)};${b.boxBorder ? `border:${px(b.boxBorder)} solid ${b.boxBorderColor};` : ''}border-radius:${px(b.boxRadius)};padding:${px(b.boxPad)}">
-      ${b.head && head && (pi === 0 || b.contHead) ? `<div class="ds-head" style="font-size:${px(b.headSize)};color:${b.headColor};font-weight:700;margin-bottom:${px(8)};font-family:${fam(b.headFont || D.fonts.title)}">${h(head)}</div>` : ''}
+      ${b.head && head && (pi === 0 || b.contHead) ? `<div class="ds-head" style="line-height:${Number(b.headLineH) || 1.15};font-size:${px(b.headSize)};color:${b.headColor};font-weight:700;margin-bottom:${px(8)};font-family:${fam(b.headFont || D.fonts.title)}">${h(head)}</div>` : ''}
       <div class="ds-tiles"><div class="ds-track" style="gap:${px(b.gap)};font-family:${fam(b.font || D.fonts.names)}">${chunks[pi].map((x) => tileHtml(D, b, x, simple)).join('')}</div></div></section>`)),
   ].join('');
   const sig = `${html}|${innerWidth}x${innerHeight}`;
