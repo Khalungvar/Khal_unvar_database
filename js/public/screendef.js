@@ -13,7 +13,7 @@ export const TILE_IDS = ['t1', 't2', 't3', 't4'];
 export const TILE = {
   row: 4, col: 1, span: 4, rowSpan: 1,
   perRow: 2, frame: 'simple', frameColor: '#c9a23f', frameW: 2, radius: 10, frameImg: '', frameSlice: 30,
-  tileBg: '#ffffff', tileAlpha: 92, pad: 10, gap: 10,
+  tileBg: '#ffffff', tileAlpha: 92, pad: 10, padY: 45, padX: 40, gap: 10, // padY / padX = ריווח פנימי באחוזים מגובה האות (קטן יחד עם השמות)
   font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true, firstBold: false, titleBold: false,
   titleRel: 75, titleColor: '', titleFont: '', dedShow: true, dedColor: '#8a6a12', dedRel: 62, amtColor: '#8a6a12',
   head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
@@ -80,7 +80,9 @@ export function mergeDisplay(d) {
   const s = obj(d);
   const types = Array.isArray(s.types) && s.types.length ? s.types.slice(0, 4) : DEF.types;
   const blocks = {};
-  [...TILE_IDS, 'simple'].forEach((id) => { const b = { ...TILE, ...DEF.blocks[id], ...obj(obj(s.blocks)[id]) }; b.cont = Array.isArray(b.cont) ? b.cont.filter((o) => o && typeof o === 'object').map((o) => ({ ...o })) : []; blocks[id] = b; });
+  [...TILE_IDS, 'simple'].forEach((id) => { const sb = obj(obj(s.blocks)[id]); const b = { ...TILE, ...DEF.blocks[id], ...sb };
+    // הגדרה ישנה: ריווח בפיקסלים → באחוזים מהאות (לפי הגודל המקסימלי). ברירת המחדל הישנה (10) → הברירה החדשה
+    if (sb.padY == null && sb.pad != null && Number(sb.pad) !== 10) { const mx = Number(b.maxSize) || 32; b.padY = Math.round((Number(sb.pad) / mx) * 100); b.padX = Math.round((Number(sb.pad) * 0.8 / mx) * 100); } b.cont = Array.isArray(b.cont) ? b.cont.filter((o) => o && typeof o === 'object').map((o) => ({ ...o })) : []; blocks[id] = b; });
   const out = {
     ...DEF, ...s, types,
     bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
