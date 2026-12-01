@@ -98,7 +98,7 @@ function tileCss(b) {
     image: b.frameImg && assetNow.get(b.frameImg) ? `border:${px(Math.max(8, b.frameW * 6))} solid transparent;border-image:url("${assetNow.get(b.frameImg)}") ${Number(b.frameSlice) || 30}% round;` : `border:${W} solid ${c};`,
   }[b.frame] || '';
   if (b.frame === 'image') need(b.frameImg);
-  return `${fr}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${px(b.pad)} ${px(b.pad * 0.8)};--hl:${DISP.hl.color};`;
+  return `${fr}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
 }
 
 // ---------- ציור ----------
