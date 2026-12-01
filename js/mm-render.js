@@ -1,7 +1,7 @@
 // Mail Merge — דאס צייכענען: קאנווערטן, לעיבלס, בריוו. אלע מאסן אין אינטשעס (96px = 1in).
 // יעדע פונקציע באקומט דעם עיצוב (D) — אזוי קען מען צייכענען אויך אן אנדערן עיצוב (למשל די קאנווערטן פאר "א פּאָר").
 import { state, orgLogo, NESHEI_ORG, orgDetailsOf, careOf } from './data.js';
-import { escapeHtml as h, mailingName, isTrue, isAlive, splitTags, isWidow, cardAlive, widowHe } from './util.js';
+import { escapeHtml as h, mailingName, isTrue, isAlive, splitTags, isWidow, cardAlive, widowHe, dedText } from './util.js';
 import { imageOf } from './images.js';
 import { isoToHebrewText, todayIso } from './hebdate.js';
 import { money } from './donations.js';
@@ -145,7 +145,7 @@ export function donationCtx(D, c) {
   const total = sum(list);
   const paid = sum(list.filter((d) => isTrue(d.is_paid)));
   const dates = list.map((d) => String(d.paid_date || d.date || '').slice(0, 10)).filter(Boolean).sort();
-  const ded = [...new Set(list.map((d) => [d.dedication_type, d.dedication_text].filter(Boolean).join(' ')).filter(Boolean))].join(' · ');
+  const ded = [...new Set(list.map((d) => dedText(d)).filter(Boolean))].join(' · ');
   return { n: list.length, total, paid, remaining: Math.max(0, total - paid), date: dates.at(-1) || '', dedication: ded, campaign: link.name };
 }
 
@@ -184,7 +184,7 @@ export function donationVals(d, en = false) {
     נדבה_תאריך_תשלום: shortDate(d.paid_date),
     נדבה_אמצעי: nz(d.payment_method),
     נדבה_צק: nz(d.check_number),
-    נדבה_הקדשה: [d.dedication_type, d.dedication_text].map(nz).filter(Boolean).join(' '),
+    נדבה_הקדשה: nz(dedText(d)),
     נדבה_קמפיין: nz(d.campaign),
     נדבה_אירוע: [splitTags(d.event_tags).join(', '), nz(d.event_year)].filter(Boolean).join(' '),
     נדבה_הערה: nz(d.event_note),
