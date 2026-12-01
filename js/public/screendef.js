@@ -1,0 +1,67 @@
+// 📺 מסך התורמים — ברירות המחדל והמבנה של ההגדרות (משותף למסך עצמו ולעורך באתר).
+// הגדלים במספרים = פיקסלים במסך של 1080 שורות (המסך מגדיל/מקטין לפי הגובה האמיתי).
+export const FONTS = ['Frank Ruhl Libre', 'David Libre', 'Noto Serif Hebrew', 'Suez One', 'Secular One', 'Heebo', 'Assistant', 'Rubik',
+  'Bellefair', 'Noto Rashi Hebrew', 'Alef', 'Miriam Libre', 'Varela Round', 'Karantina', 'Amatic SC'];
+export const FRAMES = [['simple', 'פשוטה'], ['double', 'כפולה (תעודה)'], ['dashed', 'מקווקוות'], ['corners', 'פינות מעוטרות'], ['gold', 'זהב'], ['none', 'בלי מסגרת'], ['image', 'תמונה שלי']];
+export const LAYOUTS = [['line', 'הכל בשורה אחת'], ['stack2', 'תואר מעל, השם מתחת'], ['stack3', 'שלוש שורות']];
+export const OVERFLOW = [['auto', 'הקטנה, ואם צריך — גלילה'], ['shrink', 'רק הקטנה'], ['scroll', 'רק גלילה']];
+export const TILE_IDS = ['t1', 't2', 't3', 't4'];
+
+/** עיצוב של קובייה עם משבצות שמות */
+export const TILE = {
+  row: 4, col: 1, span: 4, rowSpan: 1,
+  perRow: 2, frame: 'simple', frameColor: '#c9a23f', frameW: 2, radius: 10, frameImg: '', frameSlice: 30,
+  tileBg: '#ffffff', tileAlpha: 92, pad: 10, gap: 10,
+  font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true,
+  titleRel: 75, titleColor: '', titleFont: '', dedShow: true, dedColor: '#8a6a12', dedRel: 62, amtColor: '#8a6a12',
+  head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
+  boxBg: '#ffffff', boxAlpha: 0, boxBorder: 0, boxBorderColor: '#c9a23f', boxRadius: 14, boxPad: 10,
+  overflow: 'auto',
+};
+
+export const DEF = {
+  mode: 'types',
+  types: [
+    { name: 'עמודי התווך', min: 1800, max: 0 },
+    { name: 'בוני הבית', min: 720, max: 1799 },
+    { name: 'תומכים', min: 360, max: 719 },
+    { name: 'ידידים', min: 1, max: 359 },
+  ],
+  bg: { kind: 'grad', color: '#0f1d3a', color2: '#2a4a8a', image: '', dim: 35 },
+  fonts: { title: 'Suez One', names: 'Frank Ruhl Libre', custom: [] },
+  rows: ['auto', 'auto', '1.15', '1', '1', '1'],
+  title: { show: true, row: 1, col: 1, span: 12, text: '', sub: '', logo: '', size: 64, subSize: 30, color: '#ffffff', subColor: '#f0d58a', font: '' },
+  total: { show: true, row: 2, col: 1, span: 12, goal: true, count: true, size: 50, color: '#f4d27a', bar: '#e8b64a', font: '' },
+  blocks: {
+    t1: { row: 3, col: 1, span: 12, perRow: 4, frame: 'gold', frameColor: '#d4a531', frameW: 3, tileBg: '#fff8e6', tileAlpha: 96, nameColor: '#4a3300', maxSize: 46, minSize: 22, layout: 'stack2', font: 'Suez One', headColor: '#f4d27a', headSize: 36, boxBg: '#d4a531', boxAlpha: 14, boxBorder: 2, boxBorderColor: '#d4a531' },
+    t2: { row: 4, col: 1, span: 4, frame: 'double', frameColor: '#2f5aa8' },
+    t3: { row: 4, col: 5, span: 4 },
+    t4: { row: 4, col: 9, span: 4, perRow: 3, maxSize: 26 },
+    simple: { row: 3, col: 1, span: 12, rowSpan: 2, perRow: 5 },
+  },
+  hl: { on: true, color: '#ffd54a' },
+  titles: 'asis', fixedTitle: '', anonText: 'הרוצה בעילום שמו',
+};
+
+/** תבניות מוכנות לסידור הקוביות (רק מקום ורוחב) */
+export const PRESETS = {
+  big1: { label: 'סוג 1 גדול למעלה, 3 מתחת', rows: ['auto', 'auto', '1.15', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 4], t3: [4, 5, 4], t4: [4, 9, 4] } },
+  four: { label: '4 טורים זה לצד זה', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 3], t2: [3, 4, 3], t3: [3, 7, 3], t4: [3, 10, 3] } },
+  half: { label: 'סוג 1 חצי מסך, 3 בחצי השני', rows: ['auto', 'auto', '1', '1', '1'], pos: { t1: [3, 1, 6, 3], t2: [3, 7, 6], t3: [4, 7, 6], t4: [5, 7, 6] } },
+  grid2: { label: '2 על 2', rows: ['auto', 'auto', '1', '1'], pos: { t1: [3, 1, 6], t2: [3, 7, 6], t3: [4, 1, 6], t4: [4, 7, 6] } },
+};
+
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+/** ההגדרות השמורות + ברירות המחדל (כל שדה חסר → ברירת מחדל) */
+export function mergeDisplay(d) {
+  const s = obj(d);
+  const types = Array.isArray(s.types) && s.types.length ? s.types.slice(0, 4) : DEF.types;
+  const blocks = {};
+  [...TILE_IDS, 'simple'].forEach((id) => { blocks[id] = { ...TILE, ...DEF.blocks[id], ...obj(obj(s.blocks)[id]) }; });
+  return {
+    ...DEF, ...s, types,
+    bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
+    rows: Array.isArray(s.rows) && s.rows.length ? s.rows : DEF.rows,
+    title: { ...DEF.title, ...obj(s.title) }, total: { ...DEF.total, ...obj(s.total) }, hl: { ...DEF.hl, ...obj(s.hl) }, blocks,
+  };
+}
