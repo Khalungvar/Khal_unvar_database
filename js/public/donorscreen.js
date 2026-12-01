@@ -68,15 +68,16 @@ function nameParts(D, x) {
 }
 function tileHtml(D, b, x, withAmt) {
   const p = nameParts(D, x);
-  const lnS = b.lastBold ? 'font-weight:700' : '';
-  const tS = `font-size:${b.titleRel}%;${b.titleColor ? `color:${b.titleColor};` : ''}${b.titleFont ? `font-family:${fam(b.titleFont)};` : ''}`;
+  const lnS = `font-weight:${b.lastBold ? 700 : 400}`;
+  const fn = `<span class="fn" style="font-weight:${b.firstBold ? 700 : 400}">${h(p && p.f)}</span>`;
+  const tS = `font-weight:${b.titleBold ? 700 : 400};font-size:${b.titleRel}%;${b.titleColor ? `color:${b.titleColor};` : ''}${b.titleFont ? `font-family:${fam(b.titleFont)};` : ''}`;
   let name = '';
   if (p && p.full !== undefined) name = `<div class="nm">${h(p.full)}</div>`;
   else if (p) {
     const ln = `<span class="ln" style="${lnS}">${h(p.l)}</span>${p.s ? ` <span class="tt" style="${tS}">${h(p.s)}</span>` : ''}`;
-    if (b.layout === 'stack3') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${h(p.f)}</div><div class="nm">${ln}</div>`;
-    else if (b.layout === 'stack2') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${h(p.f)} ${ln}</div>`;
-    else name = `<div class="nm">${p.t ? `<span class="tt" style="${tS}">${h(p.t)}</span> ` : ''}${h(p.f)} ${ln}</div>`;
+    if (b.layout === 'stack3') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${fn}</div><div class="nm">${ln}</div>`;
+    else if (b.layout === 'stack2') name = `${p.t ? `<div class="tt" style="${tS}">${h(p.t)}</div>` : ''}<div class="nm">${fn} ${ln}</div>`;
+    else name = `<div class="nm">${p.t ? `<span class="tt" style="${tS}">${h(p.t)}</span> ` : ''}${fn} ${ln}</div>`;
   }
   const ded = b.dedShow && x.d && x.d.length ? x.d.map((s) => `<div class="dd" style="font-size:${p ? b.dedRel : 100}%;color:${b.dedColor}">${h(s)}</div>`).join('') : '';
   const am = withAmt && x.a != null ? `<div class="am" style="color:${b.amtColor}">${money(x.a)}</div>` : '';
