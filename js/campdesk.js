@@ -197,7 +197,10 @@ function useDisplay(c, ctx) {
     return;
   }
   const MODES = [['screen', '🖥', 'מסך בבית המדרש', 'מסך מלא, אותיות גדולות, מתעדכן לבד כל חצי דקה'], ['web', '🌐', 'דף ציבורי', 'כל אחד יכול לפתוח — לשלוח בקישור'], ['phone', '📱', 'טלפון הגבאי', 'רשימה קומפקטית למסך קטן']];
-  const dlg = panel('📺 תצוגת התורמים', `${MODES.map(([m, ico, name, sub]) => {
+  const big = `${SITE}donor-screen.html?c=${encodeURIComponent(W.slug)}`;
+  const dlg = panel('📺 תצוגת התורמים', `<div class="dk-row"><span class="dk-ico">🎛</span><div><b>מסך התורמים המעוצב (בית המדרש)</b><div class="muted small">משבצות לפי סוגים, הקדשות, מתעדכן לבד כל 10 שניות · לחיצה כפולה = מסך מלא</div></div><span class="spacer"></span>
+      <a class="btn small-btn" href="${h(big)}" target="_blank" rel="noopener">↗ פתיחה</a><button type="button" class="btn small-btn" data-copy="${h(big)}">📋 קישור</button></div>
+    ${MODES.map(([m, ico, name, sub]) => {
     const u = displayUrl(W.slug, D, m);
     return `<div class="dk-row"><span class="dk-ico">${ico}</span><div><b>${h(name)}</b><div class="muted small">${h(sub)}</div></div><span class="spacer"></span>
       <a class="btn small-btn" href="${h(u)}" target="_blank" rel="noopener">↗ פתיחה</a><button type="button" class="btn small-btn" data-copy="${h(u)}">📋 קישור</button></div>`;
