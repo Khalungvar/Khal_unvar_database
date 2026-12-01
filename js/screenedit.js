@@ -71,7 +71,7 @@ function blockFields(b) {
     file(`${b}.frameImg`, 'תמונת מסגרת (למסגרת "תמונה שלי")'), num(`${b}.frameSlice`, 'חיתוך התמונה %', 1, 50),
     col(`${b}.tileBg`, 'רקע המשבצת'), rng(`${b}.tileAlpha`, 'אטימות הרקע'), num(`${b}.pad`, 'ריווח פנימי', 0, 60), num(`${b}.gap`, 'רווח בין משבצות', 0, 60),
     { t: 'sub', lab: 'השם' }, fnt(`${b}.font`, 'גופן השם'), col(`${b}.nameColor`, 'צבע השם'), num(`${b}.maxSize`, 'גודל מקסימלי', 8, 160), num(`${b}.minSize`, 'גודל מינימלי', 6, 120),
-    sel(`${b}.layout`, 'סידור', LAYOUTS), chk(`${b}.lastBold`, 'שם משפחה מודגש'),
+    sel(`${b}.layout`, 'סידור', LAYOUTS), chk(`${b}.titleBold`, 'תואר מודגש'), chk(`${b}.firstBold`, 'שם פרטי מודגש'), chk(`${b}.lastBold`, 'שם משפחה מודגש'),
     num(`${b}.titleRel`, 'גודל התואר %', 30, 150), col(`${b}.titleColor`, 'צבע התואר'), fnt(`${b}.titleFont`, 'גופן התואר'),
     { t: 'sub', lab: 'הקדשה (לזכות / לע"נ)' }, chk(`${b}.dedShow`, 'להציג הקדשות'), col(`${b}.dedColor`, 'צבע'), num(`${b}.dedRel`, 'גודל %', 30, 150), col(`${b}.amtColor`, 'צבע הסכום (מצב פשוט)'),
     { t: 'sub', lab: 'רקע הקובייה כולה' }, col(`${b}.boxBg`, 'צבע'), rng(`${b}.boxAlpha`, 'אטימות'), num(`${b}.boxBorder`, 'עובי מסגרת', 0, 20), col(`${b}.boxBorderColor`, 'צבע מסגרת'), num(`${b}.boxRadius`, 'עיגול', 0, 60), num(`${b}.boxPad`, 'ריווח', 0, 80),
