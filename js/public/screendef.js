@@ -43,6 +43,7 @@ export const DEF = {
     simple: { row: 3, col: 1, span: 12, rowSpan: 2, perRow: 5 },
   },
   hl: { on: true, color: '#ffd54a' },
+  space: { y: 22, x: 30, gap: 16 }, // שוליים למעלה/למטה, בצדדים, ורווח בין הקוביות
   titles: 'asis', fixedTitle: '', anonText: 'הרוצה בעילום שמו',
 };
 
@@ -53,6 +54,20 @@ export const PRESETS = {
   half: { label: 'סוג 1 חצי מסך, 3 בחצי השני', rows: ['auto', 'auto', '1', '1', '1'], pos: { t1: [3, 1, 6, 3], t2: [3, 7, 6], t3: [4, 7, 6], t4: [5, 7, 6] } },
   grid2: { label: '2 על 2', rows: ['auto', 'auto', '1', '1'], pos: { t1: [3, 1, 6], t2: [3, 7, 6], t3: [4, 1, 6], t4: [4, 7, 6] } },
 };
+/** סידורים מוכנים לפי מספר הסוגים */
+const P3 = {
+  three: { label: '3 טורים, סוג 1 באמצע', rows: ['auto', 'auto', '1'], pos: { t2: [3, 1, 4], t1: [3, 5, 4], t3: [3, 9, 4] } },
+  big1: { label: 'סוג 1 גדול למעלה, 2 מתחת', rows: ['auto', 'auto', '1.15', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 6], t3: [4, 7, 6] } },
+  half: { label: 'סוג 1 חצי מסך, 2 בחצי השני', rows: ['auto', 'auto', '1', '1'], pos: { t1: [3, 1, 6, 2], t2: [3, 7, 6], t3: [4, 7, 6] } },
+  rows3: { label: '3 שורות זו מתחת לזו', rows: ['auto', 'auto', '1.2', '1', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 12], t3: [5, 1, 12] } },
+};
+const P2 = {
+  side: { label: '2 טורים זה לצד זה', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 6], t2: [3, 7, 6] } },
+  big1: { label: 'סוג 1 גדול למעלה, סוג 2 מתחת', rows: ['auto', 'auto', '1.3', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 12] } },
+  wide1: { label: 'סוג 1 רחב, סוג 2 צר', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 8], t2: [3, 9, 4] } },
+};
+const P1 = { full: { label: 'כל המסך', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 12] } } };
+export function presetsFor(n) { return n <= 1 ? P1 : n === 2 ? P2 : n === 3 ? P3 : PRESETS; }
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 /** ההגדרות השמורות + ברירות המחדל (כל שדה חסר → ברירת מחדל) */
@@ -65,6 +80,7 @@ export function mergeDisplay(d) {
     ...DEF, ...s, types,
     bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
     images: Array.isArray(s.images) ? s.images.filter((x) => x && x.id) : [],
+    space: { ...DEF.space, ...obj(s.space) },
     rows: Array.isArray(s.rows) && s.rows.length ? s.rows : DEF.rows,
     title: { ...DEF.title, ...obj(s.title) }, total: { ...DEF.total, ...obj(s.total) }, hl: { ...DEF.hl, ...obj(s.hl) }, blocks,
   };
