@@ -19,6 +19,7 @@ export const TILE = {
   head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
   boxBg: '#ffffff', boxAlpha: 0, boxBorder: 0, boxBorderColor: '#c9a23f', boxRadius: 14, boxPad: 10,
   overflow: 'auto',
+  cont: [], split: 'even', contHead: true, // קוביות המשך: [{ row, col, span, rowSpan }] · חלוקה: even = שווה, fill = למלא קודם את הראשונה
 };
 
 export const DEF = {
@@ -62,6 +63,7 @@ const P3 = {
   rows3: { label: '3 שורות זו מתחת לזו', rows: ['auto', 'auto', '1.2', '1', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 12], t3: [5, 1, 12] } },
 };
 const P2 = {
+  mid: { label: 'סוג 1 באמצע, סוג 2 משני הצדדים', rows: ['auto', 'auto', '1'], pos: { t2: [3, 1, 4, 1, [[3, 9, 4]]], t1: [3, 5, 4] } },
   side: { label: '2 טורים זה לצד זה', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 6], t2: [3, 7, 6] } },
   big1: { label: 'סוג 1 גדול למעלה, סוג 2 מתחת', rows: ['auto', 'auto', '1.3', '1'], pos: { t1: [3, 1, 12], t2: [4, 1, 12] } },
   wide1: { label: 'סוג 1 רחב, סוג 2 צר', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 8], t2: [3, 9, 4] } },
@@ -78,7 +80,7 @@ export function mergeDisplay(d) {
   const s = obj(d);
   const types = Array.isArray(s.types) && s.types.length ? s.types.slice(0, 4) : DEF.types;
   const blocks = {};
-  [...TILE_IDS, 'simple'].forEach((id) => { blocks[id] = { ...TILE, ...DEF.blocks[id], ...obj(obj(s.blocks)[id]) }; });
+  [...TILE_IDS, 'simple'].forEach((id) => { const b = { ...TILE, ...DEF.blocks[id], ...obj(obj(s.blocks)[id]) }; b.cont = Array.isArray(b.cont) ? b.cont.filter((o) => o && typeof o === 'object').map((o) => ({ ...o })) : []; blocks[id] = b; });
   const out = {
     ...DEF, ...s, types,
     bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
@@ -88,7 +90,7 @@ export function mergeDisplay(d) {
     title: { ...DEF.title, ...obj(s.title) }, total: { ...DEF.total, ...obj(s.total) }, hl: { ...DEF.hl, ...obj(s.hl) }, blocks,
   };
   // המסך מחולק ל-24 עמודות. הגדרות ישנות (12 עמודות) — מכפילים את המקום והרוחב
-  if (Number(s.grid) !== GRID) [out.title, out.total, ...Object.values(blocks)].forEach(to24);
+  if (Number(s.grid) !== GRID) [out.title, out.total, ...Object.values(blocks), ...Object.values(blocks).flatMap((b) => b.cont)].forEach(to24);
   out.grid = GRID;
   return out;
 }
