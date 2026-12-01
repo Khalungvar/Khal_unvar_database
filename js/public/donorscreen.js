@@ -149,6 +149,7 @@ function draw(force = false) {
   const blocks = ids.map((id, i) => ({ id, b: D.blocks[id], list: simple ? DATA.donors.slice().sort((a, b) => (b.a || 0) - (a.a || 0)) : DATA.donors.filter((x) => catOf(x) === i).sort(byName), head: simple ? '' : (D.blocks[id].headText || types[i].name || '') }));
   const vis = [...(D.title.show ? [D.title] : []), ...(D.total.show ? [D.total] : []), ...blocks.map((x) => x.b)];
   const nRows = Math.max(1, ...vis.map((o) => (Number(o.row) || 1) + (Number(o.rowSpan) || 1) - 1));
+  root.style.gridTemplateColumns = `repeat(${D.grid || 24}, minmax(0, 1fr))`;
   root.style.gridTemplateRows = Array.from({ length: nRows }, (_, i) => { const v = D.rows[i] ?? '1'; return v === 'auto' ? 'auto' : `minmax(0, ${Number(v) || 1}fr)`; }).join(' ');
   const sp = D.space; root.style.gap = px(sp.gap); root.style.padding = `${px(sp.y)} ${px(sp.x)}`;
   const c = DATA.campaign;
@@ -241,7 +242,7 @@ if (PREVIEW) {
   editMode();
 }
 
-// ---------- גרירה בתוך העורך: קוביות (נצמדות לטבלה של 12 עמודות) ותמונות (חופשי) ----------
+// ---------- גרירה בתוך העורך: קוביות (נצמדות לטבלה של 24 עמודות) ותמונות (חופשי) ----------
 function editMode() {
   const st = document.createElement('style');
   st.textContent = `#ds-root { pointer-events: none; } .ds-blk { pointer-events: auto; cursor: move; outline: 2px dashed transparent; outline-offset: -2px; }
@@ -261,7 +262,7 @@ function editMode() {
     return { cell: (x, y) => {
       let c = 1; let edge = xR; for (let i = 0; i < cols.length; i++) { edge -= cols[i] + gapC; if (x > edge) { c = i + 1; break; } c = i + 1; }
       let rr = 1; let top = yT; for (let i = 0; i < rows.length; i++) { top += rows[i] + gapR; rr = i + 1; if (y < top) break; if (i === rows.length - 1) rr = rows.length + Math.max(0, Math.floor((y - top) / 120)) + 1; }
-      return { c: Math.max(1, Math.min(12, c)), r: Math.max(1, rr) };
+      return { c: Math.max(1, Math.min(DISP.grid || 24, c)), r: Math.max(1, rr) };
     } };
   };
   const bObj = (id) => (id === 'title' ? DISP.title : id === 'total' ? DISP.total : DISP.blocks[id]);
@@ -286,13 +287,13 @@ function editMode() {
       };
     } else {
       const id = blk.dataset.blk; const o = bObj(id); const T = tracks();
-      const row = Number(o.row) || 1; const col = Number(o.col) || 1; const span = Number(o.span) || 12; const rs = Number(o.rowSpan) || 1;
+      const row = Number(o.row) || 1; const col = Number(o.col) || 1; const G = DISP.grid || 24; const span = Number(o.span) || G; const rs = Number(o.rowSpan) || 1;
       const s0 = T.cell(e.clientX, e.clientY); const dR = s0.r - row; const dC = s0.c - col;
       out = { kind: 'blk', id, row, col, span, rowSpan: rs };
       el.onpointermove = (ev) => {
         const p = T.cell(ev.clientX, ev.clientY);
-        if (rz) { out.span = Math.max(1, Math.min(13 - col, p.c - col + 1)); out.rowSpan = Math.max(1, p.r - row + 1); }
-        else { out.col = Math.max(1, Math.min(13 - span, p.c - dC)); out.row = Math.max(1, p.r - dR); }
+        if (rz) { out.span = Math.max(1, Math.min(G + 1 - col, p.c - col + 1)); out.rowSpan = Math.max(1, p.r - row + 1); }
+        else { out.col = Math.max(1, Math.min(G + 1 - span, p.c - dC)); out.row = Math.max(1, p.r - dR); }
         el.style.gridRow = `${out.row} / span ${out.rowSpan}`; el.style.gridColumn = `${out.col} / span ${out.span}`;
       };
     }
