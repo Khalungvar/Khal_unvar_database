@@ -91,6 +91,13 @@ export function widowHe(c) {
   return [isTrue(c.wife_is_rebbetzin) ? 'הרבנית' : 'מרת', s(c.wife_name_he), s(c.last_name_he)].filter(Boolean).join(' ');
 }
 
+/** הקדשות של תרומה (כמה הקדשות מופרדות ב-" | ") → "לזכות … · לע"נ …" */
+export function dedText(d) {
+  const tt = String(d?.dedication_type || '').split('|').map((s) => s.trim());
+  const xx = String(d?.dedication_text || '').split('|').map((s) => s.trim());
+  return xx.map((x, i) => (x ? `${i < tt.length ? tt[i] : ''} ${x}`.trim() : '')).filter(Boolean).join(' · ');
+}
+
 export function splitTags(v) {
   return String(v ?? '').split(',').map((t) => t.trim()).filter(Boolean);
 }
