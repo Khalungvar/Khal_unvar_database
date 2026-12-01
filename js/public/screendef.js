@@ -14,7 +14,7 @@ export const TILE = {
   row: 4, col: 1, span: 4, rowSpan: 1,
   perRow: 2, frame: 'simple', frameColor: '#c9a23f', frameW: 2, radius: 10, frameImg: '', frameSlice: 30,
   tileBg: '#ffffff', tileAlpha: 92, shadow: false, shadowStr: 35, shine: false, shineColor: '#ffffff', shineSpeed: 8, pad: 10, padY: 45, padX: 40, gap: 10, // padY / padX = ריווח פנימי באחוזים מגובה האות (קטן יחד עם השמות)
-  font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true, firstBold: false, titleBold: false,
+  font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lineH: 1.15, headLineH: 1.15, lastBold: true, firstBold: false, titleBold: false,
   titleRel: 75, titleColor: '', titleFont: '', dedShow: true, dedColor: '#8a6a12', dedRel: 62, amtColor: '#8a6a12',
   head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
   boxBg: '#ffffff', boxAlpha: 0, boxBorder: 0, boxBorderColor: '#c9a23f', boxRadius: 14, boxPad: 10,
@@ -34,7 +34,7 @@ export const DEF = {
   images: [], // תמונות נוספות: { id, x, y, w (באחוזים מהמסך), op, front }
   fonts: { title: 'Suez One', names: 'Frank Ruhl Libre', custom: [] },
   rows: ['auto', 'auto', '1.15', '1', '1', '1'],
-  title: { show: true, row: 1, col: 1, span: 12, text: '', sub: '', logo: '', logoH: 90, logoPos: 'top', size: 64, subSize: 30, color: '#ffffff', subColor: '#f0d58a', font: '' },
+  title: { show: true, row: 1, col: 1, span: 12, text: '', sub: '', logo: '', logoH: 90, logoPos: 'top', lineH: 1.15, size: 64, subSize: 30, color: '#ffffff', subColor: '#f0d58a', font: '' },
   total: { show: true, row: 2, col: 1, span: 12, goal: true, count: true, size: 50, color: '#f4d27a', bar: '#e8b64a', font: '' },
   blocks: {
     t1: { row: 3, col: 1, span: 12, perRow: 4, frame: 'gold', frameColor: '#d4a531', frameW: 3, tileBg: '#fff8e6', tileAlpha: 96, nameColor: '#4a3300', maxSize: 46, minSize: 22, layout: 'stack2', font: 'Suez One', headColor: '#f4d27a', headSize: 36, boxBg: '#d4a531', boxAlpha: 14, boxBorder: 2, boxBorderColor: '#d4a531' },
