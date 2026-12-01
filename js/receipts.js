@@ -8,7 +8,7 @@ import {
 } from './data.js';
 import { t } from './i18n.js';
 import { careOf } from './data.js';
-import { isTrue, escapeHtml as h, mailingName, splitTags, shrinkImage } from './util.js';
+import { isTrue, escapeHtml as h, mailingName, splitTags, shrinkImage, dedText } from './util.js';
 import { isoToHebrewText, todayIso } from './hebdate.js';
 import { effectiveOrg, umbrellaName, entityOrgs, isEntityOrg, campaignOrg } from './scope.js';
 import { money, orgSelect } from './donations.js';
@@ -550,7 +550,7 @@ function descText(d) {
     const tags = splitTags(d.event_tags).join(', ');
     if (tags) parts.push([tags, d.event_year].filter(Boolean).join(' '));
   }
-  if (d.dedication_text) parts.push(`${d.dedication_type || ''} ${d.dedication_text}`.trim());
+  if (dedText(d)) parts.push(dedText(d));
   return parts.join(' — ') || 'Donation';
 }
 
@@ -734,7 +734,7 @@ function docHtml(c) {
           <div class="cp-row"><span class="cp-lbl">${isInv ? 'Invoice #' : 'Receipt #'}</span><span class="cp-field">${h(c.receipt_no)}${c.reprint ? ' <small>(copy)</small>' : ''}</span></div>
           ${multi ? `<table class="cp-lines">${c.list.map((d) => `<tr><td>${h(longDate(paidDate(d)))}</td><td><bdi dir="auto">${h(descText(d))}</bdi></td><td class="amt">${h(amountLabel(d))}</td></tr>`).join('')}</table>`
             : `<div class="cp-row"><span class="cp-lbl">For</span><span class="cp-field cp-for" dir="rtl">${h(c.forText || forWhat(c))}</span></div>`}
-          ${!multi && (c.list[0].dedication_text || c.list[0].event_note) ? `<div class="cp-note" dir="rtl">${h([c.list[0].dedication_type, c.list[0].dedication_text, c.list[0].event_note].filter(Boolean).join(' '))}</div>` : ''}
+          ${!multi && (c.list[0].dedication_text || c.list[0].event_note) ? `<div class="cp-note" dir="rtl">${h([dedText(c.list[0]), c.list[0].event_note].filter(Boolean).join(' '))}</div>` : ''}
           <div class="cp-tax">${h(taxLine)}${det.receipt_note ? ` ${h(det.receipt_note)}` : ''}</div>
         </div>
         <div class="cp-side">
@@ -758,7 +758,7 @@ function letterCtx(c) {
     issued: issuedDay(c) || todayIso(),
     // וואס עס שטייט אין דער שורה FOR אויף דער קבלה
     forText: c.forText || [...new Set(rxLines(c).map((l) => (isSaleDoc(c) ? (l.goods_desc || descText(l.d)) : descText(l.d))))].join(', '),
-    dedication: [...new Set(c.list.map((d) => [d.dedication_type, d.dedication_text].filter(Boolean).join(' ')).filter(Boolean))].join(' · '),
+    dedication: [...new Set(c.list.map((d) => dedText(d)).filter(Boolean))].join(' · '),
   };
 }
 /** קאנווערט מיט א פענצטער: דער אדרעס אויפן ריכטיגן פלאץ (אין דער קבלה; די בלאט-ראנד איז 0.5in) */
