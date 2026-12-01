@@ -69,6 +69,9 @@ const P2 = {
 const P1 = { full: { label: 'כל המסך', rows: ['auto', 'auto', '1'], pos: { t1: [3, 1, 12] } } };
 export function presetsFor(n) { return n <= 1 ? P1 : n === 2 ? P2 : n === 3 ? P3 : PRESETS; }
 
+export const GRID = 24;
+/** ממיר מקום של קובייה מ-12 עמודות ל-24 */
+export function to24(o) { o.col = ((Number(o.col) || 1) - 1) * 2 + 1; o.span = Math.min(24, (Number(o.span) || 12) * 2); return o; }
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 /** ההגדרות השמורות + ברירות המחדל (כל שדה חסר → ברירת מחדל) */
 export function mergeDisplay(d) {
@@ -76,7 +79,7 @@ export function mergeDisplay(d) {
   const types = Array.isArray(s.types) && s.types.length ? s.types.slice(0, 4) : DEF.types;
   const blocks = {};
   [...TILE_IDS, 'simple'].forEach((id) => { blocks[id] = { ...TILE, ...DEF.blocks[id], ...obj(obj(s.blocks)[id]) }; });
-  return {
+  const out = {
     ...DEF, ...s, types,
     bg: { ...DEF.bg, ...obj(s.bg) }, fonts: { ...DEF.fonts, ...obj(s.fonts), custom: Array.isArray(obj(s.fonts).custom) ? s.fonts.custom : [] },
     images: Array.isArray(s.images) ? s.images.filter((x) => x && x.id) : [],
@@ -84,4 +87,8 @@ export function mergeDisplay(d) {
     rows: Array.isArray(s.rows) && s.rows.length ? s.rows : DEF.rows,
     title: { ...DEF.title, ...obj(s.title) }, total: { ...DEF.total, ...obj(s.total) }, hl: { ...DEF.hl, ...obj(s.hl) }, blocks,
   };
+  // המסך מחולק ל-24 עמודות. הגדרות ישנות (12 עמודות) — מכפילים את המקום והרוחב
+  if (Number(s.grid) !== GRID) [out.title, out.total, ...Object.values(blocks)].forEach(to24);
+  out.grid = GRID;
+  return out;
 }
