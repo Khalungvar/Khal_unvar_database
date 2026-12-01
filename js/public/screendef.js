@@ -14,7 +14,7 @@ export const TILE = {
   row: 4, col: 1, span: 4, rowSpan: 1,
   perRow: 2, frame: 'simple', frameColor: '#c9a23f', frameW: 2, radius: 10, frameImg: '', frameSlice: 30,
   tileBg: '#ffffff', tileAlpha: 92, pad: 10, gap: 10,
-  font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true,
+  font: '', nameColor: '#1d1d1d', maxSize: 32, minSize: 18, layout: 'line', lastBold: true, firstBold: false, titleBold: false,
   titleRel: 75, titleColor: '', titleFont: '', dedShow: true, dedColor: '#8a6a12', dedRel: 62, amtColor: '#8a6a12',
   head: true, headText: '', headColor: '#ffffff', headSize: 30, headFont: '',
   boxBg: '#ffffff', boxAlpha: 0, boxBorder: 0, boxBorderColor: '#c9a23f', boxRadius: 14, boxPad: 10,
