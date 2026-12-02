@@ -3719,8 +3719,11 @@ function devRegister_(req, email) {
 /** קוד חיבור של 6 ספרות (15 דקות): המנהל במחשב מקבל קוד, ומקלידים אותו באפליקציית המסוף בטאבלט (שם אין כניסה לגוגל) */
 function devCode_(req, email) {
   if (/^dev:/.test(S(req.token)) || !devAdmin_(email)) return { error: 'not-allowed' };
+  const as = S(req.as).toLowerCase().trim(); // בשם איזה חשבון הטאבלט עובד (למשל office@) — רק חשבון מהגדרות (מנהל / גבאי / בעלים)
+  if (as && as !== S(email).toLowerCase() && settingsEmails(['admin_email', 'gabbai_email', 'owner_email']).indexOf(as) < 0) return { error: 'as-not-allowed' };
   const r = devRegister_({ token: '', name: req.name, campaign: req.campaign }, email);
   if (!r.key) return r;
+  if (as) { const all = devAll_(); const hh = devHash_(r.key); if (all[hh]) { all[hh].as = as; devSave_(all); } r.as = as; }
   const pp = PropertiesService.getScriptProperties();
   let codes = {}; try { codes = JSON.parse(pp.getProperty('DEVCODES') || '{}'); } catch (e) { codes = {}; }
   const t = Date.now(); Object.keys(codes).forEach(function (k) { if (codes[k].exp < t) delete codes[k]; });
