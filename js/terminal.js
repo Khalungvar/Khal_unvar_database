@@ -650,6 +650,29 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const x = buildDon(); if (!x) return;
     if (st.method === CARD) { chargeInline(x); return; }
     const { d, a, tok, name } = x;
+    // ⚡ תרומה ששולמה (עם חיבור): חלון הקבלה נפתח מיד, והשמירה רצה ברקע — הקבלה יוצאת כשהשמירה גמרה
+    if (isTrue(d.is_paid) && navigator.onLine) {
+      resetForm(); drawAll();
+      const saving = (async () => {
+        try {
+          const nid = await saveDonation(d);
+          online = true;
+          if (x.deds.length) saveYz(d.contact_id, x.deds);
+          toast(`✅ ${L().recorded} ${money(a)} — ${name}`);
+          refresh().catch(() => {}).finally(() => { drawHead(); if (st.tab !== 'new') drawBody(); });
+          return { id: nid };
+        } catch (err) {
+          online = false;
+          qSet([...qGet(), { ...d, _tok: tok, _name: name, _yz: x.deds.filter((y) => y.yz) }]);
+          toast(`${L().savedOffline}: ${money(a)} — ${name}`);
+          drawHead(); if (st.tab !== 'new') drawBody();
+          throw err;
+        }
+      })();
+      saving.catch(() => {});
+      askReceipt({ ...d, donation_id: '' }, saving);
+      return;
+    }
     st.busy = true; drawBody();
     let id = '';
     try {
@@ -720,8 +743,10 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       (async () => {
         try {
           if (ct && await updateEmail(ct, to)) toast(`${L().emailUpd} ${nameOf(ct)}: ${to}`);
-          await pending;
-          const dd = byId(d.donation_id) || d;
+          let pv;
+          try { pv = await pending; } catch (pe) { if (!pe?.silent) toast(L().rcOffline, 'error'); return; } // לא נשמר (או החיוב נדחה) — אין קבלה עכשיו
+          const did = (pv && pv.id) || d.donation_id;
+          const dd = byId(did) || { ...((pv && pv.d) || d), donation_id: did };
           const m = await import('./receipts.js');
           const r = await m.emailDonationReceipt(dd, to);
           toast(`📧 ${L().rcWord} ${r.no} ${L().rcSent} ${to}`);
@@ -778,11 +803,18 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     if (!/^(0[1-9]|1[0-2])\d{2}$/.test(exp)) { cardMsg('bad-exp'); $('[data-cexp]', cb).focus(); return; }
     if (typeof window.getTokens !== 'function') { cardMsg('gateway'); return; }
     st.busy = true; cardMsg(''); redrawGo();
-    const fail = (code, extra) => { st.busy = false; redrawGo(); cardMsg(code, extra); };
+    let done = null; // ⚡ חלון הקבלה נפתח בזמן החיוב — והקבלה יוצאת רק אם החיוב עבר
+    const fail = (code, extra) => {
+      st.busy = false; redrawGo(); cardMsg(code, extra);
+      if (done) { toast(`❌ ${L()[`e_${code}`] || L().e_gateway}${extra ? ` (${extra})` : ''}`, 'error'); done.no(Object.assign(new Error(code), { silent: true })); done = null; }
+    };
     const { first, last } = cardNames(x);
     window.getTokens(async () => {
       const cn = $('[data-ifields-id="card-number-token"]', cb).value; const cv = $('[data-ifields-id="cvv-token"]', cb).value;
       if (!cn || !cv) { fail('need-card'); return; }
+      const charged = new Promise((ok, no) => { done = { ok, no }; });
+      charged.catch(() => {});
+      askReceipt({ ...x.d, donation_id: '' }, charged);
       let r;
       const inst = st.inst > 1 ? st.inst : 0;
       try { r = await guard({ action: 'tmCard', op: 'charge', tok: x.tok, d: x.d, inst, email: x.who ? emailOf(x.who.contact_id) : '', card: cn, cvv: cv, exp, zip: $('[data-czip]', cb).value.trim(), first, last }); }
@@ -798,7 +830,10 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       }
       cardClear(); resetForm(); st.busy = false; drawAll();
       if (id && x.deds && x.deds.length) saveYz(x.d.contact_id, x.deds);
-      if (id) afterPaid(id, x);
+      if (id) {
+        refresh().catch(() => {}).finally(() => { drawHead(); if (st.tab !== 'new') drawBody(); });
+        if (done) { done.ok({ id, d: { ...x.d, payment_method: CARD, card_last4: r.last4 || '' } }); done = null; }
+      } else if (done) { done.no(Object.assign(new Error('save'), { silent: true })); done = null; }
     }, () => fail('need-card'), 30000);
   }
   /** נסלק כבר במכשיר אחר — רק לרשום (4 ספרות אחרונות) */
