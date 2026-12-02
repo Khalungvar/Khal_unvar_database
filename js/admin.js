@@ -6,6 +6,8 @@ import {
   state, loadAll, migrateImagesToDrive, saveListColumns, saveSettingsColumns, rawListColumn, rawSettingsColumn, orgLogo, hasUploadedLogo, NESHEI_ORG, saveOrgLogo, saveOriginalToDrive, isDatabaseAccount, hasDriveScope, connectDrive,
 } from './data.js';
 import { t } from './i18n.js';
+import { CONFIG } from './config.js';
+import { currentToken, deviceMode } from './google.js';
 import { splitTags, escapeHtml as h, shrinkImage } from './util.js';
 import {
   saveYearly, saveCampaign, deleteYearly, deleteCampaign, restoreContact, purgeContact, displayName, canManageSharing, pickSheet, sharingPlan, applySharing, allUsers,
@@ -155,6 +157,7 @@ export function renderAdmin() {
     + GROUPS.filter((g) => state.isOwner || !PEOPLE_TAB.has(g.title)).map((g) => `<div class="adm-group" data-tab="${PEOPLE_TAB.has(g.title) ? 'people' : 'lists'}" data-g="${g.title}"><h3 class="adm-group-title">${h(t(g.title))}</h3><div class="adm-grid">${
       g.lists.map((def) => { defs.push(def); return cardHtml(def, defs.length - 1); }).join('')}</div></div>`).join('')
     + `<div class="adm-group" id="adm-sharing" data-tab="people"></div>`
+    + `<div class="adm-group" id="adm-devices" data-tab="people"></div>`
     + `<div class="adm-group" id="adm-lock" data-tab="people-lock"></div>`
     + `<div class="adm-group" id="adm-code" data-tab="people"></div>`
     + (state.isOwner ? `<div class="adm-group" id="adm-import" data-tab="people">${importBoxHtml()}</div>` : '')
@@ -196,7 +199,9 @@ export function renderAdmin() {
   wireFeedbackAdmin(main, () => renderAdmin());
   wireTreeAdmin(main, () => renderAdmin());
   $('[data-g="admPeople"]', main)?.after($('#adm-sharing', main));
+  $('#adm-sharing', main)?.after($('#adm-devices', main));
   if (state.isOwner) renderSharing();
+  if (state.isAdmin && !deviceMode()) renderDevices();
   wireImport($('#adm-import', main), ui);
   $('#adm-lsync', main)?.addEventListener('click', () => openListSync());
   $('#adm-namefix', main)?.addEventListener('click', async () => { const m = await import('./namefix.js'); m.initNameFix(ui); m.openNameFix(); });
@@ -387,6 +392,33 @@ function renderCodeBox(refresh) {
 }
 
 // ---------- צוטריט צום שיט (לויט די מנהלים + גבאים) ----------
+// ---------- 📱 טאבלטים מחוברים קבוע (מסוף הגבאים) — רשימה + ניתוק ----------
+async function guardCall(body) {
+  const res = await fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, token: currentToken() }) });
+  return res.json();
+}
+async function renderDevices() {
+  const box = $('#adm-devices');
+  if (!box) return;
+  const head = `<h3 class="adm-group-title">📱 ${h(t('devTitle'))}</h3><p class="hint-line">${h(t('devHint'))}</p>`;
+  box.innerHTML = `${head}<p class="muted">${h(t('loading'))}</p>`;
+  let r;
+  try { r = await guardCall({ action: 'devList' }); } catch (err) { box.innerHTML = `${head}<p class="drive-warn">${h(ui.friendlyError(err))}</p>`; return; }
+  if (r.error) { box.innerHTML = `${head}<p class="muted">${h(r.error)}</p>`; return; }
+  const l = (r.list || []).filter((d) => !d.off);
+  box.innerHTML = `${head}${l.length ? `<table class="adm-table share-table"><tbody>${l.map((d) => `<tr><td><b>${h(d.name)}</b></td>
+      <td dir="ltr" class="muted small">${h(d.as)}</td><td class="muted small">${h(t('devSince'))} ${h(String(d.at).slice(0, 16))}${d.seen ? ` · ${h(t('devSeen'))} ${h(String(d.seen).slice(0, 16))}` : ''}</td>
+      <td><button type="button" class="btn small-btn" data-devoff="${h(d.id)}">✂ ${h(t('devOff'))}</button></td></tr>`).join('')}</tbody></table>`
+    : `<p class="muted">${h(t('devNone'))}</p>`}`;
+  box.querySelectorAll('[data-devoff]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm(t('devOffQ'))) return;
+    b.disabled = true;
+    try { const x = await guardCall({ action: 'devRevoke', id: b.dataset.devoff }); if (x.error) throw new Error(x.error); ui.toast(t('devOffDone')); }
+    catch (err) { ui.toast(ui.friendlyError(err), 'error'); }
+    renderDevices();
+  }));
+}
+
 async function renderSharing() {
   const box = $('#adm-sharing');
   if (!box) return;
