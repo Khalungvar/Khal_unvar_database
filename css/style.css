@@ -2827,9 +2827,14 @@ body.tm-open #app-view { visibility: hidden; }
 .tm-net.off { background: #ffd7d3; color: var(--danger); font-weight: 700; }
 .tm-x { background: transparent; color: inherit; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
 .tm-body { min-height: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); overflow: hidden; }
-.tm-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tm-nav { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 6px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .tm-nav button { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 6px; padding: 9px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font: inherit; font-size: .95rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .tm-nav button span { font-size: 1.25rem; line-height: 1; }
+.tm-nav button.tm-rl { padding: 9px 14px; }
+.tm-nav button.tm-rl.spin span { display: inline-block; animation: tm-spin .8s linear infinite; }
+@keyframes tm-spin { to { transform: rotate(360deg); } }
+/* מסוף הגבאי: בלי ריענון של כרום כשמושכים את הדף למטה */
+html:has(body.tm-open), body.tm-open, .tm-root, .tm-body { overscroll-behavior: none; }
 .tm-nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* ➕ תרומה חדשה: 3 עמודות */
 .tm-new { height: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
