@@ -91,6 +91,8 @@ function toast(message, kind = 'info') {
 }
 
 function friendlyError(err) {
+  // 👁 קורא את הגיליון אבל לא יכול לשמור = משותף רק לצפייה
+  if (err.status === 403 && err.write && state.isAllowed) return t('noEdit');
   if (err.status === 403 || err.status === 404) {
     return t('noAccess');
   }
@@ -134,6 +136,14 @@ async function enterApp() {
   await loadAll({ full: true });
   // בילדער פון כרטיסן וואס ליגן נאך אינעם גיליון → דרייב, א ביסל יעדעס מאל (נאר א מנהל, שטיל אין הינטערגרונט)
   if (state.isAdmin) setTimeout(() => { migratePhotosToDrive(40).catch(() => {}); }, 30000);
+  // 👁 מנהל: אזהרה אם יש מנהל/גבאי שמשותף בגיליון רק לצפייה (לא יוכל לשמור)
+  if (state.isAdmin) setTimeout(() => {
+    import('./data.js').then(async (m) => {
+      if (!(await m.canManageSharing().catch(() => false))) return;
+      const p = await m.sharingPlan();
+      if (p.upgrade && p.upgrade.length) toast(t('shareViewWarn', { n: p.upgrade.length, list: p.upgrade.map((u) => u.email).join(', ') }), 'error');
+    }).catch(() => {});
+  }, 8000);
   if (!state.isAllowed) {
     const err = new Error('not-registered');
     err.code = 'not-registered';
