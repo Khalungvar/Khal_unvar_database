@@ -2839,6 +2839,8 @@ body.tm-open #app-view { visibility: hidden; }
 @keyframes tm-spin { to { transform: rotate(360deg); } }
 /* מסוף הגבאי: בלי ריענון של כרום כשמושכים את הדף למטה */
 html:has(body.tm-open), body.tm-open, .tm-root, .tm-body { overscroll-behavior: none; }
+/* מסוף הגבאי (טאבלט): כל החלונות הקופצים למעלה — כדי שהמקלדת לא תסתיר אותם */
+body.tm-open dialog[open] { margin-top: 10px; margin-bottom: auto; max-height: calc(58vh - 10px); overflow: auto; }
 .tm-nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* ➕ תרומה חדשה: 3 עמודות */
 .tm-new { height: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
