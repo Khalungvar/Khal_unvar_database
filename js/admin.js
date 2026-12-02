@@ -409,7 +409,17 @@ async function renderDevices() {
   box.innerHTML = `${head}${l.length ? `<table class="adm-table share-table"><tbody>${l.map((d) => `<tr><td><b>${h(d.name)}</b></td>
       <td dir="ltr" class="muted small">${h(d.as)}</td><td class="muted small">${h(t('devSince'))} ${h(String(d.at).slice(0, 16))}${d.seen ? ` · ${h(t('devSeen'))} ${h(String(d.seen).slice(0, 16))}` : ''}</td>
       <td><button type="button" class="btn small-btn" data-devoff="${h(d.id)}">✂ ${h(t('devOff'))}</button></td></tr>`).join('')}</tbody></table>`
-    : `<p class="muted">${h(t('devNone'))}</p>`}`;
+    : `<p class="muted">${h(t('devNone'))}</p>`}<p><button type="button" class="btn small-btn" data-devadd>➕ ${h(t('devAdd'))}</button> <span class="dev-code" hidden></span></p>`;
+  box.querySelector('[data-devadd]').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      const x = await guardCall({ action: 'devCode', name: t('devTablet') });
+      if (!x.code) throw new Error(x.error || 'error');
+      const sp = box.querySelector('.dev-code'); sp.hidden = false;
+      sp.innerHTML = `${h(t('devCodeIs'))} <b dir="ltr" style="font-size:1.6em;letter-spacing:.15em">${h(x.code)}</b> · ${h(t('devCodeExp'))}`;
+    } catch (err) { ui.toast(ui.friendlyError(err), 'error'); }
+    b.disabled = false;
+  });
   box.querySelectorAll('[data-devoff]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm(t('devOffQ'))) return;
     b.disabled = true;
