@@ -1,0 +1,16 @@
+{
+  "name": "מסוף גבאים – מוסדות אונגוואר",
+  "short_name": "מסוף גבאים",
+  "id": "/login/?go=terminal",
+  "start_url": "/login/?go=terminal&c=%D7%90%D7%95%D7%A8%20%D7%94%D7%AA%D7%95%D7%A8%D7%94%20%D7%AA%D7%A9%D7%A4%22%D7%96",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "dir": "rtl",
+  "lang": "yi",
+  "background_color": "#ffffff",
+  "theme_color": "#7a1022",
+  "icons": [
+    { "src": "/img/terminal-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }
+  ]
+}
