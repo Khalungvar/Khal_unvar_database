@@ -3430,6 +3430,7 @@ function tmCard_(req, email) {
   const props = PropertiesService.getScriptProperties();
   if (S(req.op) === 'key') return { ifields: S(props.getProperty('SOLA_IFIELDS_KEY')), pay: !!props.getProperty('SOLA_XKEY') };
   if (S(req.op) === 'check' || S(req.op) === 'voucher') return tmRead_(req, email, S(req.op));
+  if (S(req.op) === 'stop') return tmInstStop_(req, email);
   if (S(req.op) !== 'charge') return { error: 'bad-op' };
   const xKey = S(props.getProperty('SOLA_XKEY'));
   if (!xKey) return { error: 'not-ready' };
@@ -3438,8 +3439,14 @@ function tmCard_(req, email) {
   const cache = CacheService.getScriptCache(); const ck = 'tmch:' + tok;
   const done = cache.get(ck); if (done) return JSON.parse(done);
   const d = req.d || {};
-  const amount = Math.round(Number(d.amount_usd) * 100) / 100;
-  if (!(amount >= 1 && amount <= 100000)) return { error: 'bad-amount' };
+  const total = Math.round(Number(d.amount_usd) * 100) / 100;
+  if (!(total >= 1 && total <= 100000)) return { error: 'bad-amount' };
+  // 💳 בתשלומים: התשלום הראשון עכשיו, השאר — הוראת קבע ב-Sola כל חודש
+  const inst = req.norec === true ? 0 : Math.floor(Number(req.inst) || 0);
+  if (inst && !(inst >= 2 && inst <= 12)) return { error: 'bad-inst' };
+  const per = inst ? Math.floor(total / inst * 100) / 100 : 0;
+  if (inst && per < 1) return { error: 'bad-amount' };
+  const amount = inst ? Math.round((total - per * (inst - 1)) * 100) / 100 : total;
   if (!S(req.card) || !S(req.cvv)) return { error: 'need-card' };
   const exp = S(req.exp).replace(/\D/g, '');
   if (!/^(0[1-9]|1[0-2])\d{2}$/.test(exp)) return { error: 'bad-exp' };
@@ -3462,9 +3469,29 @@ function tmCard_(req, email) {
   if (S(r.xResult) !== 'A') { cache.remove(ck + ':run'); return { error: 'declined', msg: S(r.xError || r.xStatus).slice(0, 160) }; }
   const last4 = S(r.xMaskedCardNumber).replace(/\D/g, '').slice(-4);
   const res = { ok: true, ref: S(r.xRefNum), last4: last4, amount: amount, donation_id: '' };
+  const d1 = inst ? Object.assign({}, d, { payment_note: ['תשלום 1 מתוך ' + inst + ' (סה"כ $' + total + ')', S(d.payment_note)].filter(String).join(' · ') }) : d;
   if (req.norec !== true) {
-    try { res.donation_id = tmRecord_(d, amount, last4, S(r.xRefNum), email); }
+    try { res.donation_id = tmRecord_(d1, amount, last4, S(r.xRefNum), email); }
     catch (err) { res.recErr = String(err).slice(0, 120); Logger.log('tmCard record ' + err); }
+  }
+  if (inst) {
+    let sched = '', schedErr = '';
+    const t0 = new Date(); const start = new Date(t0.getFullYear(), t0.getMonth() + 1, Math.min(t0.getDate(), 28));
+    if (!S(r.xToken)) schedErr = 'no-token';
+    else {
+      const body = { SoftwareName: WC_SW[0], SoftwareVersion: WC_SW[1], IntervalType: 'month', IntervalCount: 1, Amount: Number(per.toFixed(2)),
+        TotalPayments: inst - 1, StartDate: Utilities.formatDate(start, 'America/New_York', 'yyyy-MM-dd'), SkipSaturdayAndHolidays: true,
+        Description: (campaign + ' · ' + inst + ' תשלומים').slice(0, 100), Invoice: inv + 'I', ScheduleName: ('מסוף ' + S(d.donor_name || '')).slice(0, 50),
+        NewCustomer: { BillFirstName: wcClean_(req.first, 40), BillLastName: wcClean_(req.last, 40), CustomerNotes: 'terminal ' + campaign },
+        NewPaymentMethod: { Token: S(r.xToken), TokenType: 'cc' } };
+      try {
+        const s2 = JSON.parse(UrlFetchApp.fetch('https://api.cardknox.com/v2/CreateSchedule', { method: 'post', contentType: 'application/json', headers: { Authorization: xKey, 'X-Recurring-Api-Version': '2.1' }, payload: JSON.stringify(body), muteHttpExceptions: true }).getContentText());
+        if (S(s2.Result) === 'S') sched = S(s2.ScheduleId); else schedErr = S(s2.Error).slice(0, 120) || 'schedule-failed';
+      } catch (err) { schedErr = String(err).slice(0, 120); }
+    }
+    res.inst = { n: inst, per: per, first: amount, total: total, sched: sched, schedErr: schedErr ? true : false, msg: schedErr };
+    try { res.inst.ids = tmInstRecord_(d, { n: inst, per: per, total: total, start: start, sched: sched, schedErr: schedErr, last4: last4, firstId: res.donation_id, email: S(req.email).slice(0, 100) }, email); }
+    catch (err) { res.inst.recErr = String(err).slice(0, 120); Logger.log('tmInst record ' + err); }
   }
   try { cache.put(ck, JSON.stringify(res), 21600); } catch (e) { /* */ }
   return res;
@@ -3495,6 +3522,158 @@ function tmRead_(req, email, op) {
   } catch (err) { Logger.log('tmRead save ' + err); }
   return { ok: true, data: data, file: file };
 }
+// =====================================================================================
+// 💳 תשלומים בכרטיס מהמסוף: כל תשלום עתידי = הבטחה (שורה ב-Donations) עם התאריך שלו; לשונית Installments = התוכנית.
+//    tmInstSync — פעם ביום (טריגר): שואל את Sola מה נגבה → מסמן "שולם" + שורה ב-WebDonations (לקבלה האוטומטית במייל);
+//    חיוב שנדחה → הערה "⚠ נדחה" על ההבטחה הבאה. op:'stop' → DisableSchedule + ההבטחות שנשארו מתבטלות.
+const INST_HEAD = ['plan_id', 'created_at', 'created_by', 'campaign', 'contact_id', 'donor_name', 'email', 'total', 'n', 'per', 'last4', 'first_id', 'pledge_ids', 'applied', 'status', 'last_check', 'note'];
+function tmInstSheet_(book) {
+  let sh = book.getSheetByName('Installments');
+  if (!sh) { sh = book.insertSheet('Installments'); sh.getRange(1, 1, 1, INST_HEAD.length).setValues([INST_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+function tmNewIds_(book, dsh, k) {
+  const lastRow = dsh.getLastRow();
+  const ids = lastRow > 1 ? dsh.getRange(2, 1, lastRow - 1, 1).getValues().map(function (x) { return Number(x[0]) || 0; }) : [];
+  const rsh = book.getSheetByName('Receipts');
+  if (rsh && rsh.getLastRow() > 1) {
+    const rh = rsh.getRange(1, 1, 1, rsh.getLastColumn()).getValues()[0].map(S); const ri = rh.indexOf('donation_ids');
+    if (ri >= 0) rsh.getRange(2, ri + 1, rsh.getLastRow() - 1, 1).getValues().forEach(function (x) { S(x[0]).split(',').forEach(function (y) { const v = Number(y); if (v) ids.push(v); }); });
+  }
+  const m = Math.max.apply(null, [0].concat(ids)); const out = [];
+  for (let i = 1; i <= k; i++) out.push(String(m + i));
+  return out;
+}
+function tmInstRecord_(d, o, email) {
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const book = SpreadsheetApp.openById(MAIN_ID);
+    const dsh = book.getSheetByName('Donations');
+    const hd = dsh.getRange(1, 1, 1, dsh.getLastColumn()).getValues()[0].map(S);
+    const ids = tmNewIds_(book, dsh, o.n - 1);
+    const today = Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd'); const st = now();
+    const plan = o.sched || ('ERR' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMddHHmmss'));
+    const rows = ids.map(function (id, i) {
+      const due = new Date(o.start.getFullYear(), o.start.getMonth() + i, o.start.getDate());
+      const rec = {
+        donation_id: id, contact_id: S(d.contact_id).replace(/\D/g, ''), donor_name: wcClean_(d.donor_name, 100), date: today, hebrew_date: wcClean_(d.hebrew_date, 60),
+        event_tags: wcClean_(d.event_tags, 200), event_year: wcClean_(d.event_year, 20), event_note: wcClean_(d.event_note, 300), campaign: wcClean_(d.campaign, 100), org: wcClean_(d.org, 60),
+        amount_usd: o.per, is_paid: 'FALSE', paid_date: '', payment_method: '', card_last4: o.last4,
+        payment_note: ['תשלום ' + (i + 2) + ' מתוך ' + o.n, 'יורד ב-' + Utilities.formatDate(due, 'America/New_York', 'yyyy-MM-dd'),
+          o.sched ? 'הוראת קבע Sola' : '⚠ הוראת הקבע לא נוצרה — לגבות ידנית', '[inst:' + plan + ']'].join(' · '),
+        dedication_type: wcClean_(d.dedication_type, 200), dedication_text: wcClean_(d.dedication_text, 500),
+        created_at: st, created_by: email, updated_at: st, updated_by: email
+      };
+      return hd.map(function (k) { return rec[k] === undefined ? '' : String(rec[k]); });
+    });
+    if (rows.length) dsh.getRange(dsh.getLastRow() + 1, 1, rows.length, hd.length).setNumberFormat('@').setValues(rows);
+    const ish = tmInstSheet_(book);
+    const plRow = { plan_id: plan, created_at: st, created_by: email, campaign: wcClean_(d.campaign, 100), contact_id: S(d.contact_id).replace(/\D/g, ''), donor_name: wcClean_(d.donor_name, 100),
+      email: o.email, total: o.total, n: o.n, per: o.per, last4: o.last4, first_id: o.firstId, pledge_ids: ids.join(','), applied: '', status: o.sched ? 'active' : 'error', last_check: '', note: o.schedErr };
+    ish.appendRow(INST_HEAD.map(function (k) { return plRow[k] === undefined ? '' : String(plRow[k]); }));
+    if (o.sched) try { tmInstTrigger_(); } catch (e) { Logger.log('inst trigger ' + e); }
+    return ids;
+  } finally { lock.releaseLock(); }
+}
+function tmInstTrigger_() {
+  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'tmInstSync'; });
+  if (!has) ScriptApp.newTrigger('tmInstSync').timeBased().everyDays(1).atHour(11).inTimezone('America/New_York').create();
+}
+/** פעם אחת מהעורך: מתקין את הטריגר היומי */
+function tmInstSetup() { tmInstTrigger_(); return 'ok'; }
+function tmSola_(name, body) {
+  const xKey = S(PropertiesService.getScriptProperties().getProperty('SOLA_XKEY'));
+  const b = Object.assign({ SoftwareName: WC_SW[0], SoftwareVersion: WC_SW[1] }, body);
+  return JSON.parse(UrlFetchApp.fetch('https://api.cardknox.com/v2/' + name, { method: 'post', contentType: 'application/json', headers: { Authorization: xKey, 'X-Recurring-Api-Version': '2.1' }, payload: JSON.stringify(b), muteHttpExceptions: true }).getContentText());
+}
+function tmObjs_(sh) {
+  const v = sh.getDataRange().getValues(); const hd = v.shift().map(S);
+  return { hd: hd, rows: v.map(function (r, i) { const o = { _row: i + 2 }; hd.forEach(function (k, j) { o[k] = r[j]; }); return o; }) };
+}
+function tmSet_(sh, hd, row, obj) {
+  Object.keys(obj).forEach(function (k) { const j = hd.indexOf(k); if (j >= 0) sh.getRange(row, j + 1).setNumberFormat('@').setValue(String(obj[k])); });
+}
+/** 🔁 פעם ביום (טריגר) — אפשר גם להריץ מהעורך */
+function tmInstSync() {
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  const log = [];
+  try {
+    const book = SpreadsheetApp.openById(MAIN_ID);
+    const ish = tmInstSheet_(book); const I = tmObjs_(ish);
+    const dsh = book.getSheetByName('Donations'); let D = tmObjs_(dsh);
+    const byId = {}; D.rows.forEach(function (r) { byId[S(r.donation_id)] = r; });
+    const psh = book.getSheetByName('Phones'); const P = psh ? tmObjs_(psh) : { rows: [] };
+    I.rows.filter(function (p) { return S(p.status) === 'active'; }).forEach(function (p) {
+      const applied = S(p.applied) ? S(p.applied).split(',') : [];
+      let txs = [];
+      try {
+        const r = tmSola_('ListTransactions', { PageSize: 100, SortOrder: 'Ascending', Filters: { ScheduleId: S(p.plan_id) } });
+        if (S(r.Result) !== 'S') { log.push(p.plan_id + ': ' + S(r.Error)); return; }
+        txs = r.Transactions || [];
+      } catch (err) { log.push(p.plan_id + ': ' + err); return; }
+      const pl = S(p.pledge_ids).split(',').filter(String);
+      const nextOpen = function () { return pl.map(function (id) { return byId[id]; }).filter(function (x) { return x && S(x.is_paid).toUpperCase() !== 'TRUE' && Number(x.amount_usd) > 0; })[0]; };
+      txs.forEach(function (t) {
+        const ref = S(t.GatewayRefNum) || S(t.TransactionId); if (!ref) return;
+        const ok = S(t.GatewayStatus) === 'Approved';
+        if (applied.indexOf(ref) >= 0 || applied.indexOf('x' + ref) >= 0) return;
+        const x = nextOpen(); if (!x) return;
+        const day = S(t.TransactionDate).slice(0, 10) || Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd');
+        if (ok) {
+          tmSet_(dsh, D.hd, x._row, { is_paid: 'TRUE', paid_date: day, payment_method: 'כרטיס אשראי', payment_note: S(x.payment_note).replace(/ · ⚠ נדחה[^·]*/g, '') + ' · Sola ' + ref, updated_at: now(), updated_by: 'Sola' });
+          x.is_paid = 'TRUE';
+          applied.push(ref);
+          // 📧 לקבלה האוטומטית (כמו תרומה מהאתר)
+          let em = '';
+          const ph = P.rows.filter(function (q) { return S(q.contact_id) === S(p.contact_id) && S(p.contact_id); })[0];
+          if (ph) em = S(ph.email_1) || S(ph.email_2);
+          em = em || S(p.email);
+          try {
+            let wsh = book.getSheetByName('WebDonations');
+            const WH = ['at', 'donation_id', 'contact_id', 'slug', 'campaign', 'amount', 'fee', 'first', 'last', 'phone', 'email', 'last4', 'ref', 'invoice', 'package', 'monthly', 'months', 'schedule', 'schedule_error', 'dedication', 'anon', 'lang'];
+            if (!wsh) { wsh = book.insertSheet('WebDonations'); wsh.getRange(1, 1, 1, WH.length).setValues([WH]); wsh.setFrozenRows(1); }
+            wsh.appendRow([now(), S(x.donation_id), S(p.contact_id), 'terminal', S(p.campaign), Number(x.amount_usd) || 0, 0, S(p.donor_name), '', '', em, S(p.last4), ref, '', '', 'TRUE', S(p.n), S(p.plan_id), '', '', '', 'he']);
+          } catch (err) { log.push('web ' + err); }
+          log.push(p.plan_id + ': ✓ ' + x.donation_id);
+        } else {
+          tmSet_(dsh, D.hd, x._row, { payment_note: S(x.payment_note) + ' · ⚠ נדחה ' + day + (S(t.GatewayError) ? ' (' + S(t.GatewayError).slice(0, 60) + ')' : ''), updated_at: now(), updated_by: 'Sola' });
+          x.payment_note = S(x.payment_note) + ' · ⚠ נדחה ' + day;
+          applied.push('x' + ref);
+          log.push(p.plan_id + ': ⚠ ' + x.donation_id);
+        }
+      });
+      tmSet_(ish, I.hd, p._row, { applied: applied.join(','), last_check: now(), status: nextOpen() ? 'active' : 'done' });
+    });
+  } finally { lock.releaseLock(); }
+  Logger.log(log.join('\n'));
+  return log;
+}
+/** ⏹ לעצור תשלומים: DisableSchedule + ההבטחות שעוד לא שולמו → סכום 0 (נשאר רישום) */
+function tmInstStop_(req, email) {
+  const plan = S(req.plan).slice(0, 80); if (!plan) return { error: 'bad-op' };
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const book = SpreadsheetApp.openById(MAIN_ID);
+    const ish = tmInstSheet_(book); const I = tmObjs_(ish);
+    const p = I.rows.filter(function (x) { return S(x.plan_id) === plan; })[0];
+    if (!p) return { error: 'not-found' };
+    if (S(p.status) === 'active' && !/^ERR/.test(plan)) {
+      const r = tmSola_('DisableSchedule', { ScheduleId: plan });
+      if (S(r.Result) !== 'S') return { error: 'gateway', msg: S(r.Error).slice(0, 120) };
+    }
+    const dsh = book.getSheetByName('Donations'); const D = tmObjs_(dsh);
+    const pl = S(p.pledge_ids).split(',');
+    let n = 0;
+    D.rows.forEach(function (x) {
+      if (pl.indexOf(S(x.donation_id)) < 0 || S(x.is_paid).toUpperCase() === 'TRUE' || !(Number(x.amount_usd) > 0)) return;
+      tmSet_(dsh, D.hd, x._row, { amount_usd: '0', payment_note: S(x.payment_note) + ' · ⏹ בוטל (' + S(x.amount_usd) + '$) ' + now() + ' ' + email, updated_at: now(), updated_by: email });
+      n++;
+    });
+    tmSet_(ish, I.hd, p._row, { status: 'stopped', last_check: now(), note: [S(p.note), 'נעצר ע"י ' + email].filter(String).join(' · ') });
+    return { ok: true, n: n };
+  } finally { lock.releaseLock(); }
+}
+
 function tmRecord_(d, amount, last4, ref, email) {
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
