@@ -491,7 +491,9 @@ async function signIn() {
   const btn = $('#btn-login');
   btn.disabled = true;
   try {
-    await requestToken('select_account');
+    // מסוף הגבאי (טאבלט): נכנסים מחדש לאותו חשבון בלחיצה אחת, בלי לבחור חשבון
+    const tmMode = new URLSearchParams(location.search).get('go') === 'terminal';
+    await requestToken(tmMode ? '' : 'select_account');
     await enterApp();
   } catch (err) {
     showLoginProblem(err);
