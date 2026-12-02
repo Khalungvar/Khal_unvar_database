@@ -131,7 +131,7 @@ export async function openScreenEditor(c, ctx, slug) {
 
   const dlg = document.createElement('dialog');
   dlg.className = 'se-dlg'; dlg.dir = 'rtl';
-  const src = new URL(`donor-screen.html?c=${encodeURIComponent(slug)}&preview=1`, document.baseURI).href;
+  const src = new URL(`donor-screen.html?c=${encodeURIComponent(slug)}&preview=1&t=${Date.now()}`, document.baseURI).href; // t = תמיד הגרסה העדכנית של המסך
   dlg.innerHTML = `<div class="se-wrap"><aside class="se-side"><div class="se-top"><h3>🎛 עיצוב מסך התורמים</h3>
       <button type="button" class="btn primary" data-save>💾 שמירה</button><button type="button" class="btn" data-x>✕</button></div><div data-form></div></aside>
     <div class="se-view"><iframe title="תצוגה חיה" src="${h(src)}"></iframe></div></div>`;
