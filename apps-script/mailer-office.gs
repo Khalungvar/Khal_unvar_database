@@ -11,6 +11,8 @@
  */
 const SHEET_ID = '16gyhQ4W7p2DHjPMtdXldFynG1KUzDypGvTvYlS7cnJY';
 const MAX_ITEMS = 25;
+// 🔐 טאבלט המסוף (מכשיר קבוע, בלי גוגל): השרת הראשי (admin@) אומר בשם מי המכשיר פועל
+const GUARD_URL = 'https://script.google.com/macros/s/AKfycbwnyowWmOvZjUTmendawcLerx1zYDejYIw-OjL0lRFn6fyOZAtDcS6KzI7ENVEzKbRL3A/exec';
 
 function doPost(e) {
   try {
@@ -71,6 +73,13 @@ function out(obj) {
 function whoIs(token) {
   if (!token) return '';
   const cache = CacheService.getScriptCache();
+  if (/^dev:/.test(String(token))) { // 🔐 מכשיר קבוע — שואלים את השרת הראשי
+    const dk = 'd:' + String(token).slice(-24); const dh = cache.get(dk); if (dh) return dh === '-' ? '' : dh;
+    let em = '';
+    try { em = String(JSON.parse(UrlFetchApp.fetch(GUARD_URL, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ action: 'devWho', token: token }), muteHttpExceptions: true }).getContentText()).email || '').toLowerCase(); } catch (e) { em = ''; }
+    cache.put(dk, em || '-', 300);
+    return em;
+  }
   const hit = cache.get('t:' + token.slice(-24));
   if (hit) return hit;
   const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
