@@ -3,7 +3,7 @@
 import {
   readTabs, readColumn, readCell, appendRow, appendRows, updateRow, updateCell, updateRange, batchUpdate, dirtyTabs,
   ensureDriveScope, hasDriveScope, driveFolder, driveUpload,
-  pickSheet, sheetPermissions, shareSheet, unshareSheet,
+  pickSheet, sheetPermissions, shareSheet, unshareSheet, setSheetRole,
 } from './google.js';
 import { CONFIG } from './config.js';
 import { nowStamp, detectArea } from './util.js';
@@ -809,9 +809,13 @@ export async function sharingPlan() {
   const BOSS = new Set(['owner', 'organizer', 'fileOrganizer']);
   const owner = perms.find((p) => p.role === 'owner')?.email || perms.find((p) => p.role === 'organizer')?.email || '';
   const want = new Set(users.map((u) => u.email));
+  // 👁 משותף רק לצפייה (או הערות) — לא יכול לשמור כלום מהאתר → צריך עריכה
+  const VIEW = new Set(['reader', 'commenter']);
+  const viewOnly = (u) => has.has(u.email) && VIEW.has(has.get(u.email).role);
   return {
     owner,
-    ok: users.filter((u) => has.has(u.email)),
+    ok: users.filter((u) => has.has(u.email) && !viewOnly(u)),
+    upgrade: users.filter(viewOnly).map((u) => ({ ...u, id: has.get(u.email).id })),
     add: users.filter((u) => !has.has(u.email)),
     remove: perms.filter((p) => p.type === 'user' && !BOSS.has(p.role) && p.email && !want.has(p.email) && p.email !== state.email && !SYSTEM_ACCOUNTS.has(p.email)),
   };
@@ -821,9 +825,10 @@ export async function sharingPlan() {
 export async function applySharing(plan, { remove = true } = {}) {
   const msg = t('shareEmailMsg');
   for (const u of plan.add) await shareSheet(u.email, msg);
+  for (const u of plan.upgrade || []) await setSheetRole(u.id, 'writer');
   if (remove) for (const p of plan.remove) await unshareSheet(p.id);
   await logChanges('sharing', 'sheet', '', null, null,
-    `shared: ${plan.add.map((u) => u.email).join(', ') || '—'}${remove && plan.remove.length ? ` · removed: ${plan.remove.map((p) => p.email).join(', ')}` : ''}`);
+    `shared: ${plan.add.map((u) => u.email).join(', ') || '—'}${(plan.upgrade || []).length ? ` · view→edit: ${plan.upgrade.map((u) => u.email).join(', ')}` : ''}${remove && plan.remove.length ? ` · removed: ${plan.remove.map((p) => p.email).join(', ')}` : ''}`);
 }
 
 /** שומר רשומה כללית (חדשה או קיימת) לפי שדה ה-ID. מחזיר את ה-ID. */
