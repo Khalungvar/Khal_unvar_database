@@ -12,7 +12,7 @@ import { money } from './donations.js';
 import { campaignOrg } from './scope.js';
 import { settingsOf, loadSettings, invitesOf, addInvite } from './campx.js';
 import { CONFIG } from './config.js';
-import { currentToken, tokenLeft, requestToken } from './google.js';
+import { currentToken, tokenLeft, requestToken, deviceMode, setDevice } from './google.js';
 import { allCampaigns } from './campaigns.js';
 import { getLang } from './i18n.js';
 
@@ -20,7 +20,7 @@ const $ = (s, r = document) => r.querySelector(s);
 // ---------- שפה: עב · יי · EN (נשמר בטאבלט; בקישור: &l=he|yi|en) ----------
 const T = {
   he: { new: 'תרומה חדשה', list: 'קבלות ותיקונים', pledges: 'הבטחות', notyet: 'מי עוד לא תרם', contact: 'איש קשר חדש',
-    cash: 'מזומן', checks: "צ'קים", card: 'אשראי', openPl: 'הבטחות פתוחות', online: '🟢 מחובר', offline: '🔴 אין חיבור', waiting: 'ממתינות', close: '✕ סגירה', reload: 'רענון', rlDone: '⟳ עודכן',
+    cash: 'מזומן', checks: "צ'קים", card: 'אשראי', openPl: 'הבטחות פתוחות', online: '🟢 מחובר', offline: '🔴 אין חיבור', waiting: 'ממתינות', close: '✕ סגירה', reload: 'רענון', rlDone: '⟳ עודכן', pair: '🔐 חיבור קבוע', paired: '🔐 הטאבלט מחובר קבוע — בלי כניסה לגוגל', pairQ: 'לחבר את הטאבלט הזה קבוע? אחרי זה הוא לא יצטרך כניסה לגוגל ולא יפוג אחרי שעה. אפשר לנתק אותו מהמחשב: ניהול › גישה לשיט › טאבלטים.',
     instT: 'תשלומים', instOne: 'תשלום אחד', instN: 'תשלומים', instNow: 'עכשיו', instMonthly: 'כל חודש', instOk: '💳 הוראת קבע לשאר התשלומים נוצרה',
     instErr: '⚠ התשלום הראשון נגבה, אבל הוראת הקבע לא נוצרה — שאר התשלומים נשארו כהבטחות', stopInst: '⏹ לעצור תשלומים',
     stopQ: 'לעצור את התשלומים הבאים בכרטיס? (מה שכבר נגבה נשאר)', stopped: '⏹ התשלומים נעצרו', 'e_bad-inst': 'מספר תשלומים לא תקין',
@@ -51,7 +51,7 @@ const T = {
     emailUpd: '✉ האימייל עודכן אצל', nameOnlyRc: 'שם בלבד: האימייל ישמש רק לקבלה הזו', rcOffline: 'קבלה — אפשר לשלוח מ"קבלות ותיקונים" כשיחזור החיבור',
     d_normal: 'רגיל', d_anon: 'הרוצה בעילום שמו', d_name: 'שם אחר', d_hide: 'לא להציג', nameOnlyBtn: 'שם בלבד' },
   yi: { new: 'נייע נדבה', list: 'קבלות און תיקונים', pledges: 'הבטחות', notyet: 'ווער האט נאך נישט געגעבן', contact: 'נייער קאנטאקט',
-    cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן', reload: 'דערפרישן', rlDone: '⟳ דערפרישט',
+    cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן', reload: 'דערפרישן', rlDone: '⟳ דערפרישט', pair: '🔐 שטענדיג פארבינדן', paired: '🔐 דער טאבלעט איז שטענדיג פארבונדן — אן גוגל', pairQ: 'פארבינדן דעם טאבלעט שטענדיג? דערנאך דארף ער נישט אריינלאגן מיט גוגל און עס גייט נישט אויס נאך א שעה. מ\'קען אים אפשניידן פונעם קאמפיוטער: אדמין › צוטריט צום שיט › טאבלעטס.',
     instT: 'צאלונגען', instOne: 'איין צאלונג', instN: 'צאלונגען', instNow: 'יעצט', instMonthly: 'יעדן חודש', instOk: '💳 די הוראת קבע פאר די איבריגע צאלונגען איז געמאכט',
     instErr: '⚠ די ערשטע צאלונג איז דורך, אבער די הוראת קבע איז נישט געמאכט — די איבריגע זענען געבליבן ווי הבטחות', stopInst: '⏹ אפשטעלן צאלונגען',
     stopQ: 'אפשטעלן די קומענדיגע צאלונגען פון קארטל? (וואס איז שוין באצאלט בלייבט)', stopped: '⏹ די צאלונגען זענען אפגעשטעלט', 'e_bad-inst': 'נישט ריכטיגע צאל צאלונגען',
@@ -82,7 +82,7 @@ const T = {
     emailUpd: '✉ דער אימעיל איז דערהיינטיגט ביי', nameOnlyRc: 'נאר א נאמען: דער אימעיל איז נאר פאר די קבלה', rcOffline: 'קבלה — מ\'קען שיקן פון "קבלות און תיקונים" ווען עס איז פארבונדן',
     d_normal: 'געווענליך', d_anon: 'הרוצה בעילום שמו', d_name: 'אן אנדער נאמען', d_hide: 'נישט ווייזן', nameOnlyBtn: 'נאר א נאמען' },
   en: { new: 'New donation', list: 'Receipts & fixes', pledges: 'Pledges', notyet: "Haven't given yet", contact: 'New contact',
-    cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close', reload: 'Refresh', rlDone: '⟳ Updated',
+    cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close', reload: 'Refresh', rlDone: '⟳ Updated', pair: '🔐 Permanent link', paired: '🔐 This tablet is permanently linked — no Google sign-in', pairQ: 'Link this tablet permanently? It will no longer need a Google sign-in and will not expire after an hour. You can unlink it from the computer: Admin › Sheet access › Tablets.',
     instT: 'Payments', instOne: 'One payment', instN: 'payments', instNow: 'now', instMonthly: 'monthly', instOk: '💳 Monthly payments set up for the rest',
     instErr: '⚠ First payment charged, but the monthly schedule failed — the rest stay as pledges', stopInst: '⏹ Stop payments',
     stopQ: 'Stop the remaining card payments? (what was charged stays)', stopped: '⏹ Payments stopped', 'e_bad-inst': 'Invalid number of payments',
@@ -308,6 +308,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       <span class="tm-net ${net ? 'ok' : 'off'}"${!net && lastErr ? ` title="${h(lastErr)}"` : ''}>${net ? L().online : L().offline}${q.length ? ` · ⏳ ${q.length} ${L().waiting}` : ''}${!net && lastErr && navigator.onLine ? ` · <small>${h(lastErr.slice(0, 60))}</small>` : ''}</span>
       <span class="tm-lang">${[['he', 'עב'], ['yi', 'יי'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${n}</button>`).join('')}</span>
       ${authOk() ? '' : `<button type="button" class="tm-renew" data-renew>${L().renew}</button>`}
+      ${kiosk && !deviceMode() && state.isAdmin ? `<button type="button" class="tm-renew" data-pair>${L().pair}</button>` : ''}${deviceMode() ? `<span class="tm-dev" title="${h(L().paired)}">🔐</span>` : ''}
       ${kiosk ? '' : `<button type="button" class="tm-x" data-exit>${L().close}</button>`}`;
   }
   // ---------- הלשוניות (מתחת לשורה האדומה) ----------
@@ -1065,6 +1066,14 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
     const D = b.dataset;
     if (D.renew !== undefined) { renewMaybe(true); return; }
+    if (D.pair !== undefined) { // 🔐 חיבור קבוע של הטאבלט (מנהל, פעם אחת)
+      if (!confirm(L().pairQ)) return;
+      b.disabled = true;
+      guard({ action: 'devRegister', name: `טאבלט · ${c.name}`, campaign: c.name })
+        .then((r) => { if (!r.key) throw new Error(r.error || 'error'); setDevice({ key: r.key, as: r.as, name: c.name }); toast(L().paired); setTimeout(() => location.reload(), 1500); })
+        .catch((x) => { b.disabled = false; toast(`❌ ${errMsg(x)}`, 'error'); });
+      return;
+    }
     if (D.reload !== undefined) { // ⟳ רענון הנתונים בלבד — מה שמוקלד בטופס נשאר
       if (!authOk()) { renewMaybe(true); return; }
       b.disabled = true; b.classList.add('spin');
