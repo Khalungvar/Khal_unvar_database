@@ -20,7 +20,7 @@ const $ = (s, r = document) => r.querySelector(s);
 // ---------- שפה: עב · יי · EN (נשמר בטאבלט; בקישור: &l=he|yi|en) ----------
 const T = {
   he: { new: 'תרומה חדשה', list: 'קבלות ותיקונים', pledges: 'הבטחות', notyet: 'מי עוד לא תרם', contact: 'איש קשר חדש',
-    cash: 'מזומן', checks: "צ'קים", card: 'אשראי', openPl: 'הבטחות פתוחות', online: '🟢 מחובר', offline: '🔴 אין חיבור', waiting: 'ממתינות', close: '✕ סגירה',
+    cash: 'מזומן', checks: "צ'קים", card: 'אשראי', openPl: 'הבטחות פתוחות', online: '🟢 מחובר', offline: '🔴 אין חיבור', waiting: 'ממתינות', close: '✕ סגירה', reload: 'רענון', rlDone: '⟳ עודכן',
     who: '1 · מי התורם?', amount: '2 · סכום', orTier: ' / זכות', pay: '3 · תשלום', search: '🔍 שם או טלפון', typeName: 'מקלידים שם או טלפון…', notFound: 'לא נמצא',
     lastYear: 'שנה שעברה', notGiven: 'לא תרם', thisYear: 'השנה', notYetGiven: 'עוד לא תרם', sameAs: 'כמו בפעם הקודמת', other: '✕ תורם אחר',
     nameOnly: 'שם בלבד', nameOnlyNote: 'שם בלבד — לא באנשי הקשר', newContact: '👤 איש קשר חדש', checkNo: "מספר צ'ק", note: '📝 הערה (לא חובה)', onScreen: '📺 על המסך',
@@ -48,7 +48,7 @@ const T = {
     emailUpd: '✉ האימייל עודכן אצל', nameOnlyRc: 'שם בלבד: האימייל ישמש רק לקבלה הזו', rcOffline: 'קבלה — אפשר לשלוח מ"קבלות ותיקונים" כשיחזור החיבור',
     d_normal: 'רגיל', d_anon: 'הרוצה בעילום שמו', d_name: 'שם אחר', d_hide: 'לא להציג', nameOnlyBtn: 'שם בלבד' },
   yi: { new: 'נייע נדבה', list: 'קבלות און תיקונים', pledges: 'הבטחות', notyet: 'ווער האט נאך נישט געגעבן', contact: 'נייער קאנטאקט',
-    cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן',
+    cash: 'קעש', checks: 'טשעקס', card: 'קרעדיט', openPl: 'אפענע הבטחות', online: '🟢 פארבונדן', offline: '🔴 נישט פארבונדן', waiting: 'ווארטן', close: '✕ צומאכן', reload: 'דערפרישן', rlDone: '⟳ דערפרישט',
     who: '1 · ווער איז דער נדבן?', amount: '2 · סכום', orTier: ' / זכות', pay: '3 · באצאלן', search: '🔍 נאמען אדער טעלעפאן', typeName: 'שרייבט א נאמען אדער טעלעפאן…', notFound: 'נישט געטראפן',
     lastYear: 'פארעם יאר', notGiven: 'נישט געגעבן', thisYear: 'היי יאר', notYetGiven: 'נאך נישט געגעבן', sameAs: 'ווי לעצטע מאל', other: '✕ אן אנדערער',
     nameOnly: 'נאר א נאמען', nameOnlyNote: 'נאר א נאמען — נישט אין די קאנטאקטן', newContact: '👤 נייער קאנטאקט', checkNo: 'טשעק נומער', note: '📝 באמערקונג (נישט נויטיג)', onScreen: '📺 אויפן סקרין',
@@ -76,7 +76,7 @@ const T = {
     emailUpd: '✉ דער אימעיל איז דערהיינטיגט ביי', nameOnlyRc: 'נאר א נאמען: דער אימעיל איז נאר פאר די קבלה', rcOffline: 'קבלה — מ\'קען שיקן פון "קבלות און תיקונים" ווען עס איז פארבונדן',
     d_normal: 'געווענליך', d_anon: 'הרוצה בעילום שמו', d_name: 'אן אנדער נאמען', d_hide: 'נישט ווייזן', nameOnlyBtn: 'נאר א נאמען' },
   en: { new: 'New donation', list: 'Receipts & fixes', pledges: 'Pledges', notyet: "Haven't given yet", contact: 'New contact',
-    cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close',
+    cash: 'Cash', checks: 'Checks', card: 'Card', openPl: 'Open pledges', online: '🟢 Online', offline: '🔴 Offline', waiting: 'waiting', close: '✕ Close', reload: 'Refresh', rlDone: '⟳ Updated',
     who: '1 · Who is the donor?', amount: '2 · Amount', orTier: ' / Sponsorship', pay: '3 · Payment', search: '🔍 Name or phone', typeName: 'Type a name or phone…', notFound: 'Not found',
     lastYear: 'Last year', notGiven: 'did not give', thisYear: 'This year', notYetGiven: 'not yet', sameAs: 'Same as last time', other: '✕ Other donor',
     nameOnly: 'Name only', nameOnlyNote: 'Name only — not in contacts', newContact: '👤 New contact', checkNo: 'Check number', note: '📝 Note (optional)', onScreen: '📺 On the screen',
@@ -302,7 +302,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   // ---------- הלשוניות (מתחת לשורה האדומה) ----------
   const TABS = [['new', '➕'], ['list', '🧾'], ['pledges', '🤝'], ['notyet', '⏳'], ['contact', '👤']];
   function drawNav() {
-    navEl.innerHTML = TABS.map(([k, i]) => `<button type="button" data-tab="${k}" class="${st.tab === k ? 'on' : ''}"><span>${i}</span>${h(L()[k])}</button>`).join('');
+    navEl.innerHTML = `${TABS.map(([k, i]) => `<button type="button" data-tab="${k}" class="${st.tab === k ? 'on' : ''}"><span>${i}</span>${h(L()[k])}</button>`).join('')}<button type="button" class="tm-rl" data-reload title="${h(L().reload)}" aria-label="${h(L().reload)}"><span>⟳</span></button>`;
   }
 
   // ---------- ➕ תרומה חדשה ----------
@@ -1037,10 +1037,21 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     } catch (x) { btn.disabled = false; btn.textContent = L().saveGo; toast(`❌ ${errMsg(x)}`, 'error'); }
   });
   el.addEventListener('click', (e) => {
+    // 🔑 כל נגיעה במסוף (לא בתוך חלון) כשנשארו פחות מ־10 דקות לכניסה — מחדשים, כדי שהכניסה לא תפוג באמצע היום
+    if (tokenLeft() <= NEAR && !e.target.closest('dialog')) renewMaybe();
     if (e.target.matches?.('[data-q]')) { renewMaybe(); return; } // לחיצה על החיפוש = תחילת תורם חדש
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
     const D = b.dataset;
     if (D.renew !== undefined) { renewMaybe(true); return; }
+    if (D.reload !== undefined) { // ⟳ רענון הנתונים בלבד — מה שמוקלד בטופס נשאר
+      if (!authOk()) { renewMaybe(true); return; }
+      b.disabled = true; b.classList.add('spin');
+      (qGet().length ? flush() : refresh())
+        .then(() => { drawHead(); if (st.tab !== 'new' && st.tab !== 'contact') drawBody(); toast(L().rlDone); })
+        .catch(() => { online = false; drawHead(); toast(L().offline, 'error'); })
+        .finally(() => { b.disabled = false; b.classList.remove('spin'); });
+      return;
+    }
     if (D.exit !== undefined) { close(); return; }
     if (D.lang) { setLangT(D.lang); bodyEl.innerHTML = ''; drawAll(); return; }
     if (D.sort) {
