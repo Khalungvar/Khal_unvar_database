@@ -1,14 +1,40 @@
 // א נייע גרסה פונעם אתר: יעדע 5 מינוט קוקט מען צי index.html האט א נייע ?v=. אויב יא — א פאס "יש עדכון — לחץ לרענון".
 // קיין אויטאמאטישער רענון (א גבאי קען זיין אינמיטן שרייבן); ער דריקט ווען ער איז גרייט.
+// 🔐 מסוף הגבאי (טאבלט): בלי פס — מתרענן לבד ברגע פנוי (אין חלון פתוח, לא נגעו דקה, אין תרומות שממתינות).
 import { getLang } from './i18n.js';
 
-const MYV = (document.querySelector('script[type=importmap]')?.textContent.match(/\?v=(\d+)/) || [])[1] || '';
+// הגרסה = המספר הכי גבוה מכל ה-?v= בדף (קודם השוו את הראשון — והוא לא תמיד אותו קובץ, ולכן הפס הופיע סתם)
+const maxV = (txt) => String(Math.max(0, ...[...String(txt || '').matchAll(/\?v=(\d+)/g)].map((m) => Number(m[1]))) || '');
+const MYV = maxV(document.documentElement.outerHTML);
 const TXT = {
   yi: ['ס\'איז דא א נייע גרסה פונעם אתר', 'דריקט צו רענון'],
   he: ['יש עדכון לאתר', 'לחץ לרענון'],
   en: ['A new version of the site is available', 'Click to refresh'],
 };
 let shown = false;
+/** טעינה מחדש עם כתובת חדשה — כדי לא לקבל את העותק הישן מהזכרון של הדפדפן */
+function go() {
+  const u = new URL(location.href);
+  u.searchParams.set('_r', Date.now().toString(36));
+  location.replace(u.toString());
+}
+let lastAct = Date.now();
+['pointerdown', 'keydown', 'input'].forEach((ev) => addEventListener(ev, () => { lastAct = Date.now(); }, true));
+function queueEmpty() {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('tm-q:') && JSON.parse(localStorage.getItem(k) || '[]').length) return false;
+    }
+  } catch { /* */ }
+  return true;
+}
+const idle = () => Date.now() - lastAct > 60000 && !document.querySelector('dialog[open]') && queueEmpty() && navigator.onLine;
+let waiting = false;
+function autoWhenIdle() {
+  if (waiting) return; waiting = true;
+  const t = setInterval(() => { if (idle()) { clearInterval(t); go(); } }, 15000);
+}
 export function show() {
   if (shown) return; shown = true;
   const [a, b] = TXT[getLang()] || TXT.he;
@@ -21,17 +47,17 @@ export function show() {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.textContent = b;
   btn.style.cssText = 'background:#c9a24c;color:#0f2140;border:0;border-radius:8px;padding:6px 14px;font:700 15px Heebo,Arial,sans-serif;cursor:pointer';
-  btn.onclick = () => location.reload();
+  btn.onclick = go;
   bar.appendChild(btn);
   document.body.appendChild(bar);
 }
 async function check() {
-  if (!MYV || shown || document.hidden) return;
+  if (!MYV || shown || waiting || document.hidden) return;
   try {
     const r = await fetch(`login/index.html?chk=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) return;
-    const v = ((await r.text()).match(/\?v=(\d+)/) || [])[1];
-    if (v && v !== MYV && Number(v) > Number(MYV)) show();
+    const v = maxV(await r.text());
+    if (v && v !== MYV && Number(v) > Number(MYV)) { if (document.body.classList.contains('tm-open')) autoWhenIdle(); else show(); }
   } catch { /* בלי אינטרנט */ }
 }
 export function initUpdateCheck() {
