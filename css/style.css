@@ -2831,6 +2831,10 @@ body.tm-open #app-view { visibility: hidden; }
 .tm-nav button { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 6px; padding: 9px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font: inherit; font-size: .95rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .tm-nav button span { font-size: 1.25rem; line-height: 1; }
 .tm-nav button.tm-rl { padding: 9px 14px; }
+.tm-inst { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 6px; }
+.tm-inst label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.tm-inst select.tm-in { width: auto; min-width: 130px; padding: 6px 8px; }
+.tm-inst small { color: var(--muted, #6b6b6b); }
 .tm-nav button.tm-rl.spin span { display: inline-block; animation: tm-spin .8s linear infinite; }
 @keyframes tm-spin { to { transform: rotate(360deg); } }
 /* מסוף הגבאי: בלי ריענון של כרום כשמושכים את הדף למטה */
