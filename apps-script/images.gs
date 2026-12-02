@@ -8,6 +8,9 @@ const IMG_FOLDER = 'Mosdos Ungvar – תמונות';
 const LETTERS_FOLDER = 'תמונות למכתבים';
 const IMG_FOLDER_ID = '1jfwhOFKYCoriDJI5SK16Rukfq3efj-j0'; // 2026-11: אין ארון "מערכת" (Shared Drive) — רץ בשם admin@ungvar.org
 
+// 🔐 טאבלט המסוף (מכשיר קבוע, בלי גוגל): השרת הראשי (admin@) אומר בשם מי המכשיר פועל
+const GUARD_URL = 'https://script.google.com/macros/s/AKfycbwnyowWmOvZjUTmendawcLerx1zYDejYIw-OjL0lRFn6fyOZAtDcS6KzI7ENVEzKbRL3A/exec';
+
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
@@ -94,6 +97,13 @@ function inFolder(file, folder) {
 function whoIs(token) {
   if (!token) return '';
   const cache = CacheService.getScriptCache();
+  if (/^dev:/.test(String(token))) { // 🔐 מכשיר קבוע (טאבלט המסוף) — שואלים את השרת הראשי
+    const dk = 'd:' + String(token).slice(-24); const dh = cache.get(dk); if (dh) return dh === '-' ? '' : dh;
+    let em = '';
+    try { em = String(JSON.parse(UrlFetchApp.fetch(GUARD_URL, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ action: 'devWho', token: token }), muteHttpExceptions: true }).getContentText()).email || '').toLowerCase(); } catch (e) { em = ''; }
+    cache.put(dk, em || '-', 300);
+    return em;
+  }
   const hit = cache.get('t:' + token.slice(-24));
   if (hit) return hit;
   const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(token), { muteHttpExceptions: true });
