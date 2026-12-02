@@ -12,7 +12,7 @@ KP="$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)"  # מפתח חתימ
 keytool -genkeypair -keystore out/kiosk.jks -storepass "$KP" -keypass "$KP" -alias kiosk -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Ungvar Kiosk" >/dev/null 2>&1
 "$BT/aapt2" compile --dir res -o out/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -o out/base.apk out/res.zip \
-  --min-sdk-version 26 --target-sdk-version 29 --version-code "$VC" --version-name "1.$VC" --java out/gen
+  --min-sdk-version 26 --target-sdk-version 35 --version-code "$VC" --version-name "1.$VC" --java out/gen
 javac -encoding UTF-8 -source 1.8 -target 1.8 -bootclasspath "$JAR" -classpath "$JAR" -d out/classes $(find src out/gen -name '*.java')
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output out/dex $(find out/classes -name '*.class')
 cp out/base.apk out/unsigned.apk
