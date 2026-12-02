@@ -515,7 +515,7 @@ async function signIn() {
 
 // 🔐 מסוף הגבאי באפליקציה בטאבלט (בלי גוגל): קוד חד-פעמי שהמנהל מקבל במחשב (ניהול › גישה לשיט › טאבלטים)
 function initPairCode() {
-  if (new URLSearchParams(location.search).get('go') !== 'terminal' || deviceMode()) return;
+  if (new URLSearchParams(location.search).get('go') !== 'terminal') return; // גם במצב מכשיר: אם נתקעים במסך הכניסה — קוד חדש מחליף את החיבור
   const card = $('#login-view .login-card');
   if (!card || $('#pair-code', card)) return;
   const f = document.createElement('form');
