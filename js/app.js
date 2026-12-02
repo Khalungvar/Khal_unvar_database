@@ -2,6 +2,7 @@
 import { fuzzySearch } from './fuzzy.js';
 import {
   initAuth, requestToken, signOut, getUserEmail, hasSavedSession, setSilent, setOnExpire, rememberEmail, hasSheetsScope,
+  deviceMode, setDevice,
 } from './google.js';
 import {
   state, loadAll, displayName, trashContact, orgLogo, NESHEI_ORG, getHistory, getPhoto, savePhoto, saveOriginalToDrive, saveContact, saveKvitel, addListValue, addRelation, removeRelation,
@@ -510,6 +511,30 @@ async function signIn() {
   } finally {
     btn.disabled = false;
   }
+}
+
+// 🔐 מסוף הגבאי באפליקציה בטאבלט (בלי גוגל): קוד חד-פעמי שהמנהל מקבל במחשב (ניהול › גישה לשיט › טאבלטים)
+function initPairCode() {
+  if (new URLSearchParams(location.search).get('go') !== 'terminal' || deviceMode()) return;
+  const card = $('#login-view .login-card');
+  if (!card || $('#pair-code', card)) return;
+  const f = document.createElement('form');
+  f.id = 'pair-code'; f.className = 'pair-code';
+  f.style.cssText = 'margin-top:1.2em;display:flex;gap:.5em;justify-content:center;align-items:center;flex-wrap:wrap';
+  f.innerHTML = `<label for="pair-code-in">${t('pairCode')}</label><input id="pair-code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" style="width:7em;font-size:1.4em;text-align:center;letter-spacing:.15em"><button type="submit" class="btn primary">${t('pairCodeGo')}</button>`;
+  card.insertBefore(f, $('#login-msg', card));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = $('#pair-code-in', f).value.replace(/\D/g, '');
+    if (code.length !== 6) return;
+    const b = $('button', f); b.disabled = true;
+    try {
+      const r = await fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'devClaim', code }) }).then((x) => x.json());
+      if (!r.key) throw new Error(r.error === 'bad-code' ? t('pairCodeBad') : (r.error || 'error'));
+      setDevice({ key: r.key, as: r.as, name: r.name });
+      location.reload();
+    } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+  });
 }
 
 function logout() {
@@ -2184,6 +2209,7 @@ function start() {
   applyStatic();
   $$('.lang-switch button').forEach((b) => { b.onclick = () => switchLang(b.dataset.lang); });
   $('#btn-login').onclick = signIn;
+  initPairCode();
   $('#btn-logout').onclick = logout;
   $('#btn-refresh').onclick = refresh;
   $('#btn-new').onclick = () => openForm();
