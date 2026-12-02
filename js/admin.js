@@ -411,9 +411,12 @@ async function renderDevices() {
       <td><button type="button" class="btn small-btn" data-devoff="${h(d.id)}">✂ ${h(t('devOff'))}</button></td></tr>`).join('')}</tbody></table>`
     : `<p class="muted">${h(t('devNone'))}</p>`}<p><button type="button" class="btn small-btn" data-devadd>➕ ${h(t('devAdd'))}</button> <span class="dev-code" hidden></span></p>`;
   box.querySelector('[data-devadd]').addEventListener('click', async (e) => {
-    const b = e.currentTarget; b.disabled = true;
+    const b = e.currentTarget;
+    const as = prompt(t('devAsQ'), 'office@ungvar.org');
+    if (as === null) return;
+    b.disabled = true;
     try {
-      const x = await guardCall({ action: 'devCode', name: t('devTablet') });
+      const x = await guardCall({ action: 'devCode', name: t('devTablet'), as: as.trim() });
       if (!x.code) throw new Error(x.error || 'error');
       const sp = box.querySelector('.dev-code'); sp.hidden = false;
       sp.innerHTML = `${h(t('devCodeIs'))} <b dir="ltr" style="font-size:1.6em;letter-spacing:.15em">${h(x.code)}</b> · ${h(t('devCodeExp'))}`;
