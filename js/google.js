@@ -38,13 +38,50 @@ function scheduleExpire() {
   expireTimer = setTimeout(() => onExpire?.(), Math.max(0, expiresAt - Date.now() - 60_000));
 }
 
+// ---------- 🔐 מכשיר קבוע (טאבלט המסוף) ----------
+// אחרי "חיבור קבוע": אין כניסה לגוגל ואין שעה. כל קריאה לגיליון עוברת דרך השרת שלנו (Apps Script) עם מפתח של המכשיר.
+// מנהל יכול לנתק את המכשיר מהמחשב (ניהול › גישה לשיט › טאבלטים).
+const DEV_STORE = 'tm-device';
+let device = null;
+try { device = JSON.parse(localStorage.getItem(DEV_STORE) || 'null'); } catch { device = null; }
+export const deviceMode = () => Boolean(device && device.key);
+export const deviceInfo = () => device;
+export function setDevice(d) {
+  device = d && d.key ? d : null;
+  try { if (device) localStorage.setItem(DEV_STORE, JSON.stringify(device)); else localStorage.removeItem(DEV_STORE); } catch { /* ignore */ }
+}
+async function devCall(body) {
+  const res = await fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, token: `dev:${device.key}` }) });
+  const r = await res.json();
+  if (r.error) {
+    const e = new Error(r.error); e.status = r.error === 'not-signed-in' ? 401 : 403;
+    if (r.error === 'not-signed-in') setDevice(null); // המכשיר נותק מהמחשב — בפעם הבאה: מסך הכניסה הרגיל
+    throw e;
+  }
+  return r;
+}
+/** במצב מכשיר: Sheets דרך השרת; אימייל = מי שחיבר את המכשיר; שאר גוגל — לא זמין */
+async function devFetch(url, options = {}) {
+  if (url.startsWith('https://www.googleapis.com/oauth2/v3/userinfo')) return { email: device.as || '' };
+  if (!url.startsWith('https://sheets.googleapis.com/')) { const e = new Error('device-mode'); e.status = 403; throw e; }
+  const method = options.method || 'GET';
+  const r = await devCall({ action: 'devProxy', url, method, body: typeof options.body === 'string' ? options.body : '' });
+  if (r.status >= 400) {
+    let m = String(r.status);
+    try { m = JSON.parse(r.body).error?.message || m; } catch { /* ignore */ }
+    const e = new Error(m); e.status = r.status; e.write = method !== 'GET'; throw e;
+  }
+  return r.status === 204 || !r.body ? null : JSON.parse(r.body);
+}
+
 /** יש טוקן תקף מהפעם הקודמת? */
 export function hasSavedSession() {
+  if (deviceMode()) return true;
   return Boolean(accessToken) && expiresAt > Date.now() + 60_000;
 }
 
 /** כמה זמן (ms) נשאר לכניסה (מסוף הגבאי מחדש ברגעים פנויים) */
-export function tokenLeft() { return accessToken ? expiresAt - Date.now() : 0; }
+export function tokenLeft() { if (deviceMode()) return 365 * 864e5; return accessToken ? expiresAt - Date.now() : 0; }
 
 /** הממשק מבקש לדעת כשהכניסה עומדת לפוג. */
 export function setOnExpire(fn) { onExpire = fn; scheduleExpire(); }
@@ -90,9 +127,10 @@ export async function initAuth() {
 
 /** פותח חלון התחברות של גוגל. prompt='' = בלי לשאול שוב אם כבר אישר. */
 /** דער יעצטיגער טאקען (פאר אונזער Apps Script — ער קוקט ווער פרעגט). */
-export function currentToken() { return accessToken || ''; }
+export function currentToken() { return deviceMode() ? `dev:${device.key}` : (accessToken || ''); }
 
 export function requestToken(prompt = '') {
+  if (deviceMode()) return Promise.resolve('dev');
   return new Promise((resolve, reject) => {
     pendingResolve = resolve;
     pendingReject = reject;
@@ -297,6 +335,12 @@ export async function drivePublic(id) {
 
 /** לאדט אראפ א טעקע פון דרייב (נאר וואס דער אתר האט אליין ארויפגעלייגט). Uint8Array. */
 export async function driveDownload(id, onProgress = () => {}) {
+  if (deviceMode()) { // דרך השרת
+    const r = await devCall({ action: 'devDrive', id });
+    const bin = atob(r.b64 || ''); const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    onProgress(1); return u;
+  }
   if (!accessToken) await requestToken();
   const res = await fetch(`${DRIVE}/${id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) { const e = new Error(`drive ${res.status}`); e.status = res.status; throw e; }
@@ -314,9 +358,11 @@ export function signOut() {
   expiresAt = 0;
   clearTimeout(expireTimer);
   try { localStorage.removeItem(STORE); } catch { /* ignore */ }
+  setDevice(null);
 }
 
 async function authFetch(url, options = {}, retried = false) {
+  if (deviceMode()) return devFetch(url, options);
   if (!accessToken) await requestToken();
   const res = await fetch(url, {
     ...options,
@@ -388,8 +434,8 @@ let touchTimer = null;
 function touchMosdos() {
   clearTimeout(touchTimer);
   touchTimer = setTimeout(() => {
-    if (!CONFIG.MOSAD_URL || !accessToken) return;
-    fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'touch', token: accessToken }) }).catch(() => {});
+    if (!CONFIG.MOSAD_URL || !currentToken()) return;
+    fetch(CONFIG.MOSAD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'touch', token: currentToken() }) }).catch(() => {});
   }, 4000);
 }
 const markTab = (r) => { const tab = String(r || '').split('!')[0].replace(/^'|'$/g, ''); if (tab) { dirtyTabs.add(tab); if (TOUCH_TABS.has(tab)) touchMosdos(); } };
