@@ -100,6 +100,7 @@ function waitForGis() {
 restore();
 
 export async function initAuth() {
+  if (deviceMode()) return; // 🔐 מכשיר קבוע: אין גוגל
   await waitForGis();
   tokenClient = window.google.accounts.oauth2.initTokenClient({
     client_id: CONFIG.CLIENT_ID,
