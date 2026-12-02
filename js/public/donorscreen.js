@@ -210,13 +210,8 @@ function draw(force = false) {
     const css = tileCss(b);
     let ti = 0;
     secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; if (b.shine) { el.classList.add('shine'); el.style.setProperty('--sd', `${-((ti++ * 1.37) % (Number(b.shineSpeed) || 8))}s`); } }));
-    if (secs.length > 1 && b.split === 'fill') fillParts(secs, b);
-    const res = secs.map((sec) => fit(sec, b, sec.querySelectorAll('.ds-tile').length));
-    // חלוקה שווה — כל הקוביות של אותו סוג באותו גודל אותיות
-    if (secs.length > 1 && b.split !== 'fill' && res.every(Boolean)) {
-      const s = Math.min(...res.map((r) => r.s));
-      secs.forEach((sec, i) => { const tr = sec.querySelector('.ds-track'); tr.style.fontSize = px(s); tr.style.gridTemplateColumns = `repeat(${res[i].pr}, minmax(0, 1fr))`; });
-    }
+    if (secs.length > 1 && b.split === 'fill') { fillParts(secs, b); secs.forEach((sec) => fitAll([sec], b)); }
+    else fitAll(secs, b); // חלוקה שווה — כל הקוביות של הסוג יחד
   });
 }
 /** "למלא קודם את הראשונה": כל קובייה מקבלת כמה שנכנס בגודל המקסימלי, והשאר עובר לבאה */
@@ -237,30 +232,42 @@ function fillParts(secs, b) {
   });
 }
 /** מקטין (ומוסיף משבצות בשורה) עד שהכל נכנס; אם לא — גלילה איטית */
-function fit(sec, b, n) {
-  const box = sec.querySelector('.ds-tiles'); const tr = box.querySelector('.ds-track');
-  if (!n) return null;
-  const H = box.clientHeight;
-  const set = (pr, s) => { tr.style.gridTemplateColumns = `repeat(${pr}, minmax(0, 1fr))`; tr.style.fontSize = px(s); };
+/** מקטין (ומוסיף משבצות בשורה) עד שהכל נכנס — בלי לשבור שם באמצע מילה; אם לא — גלילה איטית.
+ *  כמה קוביות של אותו סוג (המשך) מקבלות יחד אותו מספר משבצות בשורה ואותו גודל אותיות. */
+function fitAll(secs, b) {
+  const items = secs.map((sec) => { const box = sec.querySelector('.ds-tiles'); const tr = box.querySelector('.ds-track'); return { box, tr, n: tr.children.length }; }).filter((x) => x.n);
+  if (!items.length) return;
+  const set = (pr, s) => items.forEach((x) => { x.tr.style.gridTemplateColumns = `repeat(${pr}, minmax(0, 1fr))`; x.tr.style.fontSize = px(s); });
+  const wide = (x) => { // שם (או מילה) שלא נכנס ברוחב המשבצת
+    const t0 = x.tr.querySelector('.ds-tile'); if (!t0) return false;
+    const cs = getComputedStyle(t0); const inner = t0.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 1;
+    return [...x.tr.querySelectorAll('.ds-tile > .nm, .ds-tile > .tt, .ds-tile > .dd, .ds-tile > .am')].some((el) => el.offsetWidth > inner);
+  };
+  const fits = () => items.every((x) => x.tr.scrollHeight <= x.box.clientHeight + 1 && !wide(x));
   const base = Math.max(1, Number(b.perRow) || 1); const mx = Number(b.maxSize) || 30; const mn = Math.min(mx, Number(b.minSize) || 12);
+  items.forEach((x) => { x.tr.style.overflowWrap = ''; });
   let best = null;
   if (b.overflow !== 'scroll') {
     for (let pr = base; pr <= base * 2; pr += 1) {
       let lo = mn; let hi = mx; let ok = 0;
-      while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); set(pr, mid); if (tr.scrollHeight <= H + 1) { ok = mid; lo = mid + 1; } else hi = mid - 1; }
+      while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); set(pr, mid); if (fits()) { ok = mid; lo = mid + 1; } else hi = mid - 1; }
       if (ok && (!best || ok > best.s)) best = { pr, s: ok };
       if (best && best.s >= mx) break;
     }
   }
-  if (best) { set(best.pr, best.s); return best; }
-  if (b.overflow === 'shrink') { set(base * 2, mn); return { pr: base * 2, s: mn }; }
+  if (best) { set(best.pr, best.s); return; }
+  // לא נכנס: הגודל הקטן, ובמספר המשבצות שבחרת; שם ארוך מדי לרוחב — רק אז נשבר
   set(base, b.overflow === 'scroll' ? mx : mn);
-  // גלילה: עותק שני מתחת, וזזים לאט בלולאה
-  tr.insertAdjacentHTML('beforeend', tr.innerHTML);
-  const half = tr.scrollHeight / 2;
-  tr.style.animationDuration = `${Math.max(12, half / (45 * k()))}s`;
-  tr.classList.add('roll');
-  return null;
+  items.forEach((x) => { if (wide(x)) x.tr.style.overflowWrap = 'anywhere'; });
+  if (b.overflow === 'shrink') return;
+  // גלילה: רק בקובייה שלא נכנסה — עותק שני מתחת, וזזים לאט בלולאה
+  items.forEach((x) => {
+    if (x.tr.scrollHeight <= x.box.clientHeight + 1) return;
+    x.tr.insertAdjacentHTML('beforeend', x.tr.innerHTML);
+    const half = x.tr.scrollHeight / 2;
+    x.tr.style.animationDuration = `${Math.max(12, half / (45 * k()))}s`;
+    x.tr.classList.add('roll');
+  });
 }
 
 // ---------- טעינה ----------
