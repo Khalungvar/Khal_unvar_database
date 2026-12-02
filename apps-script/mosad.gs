@@ -194,11 +194,18 @@ function doPost(e) {
     if (req.action === 'screenAsset') return out(screenAsset_(req)); // 📺 קובץ של המסך (רקע/לוגו/גופן)
     if (req.action === 'webDonate') return out(webDonate_(req)); // 🌐 ungvar.org: תרומה בכרטיס דרך Sola (בלי כניסה)
     if (req.action === 'twDonation') return out(twDonation_(req)); // ☎ קו התרומות הטלפוני (Twilio) — עם מפתח
+    if (req.action === 'devWho') return out({ email: devWho_(S(req.token).replace(/^dev:/, '')) }); // 🔐 שולח המיילים (office@) בודק מכשיר קבוע
     if (KPUB[req.action]) { const KM = mosadOf(req.mosad); if (!KM) return out({ error: 'no-mosad' }); return out(KPUB[req.action](KM, req)); } // 🍳 דף המטבח (סיסמה, אן גוגל)
     if (PUBLIC[req.action]) { const PM = mosadOf(req.mosad); if (!PM) return out({ error: 'no-mosad' }); return out(PUBLIC[req.action](PM, req)); } // דער טופס רישום (אן לאגאין)
     const email = whoIs(req.token);
     if (!email) return out({ error: 'not-signed-in' });
     if (req.action === 'tmCard') return out(tmCard_(req, email));
+    // 🔐 מכשיר קבוע (טאבלט המסוף)
+    if (req.action === 'devProxy') return out(devProxy_(req));
+    if (req.action === 'devDrive') return out(devDrive_(req));
+    if (req.action === 'devRegister') return out(devRegister_(req, email));
+    if (req.action === 'devList') return out(devList_(req, email));
+    if (req.action === 'devRevoke') return out(devRevoke_(req, email));
     if (req.action === 'screenUpload') return out(screenUpload_(req, email)); // 📺 העלאת קובץ למסך התורמים // 💳 מסוף הגבאי: חיוב כרטיס (Sola)
     if (req.action === 'wcTranslate') return out(wcTranslate_(req)); // 🌐 אשף דף הקמפיין: תרגום עברית → אידיש/אנגלית
     if (req.action === 'touch') return out(touchAll()); // דער הויפט-אתר האט געשריבן — פריש לאדן
@@ -227,6 +234,7 @@ function out(obj) {
 // ---------- ווער איז עס ----------
 function whoIs(token) {
   if (!token) return '';
+  if (/^dev:/.test(String(token))) return devWho_(String(token).slice(4)); // 🔐 מכשיר קבוע
   const cache = CacheService.getScriptCache();
   const key = 'mt:' + String(token).slice(-32);
   const hit = cache.get(key);
@@ -3418,6 +3426,7 @@ function webDonate_(req) {
 // op:'key' → מפתח ה-iFields (ציבורי) · op:'charge' → cc:Sale + שורה ב-Donations (norec: רק חיוב — לתשלום על הבטחה).
 // tok: מזהה חד-פעמי מהטאבלט — אותו tok לא יחויב פעמיים.
 function tmAllowed_(token, email) {
+  if (/^dev:/.test(S(token))) return !!email; // 🔐 מכשיר קבוע — כבר נבדק ב-whoIs
   const c = CacheService.getScriptCache(); const k = 'tmok:' + email;
   if (c.get(k)) return true;
   const r = UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/' + MAIN_ID + '?fields=spreadsheetId', { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
@@ -3672,6 +3681,71 @@ function tmInstStop_(req, email) {
     tmSet_(ish, I.hd, p._row, { status: 'stopped', last_check: now(), note: [S(p.note), 'נעצר ע"י ' + email].filter(String).join(' · ') });
     return { ok: true, n: n };
   } finally { lock.releaseLock(); }
+}
+
+// =====================================================================================
+// 🔐 מכשיר קבוע (טאבלט המסוף): מנהל מחבר את הטאבלט פעם אחת → מפתח אקראי שנשמר רק בטאבלט (כאן רק ה-hash).
+//    הטאבלט לא נכנס לגוגל: כל קריאה/כתיבה לגיליון הראשי עוברת דרך devProxy_ (רק values של הגיליון הראשי).
+//    ניתוק: devRevoke_ (ניהול › גישה לשיט › טאבלטים). רשימה: Script Property 'DEVICES'.
+function devAll_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('DEVICES') || '{}'); } catch (e) { return {}; } }
+function devSave_(o) { PropertiesService.getScriptProperties().setProperty('DEVICES', JSON.stringify(o)); }
+function devHash_(key) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'ungvar-dev:' + key).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function devWho_(key) {
+  key = S(key); if (key.length < 20) return '';
+  const h = devHash_(key); const c = CacheService.getScriptCache(); const ck = 'devw:' + h.slice(0, 40);
+  const hit = c.get(ck); if (hit) return hit === '-' ? '' : hit;
+  const all = devAll_(); const d = all[h];
+  const em = d && !d.off ? S(d.as).toLowerCase() : '';
+  c.put(ck, em || '-', 300);
+  if (d && !d.off) { try { d.seen = now(); devSave_(all); } catch (e) { /* */ } }
+  return em;
+}
+function devAdmin_(email) {
+  const sh = main().getSheetByName('Settings'); if (!sh) return false;
+  const v = sh.getDataRange().getValues(); const i = v[0].map(S).indexOf('admin_email'); if (i < 0) return false;
+  return v.slice(1).some(function (r) { return S(r[i]).toLowerCase() === S(email).toLowerCase(); });
+}
+function devRegister_(req, email) {
+  if (/^dev:/.test(S(req.token))) return { error: 'not-allowed' };
+  if (!devAdmin_(email)) return { error: 'not-allowed' };
+  const key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  const all = devAll_();
+  all[devHash_(key)] = { id: Utilities.getUuid().slice(0, 8), name: wcClean_(req.name, 60) || 'טאבלט', as: S(email).toLowerCase(), by: S(email).toLowerCase(), at: now(), campaign: wcClean_(req.campaign, 100), seen: '', off: false };
+  devSave_(all);
+  return { ok: true, key: key, as: S(email).toLowerCase() };
+}
+function devList_(req, email) {
+  if (/^dev:/.test(S(req.token)) || !devAdmin_(email)) return { error: 'not-allowed' };
+  const all = devAll_();
+  return { ok: true, list: Object.keys(all).map(function (h) { const d = all[h]; return { id: d.id, name: d.name, as: d.as, at: d.at, seen: d.seen, campaign: d.campaign, off: !!d.off }; }) };
+}
+function devRevoke_(req, email) {
+  if (/^dev:/.test(S(req.token)) || !devAdmin_(email)) return { error: 'not-allowed' };
+  const all = devAll_(); let n = 0;
+  Object.keys(all).forEach(function (h) { if (all[h].id === S(req.id)) { all[h].off = true; all[h].offBy = email; all[h].offAt = now(); n++; CacheService.getScriptCache().remove('devw:' + h.slice(0, 40)); } });
+  devSave_(all);
+  return { ok: true, n: n };
+}
+/** Sheets API של הגיליון הראשי בלבד (values / batchGet / batchUpdate של ערכים) — בשם המכשיר */
+function devProxy_(req) {
+  if (!/^dev:/.test(S(req.token))) return { error: 'not-allowed' };
+  const url = S(req.url); const method = S(req.method || 'GET').toUpperCase();
+  const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + MAIN_ID + '/values';
+  if (url.indexOf(base) !== 0) return { error: 'bad-url' };
+  const rest = url.slice(base.length);
+  if (!/^(:batchGet|:batchUpdate|:batchClear|\/[^?]+)(\?|$)/.test(rest)) return { error: 'bad-url' };
+  if (['GET', 'PUT', 'POST'].indexOf(method) < 0) return { error: 'bad-method' };
+  const opt = { method: method.toLowerCase(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  if (method !== 'GET') { opt.contentType = 'application/json'; opt.payload = S(req.body) || '{}'; }
+  const r = UrlFetchApp.fetch(url, opt);
+  return { status: r.getResponseCode(), body: r.getContentText() };
+}
+/** קובץ מהדרייב (גופנים / לוגו לקבלה) — רק מתיקיות המערכת, עד 15MB */
+function devDrive_(req) {
+  if (!/^dev:/.test(S(req.token))) return { error: 'not-allowed' };
+  const f = DriveApp.getFileById(S(req.id));
+  if (f.getSize() > 15 * 1024 * 1024) return { error: 'too-big' };
+  return { ok: true, b64: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
 function tmRecord_(d, amount, last4, ref, email) {
