@@ -249,10 +249,10 @@ public class MainActivity extends Activity {
     box.addView(exit);
 
     final AlertDialog dlg = new AlertDialog.Builder(this).setView(box).setNegativeButton("סגירה", null).create();
-    dlg.setOnDismissListener(di -> { menuOpen = false; hideBars(); });
-    wifi.setOnClickListener(v -> { dlg.dismiss(); openWifi(); });
-    reload.setOnClickListener(v -> { dlg.dismiss(); web.loadUrl(HOME); });
-    exit.setOnClickListener(v -> { dlg.dismiss(); askExit(); });
+    dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() { @Override public void onDismiss(android.content.DialogInterface di) { menuOpen = false; hideBars(); } });
+    wifi.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); openWifi(); } });
+    reload.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); web.loadUrl(HOME); } });
+    exit.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dlg.dismiss(); askExit(); } });
     dlg.show();
   }
 
@@ -288,7 +288,7 @@ public class MainActivity extends Activity {
     Intent i = km != null && km.isDeviceSecure() ? km.createConfirmDeviceCredentialIntent("יציאה מהמסוף", "הקוד של הטאבלט") : null;
     if (i == null) {
       new AlertDialog.Builder(this).setMessage("לצאת מהמסוף?")
-          .setPositiveButton("יציאה", (di, w) -> doExit())
+          .setPositiveButton("יציאה", new android.content.DialogInterface.OnClickListener() { @Override public void onClick(android.content.DialogInterface di, int w) { doExit(); } })
           .setNegativeButton("ביטול", null).show();
       return;
     }
