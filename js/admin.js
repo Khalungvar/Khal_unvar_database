@@ -419,32 +419,43 @@ async function renderSharing() {
   }
   const users = allUsers();
   const ok = new Set(plan.ok.map((u) => u.email));
+  const view = new Set((plan.upgrade || []).map((u) => u.email));
+  const nUp = view.size;
   box.innerHTML = `${head}
     <table class="adm-table share-table"><tbody>
       ${users.map((u) => `<tr><td><b>${h(u.name)}</b></td><td dir="ltr">${h(u.email)}</td>
         <td class="muted small">${h(t(u.role === 'admin' ? 'shareRoleAdmin' : 'shareRoleGabbai'))}${u.email === plan.owner ? ` · ${h(t('shareOwner'))}` : ''}</td>
-        <td>${ok.has(u.email) ? `<span class="share-ok">✓ ${h(t('shareHas'))}</span>` : `<span class="share-no">⏳ ${h(t('shareNot'))}</span>`}</td></tr>`).join('')}
+        <td>${ok.has(u.email) ? `<span class="share-ok">✓ ${h(t('shareHas'))}</span>`
+          : view.has(u.email) ? `<span class="share-no">👁 ${h(t('shareViewOnly'))}</span> <button type="button" class="btn small-btn" data-upg="${h(u.email)}">✏ ${h(t('shareGiveEdit'))}</button>`
+            : `<span class="share-no">⏳ ${h(t('shareNot'))}</span>`}</td></tr>`).join('')}
       ${plan.remove.map((p) => `<tr class="share-extra"><td>—</td><td dir="ltr">${h(p.email)}</td><td class="muted small">${h(t('shareNotListed'))}</td>
         <td><span class="share-no">⚠ ${h(t('shareWillRemove'))}</span></td></tr>`).join('')}
     </tbody></table>
     <div class="adm-actions"><span class="spacer"></span>
-      ${plan.add.length || plan.remove.length ? `<button type="button" class="btn small-btn primary" id="share-sync">🔄 ${h(t('shareSyncBtn', { add: plan.add.length, remove: plan.remove.length }))}</button>`
+      ${plan.add.length || nUp || plan.remove.length ? `<button type="button" class="btn small-btn primary" id="share-sync">🔄 ${h(t('shareSyncBtn', { add: plan.add.length + nUp, remove: plan.remove.length }))}</button>`
         : `<span class="share-ok">✓ ${h(t('shareAllGood'))}</span>`}
     </div>`;
   $('#share-sync', box)?.addEventListener('click', () => syncSharing({ plan }));
+  // ✏ לתת עריכה למי שיש לו רק צפייה — רק לשורה הזו
+  box.querySelectorAll('[data-upg]').forEach((b) => b.addEventListener('click', () => {
+    const one = (plan.upgrade || []).filter((u) => u.email === b.dataset.upg);
+    b.disabled = true;
+    syncSharing({ plan: { ...plan, add: [], remove: [], upgrade: one } });
+  }));
 }
 
 async function syncSharing({ plan = null, auto = false } = {}) {
   try {
     const p = plan || await sharingPlan();
-    if (!p.add.length && !p.remove.length) { if (!auto) ui.toast(t('shareAllGood')); renderSharing(); return; }
+    const nUp = (p.upgrade || []).length;
+    if (!p.add.length && !nUp && !p.remove.length) { if (!auto) ui.toast(t('shareAllGood')); renderSharing(); return; }
     let remove = true;
     if (p.remove.length) {
       remove = confirm(t('shareConfirmRemove', { list: p.remove.map((x) => x.email).join('\n') }));
     }
-    if (!p.add.length && !remove) { renderSharing(); return; }
+    if (!p.add.length && !nUp && !remove) { renderSharing(); return; }
     await applySharing(p, { remove });
-    ui.toast(t('shareDone', { n: p.add.length + (remove ? p.remove.length : 0) }));
+    ui.toast(t('shareDone', { n: p.add.length + nUp + (remove ? p.remove.length : 0) }));
   } catch (err) {
     ui.toast(err.status === 403 || err.status === 404 ? t('shareNoRight') : ui.friendlyError(err), 'error');
   }
