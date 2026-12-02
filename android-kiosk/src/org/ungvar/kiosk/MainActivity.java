@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
     FrameLayout root = new FrameLayout(this);
+    root.setFitsSystemWindows(true); // אנדרואיד 15+: התוכן לא מתחת לפסים של המערכת
     web = new WebView(this);
     root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -137,7 +138,12 @@ public class MainActivity extends Activity {
   public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
 
   void hideBars() {
-    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+      getWindow().getInsetsController().hide(android.view.WindowInsets.Type.statusBars());
+      getWindow().getInsetsController().setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    } else {
+      getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
   }
 
   boolean owner() { return dpm != null && dpm.isDeviceOwnerApp(getPackageName()); }
