@@ -236,6 +236,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
   const qSet = (l) => { try { localStorage.setItem(QK, JSON.stringify(l)); } catch { /* */ } };
   let online = navigator.onLine;
   let flushing = false;
+  let lastErr = ''; // למה התרומות שממתינות לא עלו (מוצג למעלה, כדי שיהיה ברור מה קרה)
   const mine = () => state.donations.filter((d) => d.campaign === c.name && amt(d) > 0);
   const hasTok = (tok) => state.donations.some((d) => String(d.event_note || '').includes(`[q:${tok}]`));
   const refresh = async () => {
@@ -257,8 +258,9 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         qSet(l);
       }
       await refresh();
+      lastErr = '';
       toast(L().allUp);
-    } catch { online = false; } finally { flushing = false; drawHead(); }
+    } catch (e) { online = false; lastErr = errMsg(e); console.warn('[terminal] flush failed', e); } finally { flushing = false; drawHead(); }
   };
 
   // ---------- 🔑 הכניסה (Google נותנת שעה): מחדשים רק ברגע פנוי — מעבר לשונית, סגירת חלון הקבלה, לחיצה על החיפוש.
@@ -303,7 +305,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       <span class="tm-tot">${money(sum(l) + sum(q))}</span>
       <span class="tm-sm">${L().cash} ${money(cash)} · ${L().checks} ${money(chk)} · ${L().card} ${money(card)} · ${L().openPl} ${money(pl)}</span>
       <span class="spacer"></span>
-      <span class="tm-net ${net ? 'ok' : 'off'}">${net ? L().online : L().offline}${q.length ? ` · ⏳ ${q.length} ${L().waiting}` : ''}</span>
+      <span class="tm-net ${net ? 'ok' : 'off'}"${!net && lastErr ? ` title="${h(lastErr)}"` : ''}>${net ? L().online : L().offline}${q.length ? ` · ⏳ ${q.length} ${L().waiting}` : ''}${!net && lastErr && navigator.onLine ? ` · <small>${h(lastErr.slice(0, 60))}</small>` : ''}</span>
       <span class="tm-lang">${[['he', 'עב'], ['yi', 'יי'], ['en', 'EN']].map(([k, n]) => `<button type="button" data-lang="${k}" class="${LANG === k ? 'on' : ''}">${n}</button>`).join('')}</span>
       ${authOk() ? '' : `<button type="button" class="tm-renew" data-renew>${L().renew}</button>`}
       ${kiosk ? '' : `<button type="button" class="tm-x" data-exit>${L().close}</button>`}`;
@@ -1067,7 +1069,7 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
       if (!authOk()) { renewMaybe(true); return; }
       b.disabled = true; b.classList.add('spin');
       (qGet().length ? flush() : refresh())
-        .then(() => { drawHead(); if (st.tab !== 'new' && st.tab !== 'contact') drawBody(); toast(L().rlDone); })
+        .then(() => { drawHead(); if (st.tab !== 'new' && st.tab !== 'contact') drawBody(); if (qGet().length && lastErr) toast(`⚠ ${lastErr}`, 'error'); else toast(L().rlDone); })
         .catch(() => { online = false; drawHead(); toast(L().offline, 'error'); })
         .finally(() => { b.disabled = false; b.classList.remove('spin'); });
       return;
