@@ -195,6 +195,7 @@ function doPost(e) {
     if (req.action === 'webDonate') return out(webDonate_(req)); // 🌐 ungvar.org: תרומה בכרטיס דרך Sola (בלי כניסה)
     if (req.action === 'twDonation') return out(twDonation_(req)); // ☎ קו התרומות הטלפוני (Twilio) — עם מפתח
     if (req.action === 'devWho') return out({ email: devWho_(S(req.token).replace(/^dev:/, '')) }); // 🔐 שולח המיילים (office@) בודק מכשיר קבוע
+    if (req.action === 'devClaim') return out(devClaim_(req)); // 🔐 אפליקציית המסוף בטאבלט: קוד חיבור חד-פעמי → מפתח קבוע
     if (KPUB[req.action]) { const KM = mosadOf(req.mosad); if (!KM) return out({ error: 'no-mosad' }); return out(KPUB[req.action](KM, req)); } // 🍳 דף המטבח (סיסמה, אן גוגל)
     if (PUBLIC[req.action]) { const PM = mosadOf(req.mosad); if (!PM) return out({ error: 'no-mosad' }); return out(PUBLIC[req.action](PM, req)); } // דער טופס רישום (אן לאגאין)
     const email = whoIs(req.token);
@@ -204,6 +205,7 @@ function doPost(e) {
     if (req.action === 'devProxy') return out(devProxy_(req));
     if (req.action === 'devDrive') return out(devDrive_(req));
     if (req.action === 'devRegister') return out(devRegister_(req, email));
+    if (req.action === 'devCode') return out(devCode_(req, email));
     if (req.action === 'devList') return out(devList_(req, email));
     if (req.action === 'devRevoke') return out(devRevoke_(req, email));
     if (req.action === 'screenUpload') return out(screenUpload_(req, email)); // 📺 העלאת קובץ למסך התורמים // 💳 מסוף הגבאי: חיוב כרטיס (Sola)
@@ -3713,6 +3715,32 @@ function devRegister_(req, email) {
   all[devHash_(key)] = { id: Utilities.getUuid().slice(0, 8), name: wcClean_(req.name, 60) || 'טאבלט', as: S(email).toLowerCase(), by: S(email).toLowerCase(), at: now(), campaign: wcClean_(req.campaign, 100), seen: '', off: false };
   devSave_(all);
   return { ok: true, key: key, as: S(email).toLowerCase() };
+}
+/** קוד חיבור של 6 ספרות (15 דקות): המנהל במחשב מקבל קוד, ומקלידים אותו באפליקציית המסוף בטאבלט (שם אין כניסה לגוגל) */
+function devCode_(req, email) {
+  if (/^dev:/.test(S(req.token)) || !devAdmin_(email)) return { error: 'not-allowed' };
+  const r = devRegister_({ token: '', name: req.name, campaign: req.campaign }, email);
+  if (!r.key) return r;
+  const pp = PropertiesService.getScriptProperties();
+  let codes = {}; try { codes = JSON.parse(pp.getProperty('DEVCODES') || '{}'); } catch (e) { codes = {}; }
+  const t = Date.now(); Object.keys(codes).forEach(function (k) { if (codes[k].exp < t) delete codes[k]; });
+  let code = ''; do { code = String(100000 + Math.floor(Math.random() * 900000)); } while (codes[code]);
+  codes[code] = { key: r.key, as: r.as, name: wcClean_(req.name, 60) || 'טאבלט', exp: t + 15 * 60000 };
+  pp.setProperty('DEVCODES', JSON.stringify(codes));
+  return { ok: true, code: code, minutes: 15 };
+}
+function devClaim_(req) {
+  const c = CacheService.getScriptCache(); const bad = Number(c.get('devclaimbad') || 0);
+  if (bad >= 20) return { error: 'too-many' };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const pp = PropertiesService.getScriptProperties();
+    let codes = {}; try { codes = JSON.parse(pp.getProperty('DEVCODES') || '{}'); } catch (e) { codes = {}; }
+    const code = S(req.code).replace(/\D/g, ''); const d = codes[code];
+    if (!d || d.exp < Date.now()) { c.put('devclaimbad', String(bad + 1), 900); return { error: 'bad-code' }; }
+    delete codes[code]; pp.setProperty('DEVCODES', JSON.stringify(codes));
+    return { ok: true, key: d.key, as: d.as, name: d.name };
+  } finally { lock.releaseLock(); }
 }
 function devList_(req, email) {
   if (/^dev:/.test(S(req.token)) || !devAdmin_(email)) return { error: 'not-allowed' };
