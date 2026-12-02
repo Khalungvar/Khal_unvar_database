@@ -212,6 +212,13 @@ export async function shareSheet(email, message = '') {
   });
 }
 
+/** משנה את סוג הגישה של מי שכבר משותף (למשל "צפייה" → "עריכה"). */
+export async function setSheetRole(permissionId, role = 'writer') {
+  return authFetch(`https://www.googleapis.com/drive/v3/files/${CONFIG.SPREADSHEET_ID}/permissions/${permissionId}?supportsAllDrives=true`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }),
+  });
+}
+
 /** נעמט צוריק דעם צוטריט. */
 export async function unshareSheet(permissionId) {
   return authFetch(`https://www.googleapis.com/drive/v3/files/${CONFIG.SPREADSHEET_ID}/permissions/${permissionId}?supportsAllDrives=true`, { method: 'DELETE' });
@@ -326,6 +333,7 @@ async function authFetch(url, options = {}, retried = false) {
     try { message = (await res.json()).error?.message || message; } catch { /* ignore */ }
     const err = new Error(message);
     err.status = res.status;
+    err.write = !!options.method && options.method !== 'GET'; // ניסיון לשמור (403 כאן = כנראה "צפייה בלבד")
     throw err;
   }
   return res.status === 204 ? null : res.json();
