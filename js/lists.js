@@ -972,7 +972,10 @@ function tabHtml(tab, rows, ch, edit) {
 function detailCols() {
   const P = (r) => phonesOfRow(r);
   return [
-    ['name_he', t('colNameHe'), (r) => nm(r.c)], ['parent', t('L2parent'), (r) => parentLine(r.key)], ['mailing', t('mailingName'), (r) => mailingName(r.c) || ''],
+    ['name_he', t('L2fullName'), (r) => nm(r.c)],
+    ['first_he', t('missFirstHe'), (r) => r.c.first_name_he || ''], ['last_he', t('missLastHe'), (r) => r.c.last_name_he || ''],
+    ['first_en', t('missFirstEn'), (r) => r.c.first_name_en || ''], ['last_en', t('missLastEn'), (r) => r.c.last_name_en || ''],
+    ['parent', t('L2parent'), (r) => parentLine(r.key)], ['mailing', t('mailingName'), (r) => mailingName(r.c) || ''],
     ['name_en', t('enName'), (r) => [r.c.first_name_en, r.c.last_name_en].filter(Boolean).join(' ')],
     ['address', t('address'), (r) => r.c.address || ''], ['city', 'City', (r) => r.c.city || ''], ['state', 'State', (r) => r.c.state || ''],
     ['zip', 'ZIP', (r) => r.c.zip || ''], ['area', t('area'), (r) => r.c.area || ''],
