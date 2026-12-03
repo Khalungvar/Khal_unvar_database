@@ -2841,6 +2841,9 @@ body.tm-open #app-view { visibility: hidden; }
 html:has(body.tm-open), body.tm-open, .tm-root, .tm-body { overscroll-behavior: none; }
 /* מסוף הגבאי (טאבלט): כל החלונות הקופצים למעלה — כדי שהמקלדת לא תסתיר אותם */
 body.tm-open dialog[open] { margin-top: 10px; margin-bottom: auto; max-height: calc(58vh - 10px); overflow: auto; }
+/* 🔐 המנעול של הטאבלט: תמיד בפינה השמאלית העליונה (בכל שפה) — לחיצה ארוכה עליו (2 שניות) פותחת את תפריט האפליקציה */
+.tm-dev { position: fixed; top: 4px; left: 4px; z-index: 50; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(255, 255, 255, .18); border-radius: 10px; }
+.tm-head:has(.tm-dev) { padding-left: 52px; }
 .tm-nav button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* ➕ תרומה חדשה: 3 עמודות */
 .tm-new { height: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
