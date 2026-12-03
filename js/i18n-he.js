@@ -214,6 +214,7 @@ export const HE = {
   "work_manager": "מנהל",
   "work_employee": "עובד",
   "missLabel": "חסר",
+  "L2fullName": "שם מלא",
   "missFirstHe": "שם פרטי בעברית",
   "missLastHe": "שם משפחה בעברית",
   "missFirstEn": "שם פרטי באנגלית",
