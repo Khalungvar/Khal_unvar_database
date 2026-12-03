@@ -32,6 +32,7 @@ const T = {
     searchPl: '🔍 חיפוש בהבטחות', openPledges: 'הבטחות פתוחות', paid: '✓ שולם', noPl: 'אין הבטחות פתוחות 🎉', pledge: 'הבטחה',
     searchAny: '🔍 חיפוש', notYetN: 'עוד לא תרמו', firstPrev: 'קודם מי שתרם ב', inList: '✉ ברשימת התפוצה', give: '➕ לרשום תרומה', allGave: 'כולם כבר תרמו 🎉 (או שרשימת התפוצה ריקה)',
     fTitleHe: 'תואר (עברית)', fFirstHe: 'שם פרטי (עברית)', fLastHe: 'שם משפחה (עברית)', fTitleEn: 'תואר (אנגלית)', fFirstEn: 'שם פרטי (אנגלית)', fLastEn: 'שם משפחה (אנגלית)',
+    dupQ: 'כבר יש במאגר איש קשר עם אותו טלפון / אימייל / שם:', dupUse: 'OK = לבחור אותו (לא להוסיף כפול) · ביטול = להוסיף בכל זאת',
     fPhone: 'טלפון', fEmail: 'אימייל', fAddr: 'כתובת', fCity: 'עיר', fState: 'מדינה', fZip: 'מיקוד', saveGo: '✓ לשמור ולעבור לתרומה', saving: 'שומר…', needName: 'צריך שם פרטי ושם משפחה', contactSaved: '👤 איש הקשר נשמר', editC: '✏ עריכה', contactUpd: '✏ הפרטים עודכנו', fWife: 'שם האישה', editCT: '✏ עריכת פרטים',
     editT: '✏ תיקון תרומה', amountUsd: 'סכום ($)', method: 'אופן תשלום', shownName: 'שם שיוצג (אם "שם אחר")', histNote: 'כל שינוי נשמר בהיסטוריה. אם כבר יצאה קבלה ושינית סכום — שלחו קבלה מחדש (📧).',
     cancelDon: '🗑 ביטול התרומה', closeB: 'סגירה', save: '✓ שמירה', saved: '✓ נשמר', cancelQ: 'לבטל את התרומה של', canceled: '🗑 בוטל',
@@ -63,6 +64,7 @@ const T = {
     searchPl: '🔍 זוכן אין די הבטחות', openPledges: 'אפענע הבטחות', paid: '✓ באצאלט', noPl: 'קיין אפענע הבטחות 🎉', pledge: 'הבטחה',
     searchAny: '🔍 זוכן', notYetN: 'נאך נישט געגעבן', firstPrev: 'פריער די וואס האבן געגעבן אין', inList: '✉ אין דער רשימה', give: '➕ פארשרייבן א נדבה', allGave: 'אלע האבן שוין געגעבן 🎉 (אדער די רשימה איז ליידיג)',
     fTitleHe: 'טיטל (לשון קודש)', fFirstHe: 'ערשטער נאמען (לשון קודש)', fLastHe: 'פאמיליע (לשון קודש)', fTitleEn: 'טיטל (ענגליש)', fFirstEn: 'ערשטער נאמען (ענגליש)', fLastEn: 'פאמיליע (ענגליש)',
+    dupQ: 'ס\'איז שוין דא אין רשימה א קאנטאקט מיט די זעלבע טעלעפאן / אימעיל / נאמען:', dupUse: 'OK = אים אויסקלייבן (נישט צולייגן דאפל) · Cancel = פונדעסטוועגן צולייגן',
     fPhone: 'טעלעפאן', fEmail: 'אימעיל', fAddr: 'אדרעס', fCity: 'שטאט', fState: 'סטעיט', fZip: 'זיפ', saveGo: '✓ אפהיטן און גיין צו דער נדבה', saving: 'היט אפ…', needName: 'מ\'דארף א ערשטן נאמען און א פאמיליע', contactSaved: '👤 דער קאנטאקט איז אפגעהיטן', editC: '✏ רעדאקטירן', contactUpd: '✏ די פרטים זענען דערהיינטיגט', fWife: 'ווייב\'ס נאמען', editCT: '✏ רעדאקטירן פרטים',
     editT: '✏ פאררעכטן א נדבה', amountUsd: 'סכום ($)', method: 'ווי באצאלט', shownName: 'נאמען אויפן סקרין (ביי "אן אנדער נאמען")', histNote: 'יעדע ענדערונג ווערט פארשריבן. אויב א קבלה איז שוין ארויס און דער סכום האט זיך געטוישט — שיקט א נייע קבלה (📧).',
     cancelDon: '🗑 בטל\'ן די נדבה', closeB: 'צומאכן', save: '✓ אפהיטן', saved: '✓ אפגעהיטן', cancelQ: 'בטל\'ן די נדבה פון', canceled: '🗑 בטל געמאכט',
@@ -94,6 +96,7 @@ const T = {
     searchPl: '🔍 Search pledges', openPledges: 'open pledges', paid: '✓ Paid', noPl: 'No open pledges 🎉', pledge: 'Pledge',
     searchAny: '🔍 Search', notYetN: "haven't given yet", firstPrev: 'first those who gave in', inList: '✉ On the list', give: '➕ Record a donation', allGave: 'Everyone has given 🎉 (or the list is empty)',
     fTitleHe: 'Title (Hebrew)', fFirstHe: 'First name (Hebrew)', fLastHe: 'Last name (Hebrew)', fTitleEn: 'Title', fFirstEn: 'First name', fLastEn: 'Last name',
+    dupQ: 'There is already a contact with the same phone / email / name:', dupUse: 'OK = choose him (no duplicate) · Cancel = add anyway',
     fPhone: 'Phone', fEmail: 'Email', fAddr: 'Address', fCity: 'City', fState: 'State', fZip: 'Zip', saveGo: '✓ Save and go to donation', saving: 'Saving…', needName: 'A first and last name are required', contactSaved: '👤 Contact saved', editC: '✏ Edit', contactUpd: '✏ Details updated', fWife: "Wife's name", editCT: '✏ Edit details',
     editT: '✏ Fix donation', amountUsd: 'Amount ($)', method: 'Payment method', shownName: 'Name shown (if "Other name")', histNote: 'Every change is kept in the history. If a receipt was already sent and you changed the amount — send a new receipt (📧).',
     cancelDon: '🗑 Cancel donation', closeB: 'Close', save: '✓ Save', saved: '✓ Saved', cancelQ: 'Cancel the donation of', canceled: '🗑 Canceled',
@@ -1081,7 +1084,23 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
         st.who = contactById(eid) || st.who; st.editId = ''; st.tab = 'new';
         drawAll(); toast(L().contactUpd); return;
       }
-      const id = await saveContact({ ...ct, is_alive: true }, { mobile: mobile || '', email_1: em2 });
+      // 🔎 כפילות: אותו טלפון / אימייל / שם — להציע לבחור את הקיים במקום להוסיף כפול
+      const dg = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+      const nm = (a2, b2) => `${String(a2 || '').trim()} ${String(b2 || '').trim()}`.trim().toLowerCase();
+      const pm = dg(mobile); const lem = em2.toLowerCase();
+      const nHe = nm(ct.first_name_he, ct.last_name_he); const nEn = nm(ct.first_name_en, ct.last_name_en);
+      const dup = state.contacts.find((cc) => {
+        const pp = state.phones.get(String(cc.contact_id)) || {};
+        return (pm.length >= 7 && [pp.mobile, pp.home_phone].some((v) => dg(v) === pm))
+          || (lem && [pp.email_1, pp.email_2].some((v) => String(v || '').trim().toLowerCase() === lem))
+          || (nHe.includes(' ') && nm(cc.first_name_he, cc.last_name_he) === nHe)
+          || (nEn.includes(' ') && nm(cc.first_name_en, cc.last_name_en) === nEn);
+      });
+      if (dup && confirm(`${L().dupQ}\n\n${nameOf(dup)}\n\n${L().dupUse}`)) {
+        resetForm(); st.who = dup; st.tab = 'new'; drawAll(); return;
+      }
+      // 🏷 סימון "נוסף מהמסוף" — כדי למצוא אחר כך במחשב את כל מי שנוסף כאן (ולהשלים פרטים)
+      const id = await saveContact({ ...ct, is_alive: true, community_tags: 'נוסף מהמסוף' }, { mobile: mobile || '', email_1: em2 });
       dirtyTabs.add('Contacts'); dirtyTabs.add('Phones');
       // גם לרשימת התפוצה של הקמפיין (בלי תגית)
       try {
