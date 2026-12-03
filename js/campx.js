@@ -224,6 +224,18 @@ const emailOf = (id) => (state.phones.get(String(id)) || {}).email_1 || '';
 const addrOf = (c) => [c.address, c.city, c.state, c.zip].filter(Boolean).join(', ');
 const keyOf = (x) => (x.contact_id ? `c:${x.contact_id}` : `n:${String(x.name || x.donor_name || '').trim()}`);
 const dKey = (d) => (d.contact_id ? `c:${d.contact_id}` : `n:${String(d.donor_name || '').trim()}`);
+// עמודות הטבלה של המוזמנים — כפתורים להצגה/הסתרה, נשמר במחשב (localStorage)
+const INV_COLS = [
+  ['name', 'שם מלא', 1], ['first_he', 'שם פרטי', 0], ['last_he', 'שם משפחה', 0], ['first_en', 'First name', 0], ['last_en', 'Last name', 0],
+  ['phone', 'טלפון', 1], ['mobile', 'נייד', 0], ['home', 'טלפון בבית', 0], ['email', 'מייל', 0],
+  ['address', 'כתובת', 0], ['city', 'עיר', 0], ['zip', 'מיקוד', 0], ['area', 'אזור', 0],
+  ['tier', 'דרגה', 1], ['suggested', 'מוצע', 1], ['hist', 'שנים קודמות', 1], ['cur', 'השנה', 1], ['status', 'סטטוס', 1], ['gab', 'גבאי', 1], ['table', 'שולחן', 1], ['note', 'הערה', 1],
+];
+const INV_COLS_KEY = 'cx-inv-cols';
+const invColsLoad = () => { try { const v = JSON.parse(localStorage.getItem(INV_COLS_KEY) || 'null'); if (Array.isArray(v)) return new Set(v); } catch (e) { /* */ } return new Set(INV_COLS.filter((x) => x[2]).map((x) => x[0])); };
+const invColsSave = (set) => { try { localStorage.setItem(INV_COLS_KEY, JSON.stringify([...set])); } catch (e) { /* */ } };
+const ctOf = (r) => (r.contact_id ? contactById(r.contact_id) : null) || {};
+const phOf = (r) => (r.contact_id ? state.phones.get(String(r.contact_id)) : null) || {};
 export const STATUS = { invited: 'הוזמן', pledged: 'הבטיח', paid: 'שילם', partial: 'שילם חלק', declined: 'סירב', skip: 'לא לפנות' };
 
 /** שמות הקמפיינים של השנים הקודמות (לסדרה שנתית) */
@@ -294,8 +306,10 @@ export async function openInvites(c, { toast = () => {}, openCard = null, startT
   const prev = prevNames(c, Math.max(1, Number(S.years_back) || 0));
   const allNames = [c.name, ...prev.map((p) => p.name)];
   const gab = allUsers().filter((u) => !(S.gabbaim || []).length || (S.gabbaim || []).includes(u.email));
+  const extraColsOf = () => Boolean(S.extras?.seating);
   const gName = (e) => allUsers().find((u) => u.email === e)?.name || e;
   let filter = startTab; let tierF = ''; let gabF = ''; let q = '';
+  const on = invColsLoad();
   const sel = new Set();
 
   const enrich = () => {
@@ -350,29 +364,36 @@ export async function openInvites(c, { toast = () => {}, openCard = null, startT
         <select data-gabf><option value="">כל הגבאים</option>${gab.map((u) => `<option value="${h(u.email)}"${gabF === u.email ? ' selected' : ''}>${h(u.name)}</option>`).join('')}</select>
         <input data-q placeholder="חיפוש…" value="${h(q)}">
       </div>
+      <div class="tags lb-chips cx-cols">${INV_COLS.filter(([k]) => k !== 'table' || extraCols).filter(([k]) => k !== 'hist' || prev.length).map(([k, l]) => `<button type="button" class="chip toggle${on.has(k) ? ' on' : ''}" data-col="${k}">${h(l)}</button>`).join('')}</div>
       <div class="cx-bulk"${sel.size ? '' : ' hidden'}><b>${sel.size} נבחרו:</b>
         <select data-bulk-gab><option value="">שיוך לגבאי…</option>${gab.map((u) => `<option value="${h(u.email)}">${h(u.name)}</option>`).join('')}<option value="-">— ללא —</option></select>
         <select data-bulk-tier><option value="">דרגה…</option>${tiers.map((t) => `<option value="${h(t.id)}">${h(t.name)}</option>`).join('')}</select>
         <button type="button" class="btn small-btn" data-a="bulkdel">הסרה מהרשימה</button></div>
       <p class="cx-auto"><button type="button" class="btn small-btn" data-a="split">📞 חלוקת הלא-משויכים שלא תרמו בין ${gab.length} גבאים</button></p>
       <div class="cx-tbl-wrap"><table class="ms-table cx-tbl"><thead><tr>
-        <th><input type="checkbox" data-all></th><th>שם</th><th>טלפון</th><th>דרגה</th><th>מוצע</th>
-        ${prev.map((p) => `<th>${h(p.year)}</th>`).join('')}<th>השנה</th><th>סטטוס</th><th>גבאי</th>${extraCols ? '<th>שולחן</th>' : ''}<th>הערה</th><th></th></tr></thead>
+        <th><input type="checkbox" data-all></th>${INV_COLS.filter(([k]) => on.has(k) && (k !== 'table' || extraCols)).map(([k, l]) => (k === 'hist' ? prev.map((p) => `<th>${h(p.year)}</th>`).join('') : `<th>${h(l)}</th>`)).join('')}<th></th></tr></thead>
         <tbody>${shown.map((x) => {
     const i = rows.indexOf(x.r);
     const up = x.last && x.cur ? (x.cur >= x.last ? 'up' : 'down') : '';
+    const ct = ctOf(x.r); const ph = phOf(x.r); const tx = (v, ltr) => `<td${ltr ? ' dir="ltr"' : ''}>${h(v || '')}</td>`;
+    const cell = {
+      first_he: () => tx(ct.first_name_he), last_he: () => tx(ct.last_name_he), first_en: () => tx(ct.first_name_en, 1), last_en: () => tx(ct.last_name_en, 1),
+      mobile: () => tx(ph.mobile, 1), home: () => tx(ph.home_phone, 1), email: () => tx(ph.email_1 || x.r.email, 1),
+      address: () => tx(ct.address || (x.r.contact_id ? '' : x.r.address), 1), city: () => tx(ct.city, 1), zip: () => tx(ct.zip, 1), area: () => tx(ct.area),
+      name: () => `<td>${x.r.contact_id ? `<a href="#" data-card="${h(x.r.contact_id)}">${h(x.r.name)}</a>` : `${h(x.r.name)} <span class="badge muted">חיצוני</span>`}</td>`,
+      phone: () => `<td dir="ltr">${x.r.phone ? `<a href="tel:${h(String(x.r.phone).replace(/[^\d+]/g, ''))}">${h(x.r.phone)}</a>` : ''}</td>`,
+      tier: () => `<td><select data-k="tier"><option value=""></option>${tiers.map((t) => `<option value="${h(t.id)}"${x.r.tier === t.id ? ' selected' : ''}>${h(t.name)}</option>`).join('')}</select></td>`,
+      suggested: () => `<td><input data-k="suggested" type="number" min="0" value="${h(x.r.suggested)}" placeholder="${x.sug || ''}" class="cx-num"></td>`,
+      hist: () => `${x.hist.map((v) => `<td class="num" dir="ltr">${v ? money(v) : ''}</td>`).join('')}`,
+      cur: () => `<td class="num ${up}" dir="ltr">${x.cur ? money(x.cur) : ''}</td>`,
+      status: () => `<td><select data-k="status_manual" title="אוטומטי: ${h(STATUS[x.auto])}"><option value="">${h(STATUS[x.auto])} (אוטו׳)</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}"${x.r.status_manual === k ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></td>`,
+      gab: () => `<td><select data-k="assigned_to"><option value=""></option>${gab.map((u) => `<option value="${h(u.email)}"${x.r.assigned_to === u.email ? ' selected' : ''}>${h(u.name)}</option>`).join('')}${x.r.assigned_to && !gab.some((u) => u.email === x.r.assigned_to) ? `<option selected value="${h(x.r.assigned_to)}">${h(gName(x.r.assigned_to))}</option>` : ''}</select></td>`,
+      table: () => `<td><input data-k="table_no" value="${h(x.r.table_no)}" class="cx-num"></td>`,
+      note: () => `<td><input data-k="note" value="${h(x.r.note)}"></td>`,
+    };
     return `<tr data-i="${i}" class="st-${x.status}">
           <td><input type="checkbox" data-sel${sel.has(i) ? ' checked' : ''}></td>
-          <td>${x.r.contact_id ? `<a href="#" data-card="${h(x.r.contact_id)}">${h(x.r.name)}</a>` : `${h(x.r.name)} <span class="badge muted">חיצוני</span>`}</td>
-          <td dir="ltr">${x.r.phone ? `<a href="tel:${h(String(x.r.phone).replace(/[^\d+]/g, ''))}">${h(x.r.phone)}</a>` : ''}</td>
-          <td><select data-k="tier"><option value=""></option>${tiers.map((t) => `<option value="${h(t.id)}"${x.r.tier === t.id ? ' selected' : ''}>${h(t.name)}</option>`).join('')}</select></td>
-          <td><input data-k="suggested" type="number" min="0" value="${h(x.r.suggested)}" placeholder="${x.sug || ''}" class="cx-num"></td>
-          ${x.hist.map((v) => `<td class="num" dir="ltr">${v ? money(v) : ''}</td>`).join('')}
-          <td class="num ${up}" dir="ltr">${x.cur ? money(x.cur) : ''}</td>
-          <td><select data-k="status_manual" title="אוטומטי: ${h(STATUS[x.auto])}"><option value="">${h(STATUS[x.auto])} (אוטו׳)</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}"${x.r.status_manual === k ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></td>
-          <td><select data-k="assigned_to"><option value=""></option>${gab.map((u) => `<option value="${h(u.email)}"${x.r.assigned_to === u.email ? ' selected' : ''}>${h(u.name)}</option>`).join('')}${x.r.assigned_to && !gab.some((u) => u.email === x.r.assigned_to) ? `<option selected value="${h(x.r.assigned_to)}">${h(gName(x.r.assigned_to))}</option>` : ''}</select></td>
-          ${extraCols ? `<td><input data-k="table_no" value="${h(x.r.table_no)}" class="cx-num"></td>` : ''}
-          <td><input data-k="note" value="${h(x.r.note)}"></td>
+          ${INV_COLS.filter(([k]) => on.has(k) && (k !== 'table' || extraCols)).map(([k]) => cell[k]()).join('')}
           <td><button type="button" class="btn small-btn" data-don>+ תרומה</button></td></tr>`;
   }).join('') || `<tr><td colspan="20" class="empty">${rows.length ? 'אין תוצאות בסינון הזה' : 'עדיין אין מוזמנים — הוסיפו מאנשי קשר, מרשימה שמורה, או מתורמי השנה שעברה.'}</td></tr>`}</tbody></table></div>`;
     const w = $('.cx-tbl-wrap', dlg); if (w) w.scrollTop = scroll;
@@ -388,6 +409,7 @@ export async function openInvites(c, { toast = () => {}, openCard = null, startT
   const wire = (shown) => {
     $('.x-close', dlg).onclick = close;
     $$('[data-f]', dlg).forEach((b) => { b.onclick = () => { filter = b.dataset.f; draw(); }; });
+    $$('[data-col]', dlg).forEach((b) => { b.onclick = () => { const k = b.dataset.col; if (on.has(k)) on.delete(k); else on.add(k); invColsSave(on); draw(); }; });
     $('[data-tierf]', dlg).onchange = (e) => { tierF = e.target.value; draw(); };
     $('[data-gabf]', dlg).onchange = (e) => { gabF = e.target.value; draw(); };
     const qi = $('[data-q]', dlg); qi.oninput = () => { q = qi.value.trim().toLowerCase(); clearTimeout(qi._t); qi._t = setTimeout(() => { draw(); const n = $('[data-q]', dlg); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -465,8 +487,17 @@ export async function openInvites(c, { toast = () => {}, openCard = null, startT
       list.forEach((x, i) => { x.r.assigned_to = gab[i % gab.length].email; }); mark(); draw();
     } else if (a === 'xl') {
       const list = enrich().filter(match);
-      const head = ['name', 'phone', 'email', 'address', 'tier', 'suggested', ...prev.map((p, i) => (i === 0 ? 'last_year' : `year_${p.year}`)), 'this_year', 'status', 'gabbai', 'table', 'note'];
-      downloadXlsx(`מוזמנים ${c.name}`, head, list.map((x) => [x.r.name, x.r.phone, x.r.email, x.r.address, tiers.find((t) => t.id === x.r.tier)?.name || '', x.sug || '', ...x.hist, x.cur, STATUS[x.status], gName(x.r.assigned_to), x.r.table_no, x.r.note]), { sheet: 'invites' });
+      const XV = {
+        name: ['name', (x) => [x.r.name]], first_he: ['first_name_he', (x) => [ctOf(x.r).first_name_he || '']], last_he: ['last_name_he', (x) => [ctOf(x.r).last_name_he || '']],
+        first_en: ['first_name', (x) => [ctOf(x.r).first_name_en || '']], last_en: ['last_name', (x) => [ctOf(x.r).last_name_en || '']],
+        phone: ['phone', (x) => [x.r.phone]], mobile: ['mobile', (x) => [phOf(x.r).mobile || '']], home: ['home_phone', (x) => [phOf(x.r).home_phone || '']], email: ['email', (x) => [phOf(x.r).email_1 || x.r.email || '']],
+        address: ['address', (x) => [ctOf(x.r).address || (x.r.contact_id ? '' : x.r.address) || '']], city: ['city', (x) => [ctOf(x.r).city || '']], zip: ['zip', (x) => [ctOf(x.r).zip || '']], area: ['area', (x) => [ctOf(x.r).area || '']],
+        tier: ['tier', (x) => [tiers.find((t) => t.id === x.r.tier)?.name || '']], suggested: ['suggested', (x) => [x.sug || '']], hist: [null, (x) => x.hist], cur: ['this_year', (x) => [x.cur]],
+        status: ['status', (x) => [STATUS[x.status]]], gab: ['gabbai', (x) => [gName(x.r.assigned_to)]], table: ['table', (x) => [x.r.table_no]], note: ['note', (x) => [x.r.note]],
+      };
+      const ks = INV_COLS.map(([k]) => k).filter((k) => on.has(k) && (k !== 'table' || extraColsOf()) && (k !== 'hist' || prev.length));
+      const head = ks.flatMap((k) => (k === 'hist' ? prev.map((p, i) => (i === 0 ? 'last_year' : `year_${p.year}`)) : [XV[k][0]]));
+      downloadXlsx(`מוזמנים ${c.name}`, head, list.map((x) => ks.flatMap((k) => XV[k][1](x))), { sheet: 'invites' });
     } else if (a === 'savelist') {
       const list = enrich().filter(match).filter((x) => x.r.contact_id);
       if (!list.length) { toast('אין אנשי קשר בסינון הזה'); return; }
