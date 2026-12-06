@@ -212,6 +212,25 @@ function draw(force = false) {
     secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; if (b.shine) { el.classList.add('shine'); el.style.setProperty('--sd', `${-((ti++ * 1.37) % (Number(b.shineSpeed) || 8))}s`); } }));
     if (secs.length > 1 && b.split === 'fill') { fillParts(secs, b); secs.forEach((sec) => fitAll([sec], b)); }
     else fitAll(secs, b); // חלוקה שווה — כל הקוביות של הסוג יחד
+    fillEmpty(secs, b);
+  });
+}
+/** משבצות ריקות: ממלא את המקום הפנוי בקובייה במשבצות ריקות באותו גודל (בלי ברק). תורם חדש נכנס במקום הריקה הראשונה. */
+function fillEmpty(secs, b) {
+  if (b.empty === false) return;
+  const sample = secs.map((sec) => sec.querySelector('.ds-tile:not(.ds-empty)')).find(Boolean);
+  const inner = sample ? [...sample.children].filter((c) => !c.classList.contains('ds-orn')).map((c) => c.outerHTML).join('') : `<div class="nm">&nbsp;</div>${b.dedShow ? `<div class="dd" style="font-size:${b.dedRel}%">&nbsp;</div>` : ''}`;
+  const css = tileCss(b); const base = Math.max(1, Number(b.perRow) || 1);
+  secs.forEach((sec) => {
+    const box = sec.querySelector('.ds-tiles'); const tr = box && box.querySelector('.ds-track');
+    if (!tr || tr.classList.contains('roll')) return;
+    if (!tr.children.length) { tr.style.gridTemplateColumns = `repeat(${base}, minmax(0, 1fr))`; tr.style.fontSize = px(Number(b.maxSize) || 30); }
+    for (let i = 0; i < 400; i += 1) {
+      const el = document.createElement('div'); el.className = 'ds-tile ds-empty'; el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = `<div style="visibility:hidden">${inner}</div>`; el.style.cssText = css;
+      tr.append(el);
+      if (tr.scrollHeight > box.clientHeight + 1) { el.remove(); break; }
+    }
   });
 }
 /** "למלא קודם את הראשונה": כל קובייה מקבלת כמה שנכנס בגודל המקסימלי, והשאר עובר לבאה */
