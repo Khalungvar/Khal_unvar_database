@@ -221,15 +221,18 @@ function fillEmpty(secs, b) {
   const sample = secs.map((sec) => sec.querySelector('.ds-tile:not(.ds-empty)')).find(Boolean);
   const inner = sample ? [...sample.children].filter((c) => !c.classList.contains('ds-orn')).map((c) => c.outerHTML).join('') : `<div class="nm">&nbsp;</div>${b.dedShow ? `<div class="dd" style="font-size:${b.dedRel}%">&nbsp;</div>` : ''}`;
   const css = tileCss(b); const base = Math.max(1, Number(b.perRow) || 1);
+  // גובה משבצת ריקה = המשבצת המלאה הנמוכה ביותר (שורה אחת), שלא יימעכו לפסים דקים
+  const hs = secs.flatMap((sec) => [...sec.querySelectorAll('.ds-tile:not(.ds-empty)')]).map((t) => t.getBoundingClientRect().height).filter((h) => h > 4);
+  const tileH = hs.length ? Math.round(Math.min(...hs)) : 0;
   secs.forEach((sec) => {
     const box = sec.querySelector('.ds-tiles'); const tr = box && box.querySelector('.ds-track');
     if (!tr || tr.classList.contains('roll')) return;
     if (!tr.children.length) { tr.style.gridTemplateColumns = `repeat(${base}, minmax(0, 1fr))`; tr.style.fontSize = px(Number(b.maxSize) || 30); }
     for (let i = 0; i < 400; i += 1) {
       const el = document.createElement('div'); el.className = 'ds-tile ds-empty'; el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = `<div style="visibility:hidden">${inner}</div>`; el.style.cssText = `${css}opacity:${(Number(b.emptyOp) || 85) / 100};`; // ריקה = 15% שקופה יותר
+      el.innerHTML = `<div style="visibility:hidden">${inner}</div>`; el.style.cssText = `${css}opacity:${(Number(b.emptyOp) || 85) / 100};${tileH ? `height:${tileH}px;min-height:${tileH}px;flex:none;` : ''}`; // ריקה = 15% שקופה יותר, באותו גובה כמו משבצת מלאה
       tr.append(el);
-      if (tr.scrollHeight > box.clientHeight + 1) { el.remove(); break; }
+      if (tr.scrollHeight > box.clientHeight + 1 || el.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 1) { el.remove(); break; }
     }
   });
 }
