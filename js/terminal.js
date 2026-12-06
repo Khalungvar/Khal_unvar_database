@@ -848,14 +848,18 @@ export async function openTerminal(c, { ui, kiosk = false, lang = '' } = {}) {
     const l4 = $('[name=l4]', dlg);
     l4.addEventListener('input', () => { l4.value = l4.value.replace(/\D/g, '').slice(0, 4); });
     $('[data-close]', dlg).onclick = () => dlg.close();
+    let saving = false; // 🔒 לחיצה אחת בלבד — בלי זה לחיצה כפולה רשמה את התרומה כמה פעמים
     $('form', dlg).onsubmit = async (e) => {
       e.preventDefault();
+      if (saving) return;
+      saving = true;
+      const btn = $('[type=submit]', dlg); const lbl = btn.textContent; btn.disabled = true; btn.textContent = '…';
       try {
         const id = await saveDonation({ ...x.d, payment_method: CARD, card_last4: l4.value.trim() });
         dlg.close(); cardClear(); resetForm(); drawAll(); toast(`✅ ${L().recorded} ${money(x.a)} — ${x.name}`);
         if (x.deds && x.deds.length) saveYz(x.d.contact_id, x.deds);
         afterPaid(id, x);
-      } catch (x2) { toast(`❌ ${errMsg(x2)}`, 'error'); }
+      } catch (x2) { saving = false; btn.disabled = false; btn.textContent = lbl; toast(`❌ ${errMsg(x2)}`, 'error'); }
     };
   }
 
