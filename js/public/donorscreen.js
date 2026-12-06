@@ -76,6 +76,12 @@ function nameParts(D, x) {
   if (x.x === 'hide') return null;
   if (x.x === 'anon') return { full: D.anonText || 'הרוצה בעילום שמו', anon: true };
   if (x.full) return { full: x.full };
+  // תרומה בלי איש קשר: השרת לפעמים שולח בלי שם — לוקחים את השם שהוקלד מהמפתח (n + שם). "Phone donor" = אנונימי
+  if (!x.f && !x.l && /^n/.test(x.k || '')) {
+    const nm = String(x.k).slice(1).trim();
+    if (!nm || nm === 'Phone donor' || /^row0\./.test(nm)) return { full: D.anonText || 'הרוצה בעילום שמו', anon: true };
+    return { full: nm };
+  }
   const t = D.titles === 'none' ? '' : D.titles === 'fixed' ? D.fixedTitle : x.t;
   return { t: t || '', f: x.f || '', l: x.l || '', s: x.s || '' };
 }
