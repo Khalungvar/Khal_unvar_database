@@ -308,6 +308,15 @@ async function load() {
 }
 
 if (!SLUG) root.innerHTML = '<p class="ds-err">חסר קישור לקמפיין</p>';
+// 🔄 גרסה חדשה של המסך: כל 3 דקות בודק את מספר הגרסה בדף; אם השתנה — טוען מחדש לבד (בלי לגעת במחשב)
+const myVer = () => (/donorscreen\.js\?v=(\d+)/.exec([...document.scripts].map((x) => x.src).join(' ')) || [])[1] || '';
+if (!PREVIEW) setInterval(async () => {
+  try {
+    const t = await (await fetch(`donor-screen.html?_r=${Date.now()}`, { cache: 'no-store' })).text();
+    const nv = (/donorscreen\.js\?v=(\d+)/.exec(t) || [])[1];
+    if (nv && myVer() && nv !== myVer()) { const u = new URL(location.href); u.searchParams.set('_r', String(Date.now())); location.replace(u.toString()); }
+  } catch (e) { /* אין רשת — ננסה שוב */ }
+}, 180000);
 else { load(); setInterval(load, 10000); setInterval(() => { if (DATA && [...flashUntil.values()].some((t) => t > Date.now() - 2000)) draw(true); }, 4000); }
 let rz = 0; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => draw(true), 200); });
 if (!PREVIEW) document.addEventListener('dblclick', () => { document.documentElement.requestFullscreen?.().catch(() => {}); });
