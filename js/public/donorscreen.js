@@ -123,7 +123,10 @@ function tileCss(b) {
   const fw = Number(b.frameW) || 0;
   const bw = { simple: fw, dashed: fw, gold: fw, double: Math.max(4, fw * 2), corners: 1, none: 0, image: b.frameImg && assetNow.get(b.frameImg) ? Math.max(8, fw * 6) : fw }[b.frame] ?? fw;
   const shine = b.shine ? `--sc:${b.shineColor || '#ffffff'};--bw:${px(bw)};--sw:${px(Math.max(2, bw))};--ss:${Math.max(1, Number(b.shineSpeed) || 8)}s;` : '';
-  return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};line-height:${Number(b.lineH) || 1.15};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
+  // גובה קבוע: שתי שורות (לפי גודל האותיות של הקובייה) — כל המשבצות שוות, שורה אחת מתמרכזת, והכל קטן יחד
+  const lh = Number(b.lineH) || 1.15; const pyEm = (Number(b.padY) || 0) / 100;
+  const fixH = `height:calc(${(2 * lh + 2 * pyEm).toFixed(3)}em + ${px(2 * bw)});flex:none;`;
+  return `${fr}${sh ? `box-shadow:${sh};` : ''}${shine}${fixH}border-radius:${px(b.radius)};background:${rgba(b.tileBg, b.tileAlpha)};color:${b.nameColor};line-height:${Number(b.lineH) || 1.15};padding:${(Number(b.padY) || 0) / 100}em ${(Number(b.padX) || 0) / 100}em;--hl:${DISP.hl.color};`;
 }
 
 // ---------- ציור ----------
@@ -218,8 +221,21 @@ function draw(force = false) {
     secs.forEach((sec) => sec.querySelectorAll('.ds-tile').forEach((el) => { el.style.cssText += css; if (b.shine) { el.classList.add('shine'); el.style.setProperty('--sd', `${-((ti++ * 1.37) % (Number(b.shineSpeed) || 8))}s`); } }));
     if (secs.length > 1 && b.split === 'fill') { fillParts(secs, b); secs.forEach((sec) => fitAll([sec], b)); }
     else fitAll(secs, b); // חלוקה שווה — כל הקוביות של הסוג יחד
+    secs.forEach((sec) => sec.querySelectorAll('.ds-tile:not(.ds-empty)').forEach(shrinkInside));
     fillEmpty(secs, b);
   });
+}
+/** שם שלא נכנס בגובה הקבוע (שתי שורות): מקטינים רק את השם (ואם צריך גם את ההקדשה) — המשבצת לא גדלה */
+function shrinkInside(el) {
+  // מודדים את התוכן עצמו (לא scrollHeight — הברק מסביב למשבצת מגדיל אותו)
+  const cs = getComputedStyle(el); const avail = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) + 1;
+  const kids = [...el.children].filter((c) => !c.classList.contains('ds-orn'));
+  const over = () => kids.reduce((t, c) => t + c.offsetHeight + parseFloat(getComputedStyle(c).marginTop || 0), 0) > avail;
+  if (!over()) return;
+  const nm = el.querySelector(':scope > .nm'); const dds = [...el.querySelectorAll(':scope > .dd')];
+  for (let f = 95; f >= 55 && over(); f -= 5) { if (nm) nm.style.fontSize = `${f}%`; }
+  const d0 = dds.map((d) => parseFloat(d.style.fontSize) || 100);
+  for (let f = 95; f >= 55 && over(); f -= 5) dds.forEach((d, i) => { d.style.fontSize = `${(d0[i] * f) / 100}%`; });
 }
 /** משבצות ריקות: ממלא את המקום הפנוי בקובייה במשבצות ריקות באותו גודל (בלי ברק). תורם חדש נכנס במקום הריקה הראשונה. */
 function fillEmpty(secs, b) {
