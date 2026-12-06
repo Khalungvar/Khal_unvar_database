@@ -227,7 +227,7 @@ function fillEmpty(secs, b) {
     if (!tr.children.length) { tr.style.gridTemplateColumns = `repeat(${base}, minmax(0, 1fr))`; tr.style.fontSize = px(Number(b.maxSize) || 30); }
     for (let i = 0; i < 400; i += 1) {
       const el = document.createElement('div'); el.className = 'ds-tile ds-empty'; el.setAttribute('aria-hidden', 'true');
-      el.innerHTML = `<div style="visibility:hidden">${inner}</div>`; el.style.cssText = css;
+      el.innerHTML = `<div style="visibility:hidden">${inner}</div>`; el.style.cssText = `${css}opacity:${(Number(b.emptyOp) || 85) / 100};`; // ריקה = 15% שקופה יותר
       tr.append(el);
       if (tr.scrollHeight > box.clientHeight + 1) { el.remove(); break; }
     }
