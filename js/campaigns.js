@@ -4,7 +4,7 @@
 //     ווען מ'שטעלט עפעס ספעציעל פאר יענעם יאר (ציל, הערה). אזוי קען עס נישט "צעפאלן" אדער זיך פארדאפלען.
 //  איינמאליג (לשונית Campaigns, kind=once): א קאמפיין פאר איין מאל.
 import { state, loadAll, saveCampaign, saveYearly } from './data.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { isTrue, splitTags, escapeHtml as h } from './util.js';
 import { toHebrew, yearLabel, todayIso, yearFromLabel } from './hebdate.js';
 import { scopeOrgs, defaultOrg, yearlyOf } from './scope.js';
@@ -309,12 +309,34 @@ function renderSeries(main) {
   }
 }
 
+// ---------- מיון רשימת התרומות בדף הקמפיין: סכום / א־ב / חדש↔ישן (נזכר בדפדפן) ----------
+let campSort = (() => { try { return localStorage.getItem('camp-sort') || 'amt'; } catch { return 'amt'; } })();
+function sortLabels() {
+  const en = getLang() === 'en';
+  return en ? [['amt', 'Largest first'], ['abc', 'A–Z'], ['new', 'Newest first'], ['old', 'Oldest first']]
+    : [['amt', 'מהגדול לקטן'], ['abc', 'א־ב'], ['new', 'חדש ← ישן'], ['old', 'ישן ← חדש']];
+}
+function sortCampList(arr) {
+  const byId = new Map((state.contacts || []).map((c) => [String(c.contact_id), c]));
+  const abcKey = (d) => {
+    const c = d.contact_id ? byId.get(String(d.contact_id)) : null;
+    if (c) return `${String(c.last_name_he || c.last_name_en || '').trim()}\u0001${String(c.first_name_he || c.first_name_en || '').trim()}`;
+    return String(d.donor_name || donorName(d) || '').trim();
+  };
+  const amt = (d) => Number(String(d.amount_usd || 0).replace(/[$,]/g, '')) || 0;
+  const when = (d) => `${String(d.date || '')}\u0001${String(Number(d.donation_id || 0)).padStart(9, '0')}`;
+  const byName = (a, b) => abcKey(a).localeCompare(abcKey(b), 'he');
+  if (campSort === 'abc') return arr.sort((a, b) => byName(a, b) || amt(b) - amt(a));
+  if (campSort === 'new') return arr.sort((a, b) => when(b).localeCompare(when(a)));
+  if (campSort === 'old') return arr.sort((a, b) => when(a).localeCompare(when(b)));
+  return arr.sort((a, b) => amt(b) - amt(a) || donorName(a).localeCompare(donorName(b), 'he'));
+}
+
 // ---------- בלאט פון איין קאמפיין (איין יאר) ----------
 function renderCampaign(main) {
   const c = campaignByName(current.key);
   if (!c) { main.innerHTML = `<p class="empty">${h(t('noCampaigns'))}</p>`; return; }
-  const list = c.list.slice()
-    .sort((a, b) => Number(b.amount_usd || 0) - Number(a.amount_usd || 0) || donorName(a).localeCompare(donorName(b), 'he'));
+  const list = sortCampList(c.list.slice());
   const isY = c.kind === 'yearly';
   const prevYear = isY ? allCampaigns().find((x) => x.kind === 'yearly' && x.series === c.series
     && yearFromLabel(x.year) === yearFromLabel(c.year) - 1) || null : null;
@@ -343,7 +365,9 @@ function renderCampaign(main) {
     ${prevYear ? `<div class="lapsed-bar"><button type="button" class="btn nav-btn" id="camp-lapsed">👥 ${h(t('lapsedBtn', { n: lapsedOf(c, prevYear).length }))}</button></div>
       <div id="lapsed-box" hidden></div>` : ''}
     ${isY ? compareChartHtml(c, prevYear) : ''}
+    <div class="camp-sort" style="display:flex;gap:.4em;flex-wrap:wrap;align-items:center;margin:.6em 0">${sortLabels().map(([k, lbl]) => `<button type="button" class="btn small-btn${k === campSort ? ' primary' : ''}" data-camp-sort="${k}">${h(lbl)}</button>`).join('')}</div>
     <div class="list">${list.map((d) => donationRow(d)).join('') || `<p class="empty">${h(t('noDonationsYet'))}</p>`}</div>`;
+  main.querySelectorAll('[data-camp-sort]').forEach((b) => { b.onclick = () => { campSort = b.dataset.campSort; try { localStorage.setItem('camp-sort', campSort); } catch { /* */ } renderCampaign(main); }; });
   if (isY) wireCompareChart(main, c, prevYear);
   if (prevYear) {
     $('#camp-lapsed', main).onclick = () => {
