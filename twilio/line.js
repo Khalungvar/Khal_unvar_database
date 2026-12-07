@@ -84,7 +84,8 @@ exports.handler = async function (context, event, callback) {
   try {
     // ---------- פתיחה ----------
     if (!step) {
-      say(tw, 'Ohr HaTorah campaign for Ungvar Kollelim, welcome.');
+      tw.pause({ length: 1 }); // שנייה של שקט לפני הפתיחה
+      tw.say(VOICE).prosody({ rate: '85%' }, 'Hello, and welcome.'); // רק הפתיחה — קצת יותר לאט
       askAmount(tw);
       return done();
     }
