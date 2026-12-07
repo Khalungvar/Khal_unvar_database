@@ -2212,6 +2212,25 @@ function start() {
   initPairCode();
   $('#btn-logout').onclick = logout;
   $('#btn-refresh').onclick = refresh;
+  // 🔄 רענון אוטומטי: כל 2 דקות, וגם כשחוזרים ללשונית — שינויים מהטאבלט ומגבאים אחרים מופיעים לבד.
+  // לא כשפתוח חלון/כרטיס, לא כשמקלידים, לא כשיש רשימה שלא נשמרה, ולא במסוף הטאבלט.
+  let autoBusy = false; let lastAuto = Date.now();
+  const isKiosk = new URLSearchParams(location.search).get('go') === 'terminal';
+  const autoRefresh = async () => {
+    if (isKiosk || autoBusy || document.visibilityState !== 'visible' || $('#app-view').hidden) return;
+    if (document.querySelector('dialog[open]') || document.querySelector('.tm-root, .tm-overlay')) return;
+    const ae = document.activeElement;
+    if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+    try { if (listsDirty()) return; } catch { /* */ }
+    autoBusy = true; const y = window.scrollY;
+    try {
+      await loadAll({ full: true });
+      lastAuto = Date.now();
+      if (!document.querySelector('dialog[open]')) { refreshAll(); window.scrollTo(0, y); }
+    } catch { /* בפעם הבאה */ } finally { autoBusy = false; }
+  };
+  setInterval(autoRefresh, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastAuto > 60000) autoRefresh(); });
   $('#btn-new').onclick = () => openForm();
   const bb = $('#btn-bulk'); if (bb) bb.onclick = () => openBulk();
   $('#btn-xl-contacts').onclick = () => { const sc = getScope(); exportContacts(sc ? scopeLabel(sc) : t('tabContacts'), visibleContacts()); };
