@@ -645,9 +645,24 @@ export async function saveDonation(donation) {
   } else {
     const row = await findRow('Donations', d.donation_id);
     if (!row) throw new Error(t('notFound'));
-    await updateRow('Donations', row, objectToRow(state.headers.Donations, d));
     const before = state.donations.find((x) => String(x.donation_id) === String(d.donation_id)) || {};
+    // 🛡 מישהו אחר (טאבלט / גבאי אחר) שינה את התרומה מאז שהמסך נטען? — לא דורסים. מראים מי ומתי.
+    const H = state.headers.Donations || [];
+    const iAt = H.indexOf('updated_at'); const iBy = H.indexOf('updated_by');
+    if (iAt >= 0 && String(before.updated_at || '').trim()) {
+      const col = (i) => { let n = i + 1; let c = ''; while (n > 0) { const m = (n - 1) % 26; c = String.fromCharCode(65 + m) + c; n = Math.floor((n - 1) / 26); } return c; };
+      const nowAt = String(await readCell(`Donations!${col(iAt)}${row}`) ?? '').trim();
+      if (nowAt && nowAt !== String(before.updated_at).trim()) {
+        const nowBy = iBy >= 0 ? String(await readCell(`Donations!${col(iBy)}${row}`) ?? '').trim() : '';
+        dirtyTabs.add('Donations');
+        const e = new Error(`מישהו אחר שינה את התרומה הזו (${nowAt}${nowBy ? ` · ${displayName(nowBy)}` : ''}) אחרי שהמסך שלך נטען. כדי לא למחוק את השינוי שלו — לא נשמר. לחצו 🔄 רענון, פתחו את התרומה שוב ותקנו.`);
+        e.conflict = true;
+        throw e;
+      }
+    }
+    await updateRow('Donations', row, objectToRow(state.headers.Donations, d));
     await logChanges('donation', d.donation_id, d.contact_id, before, d);
+    if (before.donation_id) Object.assign(before, d); // שמירה נוספת מאותו מסך לא תיחשב "מישהו אחר"
   }
   return d.donation_id;
 }
