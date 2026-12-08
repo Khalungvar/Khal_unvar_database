@@ -10,6 +10,7 @@
     html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: Arial, "Segoe UI", sans-serif; }
     .wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
     .wrap { overflow: hidden; background: #000; }
+    .crop { position: absolute; overflow: hidden; }
     video { position: absolute; background: #000; }
     .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; font-size: clamp(18px, 3vw, 32px); text-align: center; pointer-events: none; }
     .msg small { font-size: .55em; opacity: .7; }
@@ -20,7 +21,7 @@
 </head>
 <body>
   <div class="wrap">
-    <video id="v" autoplay muted playsinline></video>
+    <div class="crop" id="crop"><video id="v" autoplay muted playsinline></video></div>
     <div class="msg" id="msg">מתחבר לשידור…</div>
     <span class="live" id="live">● שידור חי</span>
     <div class="bar">
@@ -39,8 +40,11 @@
       const vw = v.videoWidth || 1280; const vh = v.videoHeight || 720;
       const W = window.innerWidth; const H = window.innerHeight;
       const cw = vw * CROP.w; const ch = vh * CROP.h; const sc = Math.min(W / cw, H / ch);
+      const box = document.getElementById('crop'); // מסגרת בגודל האזור הנבחר בלבד — מה שמחוצה לה מוסתר
+      box.style.width = `${cw * sc}px`; box.style.height = `${ch * sc}px`;
+      box.style.left = `${(W - cw * sc) / 2}px`; box.style.top = `${(H - ch * sc) / 2}px`;
       v.style.width = `${vw * sc}px`; v.style.height = `${vh * sc}px`;
-      v.style.left = `${(W - cw * sc) / 2 - CROP.x * vw * sc}px`; v.style.top = `${(H - ch * sc) / 2 - CROP.y * vh * sc}px`;
+      v.style.left = `${-CROP.x * vw * sc}px`; v.style.top = `${-CROP.y * vh * sc}px`;
     }
     window.addEventListener('resize', fit); v.addEventListener('loadedmetadata', fit); document.addEventListener('fullscreenchange', () => setTimeout(fit, 50)); fit();
     function show(t, sub) { msg.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); msg.style.display = 'flex'; live.style.display = 'none'; }
