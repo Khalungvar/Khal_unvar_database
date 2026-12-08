@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>שידור חי – קהל אונגוואר</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; color: #eee; font-family: Arial, "Segoe UI", sans-serif; }
+    .wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; font-size: clamp(18px, 3vw, 32px); text-align: center; pointer-events: none; }
+    .msg small { font-size: .55em; opacity: .7; }
+    .bar { position: absolute; bottom: 14px; inset-inline-start: 14px; display: flex; gap: 8px; }
+    .bar button { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 8px; border: 0; background: rgba(255,255,255,.88); color: #111; cursor: pointer; }
+    .live { position: absolute; top: 12px; inset-inline-end: 14px; background: #c62828; color: #fff; font-weight: bold; padding: 3px 10px; border-radius: 5px; font-size: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <video id="v" autoplay muted playsinline></video>
+    <div class="msg" id="msg">מתחבר לשידור…</div>
+    <span class="live" id="live">● שידור חי</span>
+    <div class="bar">
+      <button type="button" id="snd">🔊 הפעל קול</button>
+      <button type="button" id="fs">⛶ מסך מלא</button>
+    </div>
+  </div>
+  <script>
+    // שידור חי של מצלמה אחת — דרך המתווך ungvar-live (הסיסמה שם, לא כאן). כשהשידור נופל — מתחבר מחדש לבד.
+    const SRC = 'https://ungvar-live.8510089.workers.dev/live.webm';
+    const v = document.getElementById('v'); const msg = document.getElementById('msg'); const live = document.getElementById('live');
+    let lastT = -1; let stuck = 0; let timer = null;
+    function show(t, sub) { msg.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); msg.style.display = 'flex'; live.style.display = 'none'; }
+    function start() {
+      clearTimeout(timer);
+      show('מתחבר לשידור…');
+      v.src = `${SRC}?_=${Date.now()}`;
+      v.play().catch(() => {});
+    }
+    function retry(t) { show(t || 'אין שידור כרגע', 'מנסה שוב בעוד כמה שניות…'); clearTimeout(timer); timer = setTimeout(start, 8000); }
+    v.addEventListener('playing', () => { msg.style.display = 'none'; live.style.display = 'block'; });
+    v.addEventListener('error', () => retry());
+    v.addEventListener('ended', () => retry());
+    // בדיקה כל 5 שניות: אם התמונה עומדת — מתחברים מחדש
+    setInterval(() => {
+      if (!v.src || msg.style.display === 'flex') return;
+      if (v.currentTime === lastT) { if (++stuck >= 3) { stuck = 0; retry('השידור נעצר'); } } else stuck = 0;
+      lastT = v.currentTime;
+    }, 5000);
+    document.getElementById('snd').onclick = (e) => { v.muted = !v.muted; e.target.textContent = v.muted ? '🔊 הפעל קול' : '🔇 השתק'; v.play().catch(() => {}); };
+    document.getElementById('fs').onclick = () => { const el = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen).call(el)); };
+    start();
+  </script>
+</body>
+</html>
