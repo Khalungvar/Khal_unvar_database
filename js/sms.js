@@ -107,10 +107,12 @@ export function recipientsOf(listId, kind) {
   if (tagged.length || nocard.length || waiting.length) {
     const seen = new Set(); const list = [];
     st.total = tagged.length + nocard.length + waiting.length; st.nocard = 0; st.pending = 0;
+    // 📞 שיחות (רובוט קולס): כל מי שברשימה נתן הסכמה לשיחות — בלי בדיקת הסכמה/STOP של SMS (STOP חל רק על הודעות)
+    const isCall = kind === 'call';
     tagged.forEach(({ c, d }) => {
       const o = data?.opt.get(d);
-      if (o && String(o.status) === 'out') { st.out.push(c); return; }
-      if (!o || String(o.status) !== 'in') { st.noconsent.push({ c, d }); return; }
+      if (!isCall && o && String(o.status) === 'out') { st.out.push(c); return; }
+      if (!isCall && (!o || String(o.status) !== 'in')) { st.noconsent.push({ c, d }); return; }
       if (seen.has(d)) { st.dup += 1; return; }
       seen.add(d);
       list.push({ phone: d, contact_id: c.contact_id, name: nm(c) });
@@ -131,10 +133,10 @@ export function recipientsOf(listId, kind) {
     const d = last10(kind === 'call' ? (mob || p.home_phone) : mob);
     if (!d) { st.nophone.push(r.c); return; }
     const o = data?.opt.get(d);
-    if (o && String(o.status) === 'out') { st.out.push(r.c); return; }
+    if (kind !== 'call' && o && String(o.status) === 'out') { st.out.push(r.c); return; }
     const self = o && String(o.source) === 'join' && String(o.status) === 'in';
     if (!okKeys.has(r.key) && !self) { st.nosend.push(r.c); return; }
-    if (!o || String(o.status) !== 'in') { st.noconsent.push({ c: r.c, d }); return; }
+    if (kind !== 'call' && (!o || String(o.status) !== 'in')) { st.noconsent.push({ c: r.c, d }); return; }
     if (seen.has(d)) { st.dup += 1; return; }
     seen.add(d);
     list.push({ phone: d, contact_id: r.c.contact_id, name: nm(r.c) });
