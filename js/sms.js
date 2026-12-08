@@ -32,7 +32,7 @@ async function call(action, body = {}) {
   return r;
 }
 function errText(r) {
-  const map = { 'no-credits': t('smsNoCredits', { need: money(r.need), have: money(r.have) }), 'not-allowed': t('smsNotAllowed'), 'no-recipients': t('smsNoRecipients'), 'no-stripe': t('smsNoStripe'), 'bad-amount': t('smsBadAmount'), 'admin-only': t('adminOnly'),
+  const map = { 'no-credits': r.short ? t('smsShortMsg', { short: money(r.short), need: money(r.need), have: money(r.have) }) : t('smsNoCredits', { need: money(r.need), have: money(r.have) }), 'not-stopped': t('smsNotStopped'), 'not-allowed': t('smsNotAllowed'), 'no-recipients': t('smsNoRecipients'), 'no-stripe': t('smsNoStripe'), 'bad-amount': t('smsBadAmount'), 'admin-only': t('adminOnly'),
     'kw-empty': t('csAuKwEmpty'), 'opted-out': t('csInOptedOut'), 'kw-taken': t('csAuKwTaken', { w: (r.words || []).join(', ') }) };
   return map[r.error] || r.error;
 }
@@ -43,6 +43,7 @@ const FEE = 0.35; // דמי טיפול לכל רכישה — אותו מספר �
 export async function loadSms(force = false) {
   if (data && !force) return data;
   const get = async (name) => { try { return (await readTabs([name]))[name] || []; } catch { return []; } };
+  const cvP = smsOn() ? call('credit_view').catch(() => null) : Promise.resolve(null); // 💳 יתרה / שמור / פנוי (מהשרת)
   const [opt, jobs, credits, recs, cfg, autos, inbox] = await Promise.all(['SmsOptIn', 'SmsJobs', 'Credits', 'SmsRecordings', 'SmsConfig', 'SmsAuto', 'SmsInbox'].map(get));
   const objs = (rows) => { const [hd = [], ...b] = rows; return b.map((r, i) => ({ _row: i + 2, ...Object.fromEntries(hd.map((k, j) => [k, r[j] ?? ''])) })).filter((o) => Object.values(o).some((v, j) => j && v !== '')); };
   const optRows = objs(opt);
@@ -50,9 +51,16 @@ export async function loadSms(force = false) {
     optHead: opt[0] || [], optRows, opt: new Map(optRows.map((o) => [last10(o.phone), o])),
     jobs: objs(jobs), credits: objs(credits), recs: objs(recs), config: Object.fromEntries(objs(cfg).map((o) => [o.key, String(o.value)])), autos: objs(autos), inbox: objs(inbox),
   };
+  data.cv = await cvP;
   return data;
 }
 const myCredits = () => Math.round((data?.credits || []).filter((r) => String(r.email).toLowerCase() === state.email).reduce((s, r) => s + (Number(r.delta) || 0), 0) * 10000) / 10000;
+// 💳 פנוי = יתרה פחות מה ששמור לשליחות שממתינות (החישוב בשרת, לפי המשתמש)
+const myFree = () => (data?.cv && typeof data.cv.free === 'number' ? data.cv.free : myCredits());
+const creditBox = () => (data?.cv ? `<div class="sms-buy credit-sum"><b>💳</b> ${h(t('smsBalance'))}: <b dir="ltr">${money(data.cv.balance)}</b>
+  · ${h(t('smsReserved'))}: <b dir="ltr">${money(data.cv.reserved)}</b>
+  · ${h(t('smsFree'))}: <b dir="ltr" class="${data.cv.free < 0 ? 'warn' : 'ok'}">${money(data.cv.free)}</b>
+  ${data.cv.autos ? `<div class="muted small">🔁 ${h(t('smsAutos7', { a: money(data.cv.autos) }))}</div>` : ''}</div>` : '');
 // יעדע מעסעדזש צום עולם הייבט זיך אן מיטן נאמען ("Khal Ungvar: ...") — ווי אין sms.gs
 const brandOf = () => String(data?.config?.sms_brand || '').trim() || 'Khal Ungvar';
 // א העברעאישע מעסעדזש: דער נאמען אויף א באזונדערער שורה, כדי דער טעלעפאן זאל נישט צעמישן די ריכטונג
@@ -201,7 +209,7 @@ export async function renderCalls() {
   main.innerHTML = `<div class="camp-page-head">
       ${view !== 'home' ? `<button type="button" class="btn cs-back" id="cs-back">→ ${h(t('csBack'))}</button>` : ''}
       <h2>${view === 'home' ? '📞 Calls &amp; SMS' : h(viewTitle(view))}</h2><span class="spacer"></span>
-      <span class="sms-credits">💳 ${h(t('smsMyCredits'))}: <b>${money(myCredits())}</b></span></div>
+      <span class="sms-credits">💳 ${h(t('smsMyCredits'))}: <b>${money(myCredits())}</b>${data.cv && data.cv.reserved ? ` · ${h(t('smsFree'))}: <b class="${myFree() < 0 ? 'warn' : ''}">${money(myFree())}</b>` : ''}</span></div>
     <div id="sms-body"></div>`;
   $('#cs-back', main)?.addEventListener('click', () => { view = 'home'; renderCalls(); });
   const body = $('#sms-body', main);
@@ -753,9 +761,10 @@ function sendTab(body, kind) {
       : `<label class="mm-l">${h(t('smsRecording'))}<select id="sms-rec"><option value="">—</option>${recs.slice().reverse().map((r) => `<option value="${h(r.rec_id)}"${r.rec_id === draft.rec ? ' selected' : ''}>${h(r.name || r.rec_id)} · ${h(String(r.created_at).slice(0, 10))}</option>`).join('')}</select></label>`}
     <label class="mm-l">${h(t('smsWhen'))}<input type="datetime-local" id="sms-when" value="${h(draft.when)}"> <span class="muted small">${h(t('smsWhenHint'))}</span></label>
     ${blocked ? `<p class="drive-warn">⛔ ${h(blocked)} — ${h(t('smsWillWait'))}</p>` : ''}
-    <p>${h(t('smsCost', { n: list.length, unit: money(unit), total: money(est) }))} · ${h(t('smsMyCredits'))}: <b>${money(myCredits())}</b>
-      ${myCredits() < est ? ` <span class="warn">⚠ ${h(t('smsNeedMore'))}</span>` : ''}</p>
-    <button type="button" class="btn primary" id="sms-go"${list.length ? '' : ' disabled'}>${draft.kind === 'sms' ? '💬' : '📞'} ${h(t('smsSendBtn', { n: list.length }))}</button>
+    <p>${h(t('smsCost', { n: list.length, unit: money(unit), total: money(est) }))} · ${h(t('smsFree'))}: <b>${money(myFree())}</b></p>
+    ${list.length && myFree() < est ? `<p class="drive-warn">⛔ ${h(t('smsShortMsg', { short: money(est - myFree()), need: money(est), have: money(myFree()) }))}
+      <button type="button" class="btn small-btn" id="sms-addcr">➕ ${h(t('smsAddCredit'))}</button></p>` : ''}
+    <button type="button" class="btn primary" id="sms-go"${list.length && myFree() >= est ? '' : ' disabled'}>${draft.kind === 'sms' ? '💬' : '📞'} ${h(t('smsSendBtn', { n: list.length }))}</button>
   </div>`;
   $('#sms-list', body).onchange = (e) => { draft.list = e.target.value; renderCalls(); };
   $('#sms-title', body).oninput = (e) => { draft.title = e.target.value; };
@@ -766,6 +775,7 @@ function sendTab(body, kind) {
   $('#sms-rec', body)?.addEventListener('change', (e) => { draft.rec = e.target.value; });
   $('#sms-when', body).onchange = (e) => { draft.when = e.target.value; renderCalls(); };
   $$('[data-show]', body).forEach((b) => { b.onclick = () => showList(b.dataset.show, st); });
+  $('#sms-addcr', body)?.addEventListener('click', () => { view = 'credits'; renderCalls(); });
   $('#sms-go', body).onclick = async () => {
     if (draft.kind === 'sms' && !draft.text.trim()) { ui.toast(t('smsNoText'), 'error'); return; }
     if (draft.kind === 'call' && !draft.rec) { ui.toast(t('smsNoRec'), 'error'); return; }
@@ -846,15 +856,25 @@ export async function setConsent(people, status, source) {
 function jobsTab(body) {
   const jobs = data.jobs.filter((j) => state.isAdmin || String(j.created_by).toLowerCase() === state.email).slice().reverse();
   const st = (s) => ({ scheduled: '⏳', running: '▶', done: '✓', canceled: '✕', no_credits: '💳' }[s] || '') + ' ' + t(`smsSt_${s}`);
-  body.innerHTML = jobs.length ? `<table class="lapsed-table"><thead><tr><th>${h(t('smsWhenCol'))}</th><th>${h(t('smsTitle'))}</th><th></th><th>${h(t('smsStatus'))}</th><th>${h(t('smsSentCol'))}</th><th>$</th><th></th></tr></thead>
+  const open = (j) => ['scheduled', 'running', 'no_credits'].includes(String(j.status));
+  const est = (j) => data.cv?.byJob?.[j.job_id];
+  body.innerHTML = creditBox() + (jobs.length ? `<table class="lapsed-table"><thead><tr><th>${h(t('smsWhenCol'))}</th><th>${h(t('smsTitle'))}</th><th></th><th>${h(t('smsStatus'))}</th><th>${h(t('smsSentCol'))}</th><th>$</th><th>${h(t('smsEstCol'))}</th><th></th></tr></thead>
     <tbody>${jobs.map((j) => `<tr><td dir="ltr" class="small">${h(String(j.send_at || j.created_at).slice(0, 16))}</td>
       <td>${h(j.title || j.list_name)}<div class="muted small">${h(String(j.text || '').slice(0, 60))}</div></td>
       <td>${j.kind === 'call' ? '📞' : '💬'}</td><td>${h(st(String(j.status)))}</td>
       <td>${h(`${j.sent || 0} / ${j.total || 0}`)}${Number(j.skipped) ? ` <span class="muted small">(⛔${j.skipped})</span>` : ''}${Number(j.failed) ? ` <span class="warn small">(✕${j.failed})</span>` : ''}</td>
       <td dir="ltr">${money(j.credits)}</td>
-      <td>${['scheduled', 'running', 'no_credits'].includes(String(j.status)) ? `<button type="button" class="linkish danger" data-cancel="${h(j.job_id)}">${h(t('cancel'))}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
-    : `<p class="empty">${h(t('smsNoJobs'))}</p>`;
+      <td dir="ltr">${open(j) && est(j) !== undefined ? money(est(j)) : ''}</td>
+      <td>${String(j.status) === 'no_credits' ? `<button type="button" class="btn small-btn primary" data-resume="${h(j.job_id)}">▶ ${h(t('smsResume'))}</button> ` : ''}${open(j) ? `<button type="button" class="linkish danger" data-cancel="${h(j.job_id)}">${h(t('cancel'))}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+    : `<p class="empty">${h(t('smsNoJobs'))}</p>`);
   body.insertAdjacentHTML('beforeend', `<p class="muted small">💬 ${h(t('smsRepliesHint'))}</p>`);
+  // ▶ המשך שליחה שנעצרה בגלל חסר קרדיט — רק למי שעוד לא קיבל (השרת בודק שיש מספיק פנוי)
+  $$('[data-resume]', body).forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await call('job_resume', { id: b.dataset.resume }); ui.toast(t('smsResumed')); await loadSms(true); renderCalls(); } catch (err) { ui.toast(ui.friendlyError(err), 'error'); b.disabled = false; }
+    };
+  });
   $$('[data-cancel]', body).forEach((b) => {
     b.onclick = async () => {
       if (!confirm(t('smsCancelConfirm'))) return;
@@ -865,7 +885,7 @@ function jobsTab(body) {
 
 function creditsTab(body) {
   const mine = data.credits.filter((r) => String(r.email).toLowerCase() === state.email).slice().reverse();
-  body.innerHTML = `<div class="sms-buy"><h3>💳 ${h(t('smsBuy'))}</h3>
+  body.innerHTML = `${creditBox()}<div class="sms-buy"><h3>💳 ${h(t('smsBuy'))}</h3>
       <p class="muted small">${h(t('smsBuyHint', { p: money(data.config.price_sms || 0.01) }))}</p>
       <div class="seg">${[10, 20, 50, 100].map((n) => `<button type="button" data-usd="${n}">$${n} <span class="muted small">→ ${money(n + FEE)}</span></button>`).join('')}</div>
       <div class="sms-other"><label>${h(t('smsOther'))}: $<input type="number" id="sms-amt" min="1" max="500" step="0.01" inputmode="decimal" dir="ltr" style="width:90px"></label>
