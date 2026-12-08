@@ -30,12 +30,15 @@
     </div>
   </div>
   <script>
-    // שידור חי של מצלמה אחת — דרך המתווך ungvar-live (הסיסמה שם, לא כאן). כשהשידור נופל — מתחבר מחדש לבד.
-    const SRC = 'https://ungvar-live.8510089.workers.dev/live.webm';
+    // שידור חי של מצלמה אחת, עם קול — מהשרת של המצלמות דרך live.ungvar.org (HLS). הסיסמה רק בשרת, לא כאן.
+    // כשהשידור נופל — מתחבר מחדש לבד. דפדפן שלא מנגן HLS בעצמו — מקבל את hls.js.
+    const SRC = 'https://live.ungvar.org/live/index.m3u8';
+    const NATIVE = !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
+    let hls = null;
     const v = document.getElementById('v'); const msg = document.getElementById('msg'); const live = document.getElementById('live');
     let lastT = -1; let stuck = 0; let timer = null;
-    // ✂ חיתוך: מראים רק את האזור שנבחר (בלי הקיר משמאל והשורה העליונה עם השעה). חלקים מתוך התמונה המלאה.
-    const CROP = { x: 0.175, y: 0.062, w: 0.825, h: 0.938 };
+    // ✂ החיתוך (בלי הקיר משמאל והשורה העליונה עם השעה) נעשה כבר בשרת — כאן מראים את כל התמונה.
+    const CROP = { x: 0, y: 0, w: 1, h: 1 };
     function fit() {
       const vw = v.videoWidth || 1280; const vh = v.videoHeight || 720;
       const W = window.innerWidth; const H = window.innerHeight;
@@ -51,8 +54,16 @@
     function start() {
       clearTimeout(timer);
       show('מתחבר לשידור…');
-      v.src = `${SRC}?_=${Date.now()}`;
-      v.play().catch(() => {});
+      if (NATIVE) { v.src = SRC; v.play().catch(() => {}); return; }
+      const go = () => {
+        if (hls) hls.destroy();
+        hls = new Hls({ liveSyncDurationCount: 3 });
+        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) retry(); });
+        hls.loadSource(SRC); hls.attachMedia(v); v.play().catch(() => {});
+      };
+      if (window.Hls) return go();
+      const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
+      sc.onload = go; sc.onerror = () => retry('לא הצלחנו לטעון את הנגן'); document.head.appendChild(sc);
     }
     function retry(t) { show(t || 'אין שידור כרגע', 'מנסה שוב בעוד כמה שניות…'); clearTimeout(timer); timer = setTimeout(start, 8000); }
     v.addEventListener('playing', () => { msg.style.display = 'none'; live.style.display = 'block'; });
@@ -60,7 +71,7 @@
     v.addEventListener('ended', () => retry());
     // בדיקה כל 5 שניות: אם התמונה עומדת — מתחברים מחדש
     setInterval(() => {
-      if (!v.src || msg.style.display === 'flex') return;
+      if ((!v.src && !hls) || msg.style.display === 'flex') return;
       if (v.currentTime === lastT) { if (++stuck >= 3) { stuck = 0; retry('השידור נעצר'); } } else stuck = 0;
       lastT = v.currentTime;
     }, 5000);
