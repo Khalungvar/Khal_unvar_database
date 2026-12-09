@@ -35,17 +35,17 @@
     .ds-err { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 4vh; opacity: .8; }
     .ds-logo { max-height: 9vh; max-width: 30%; object-fit: contain; }
   </style>
-  <meta name="screen-mode" content="live">
+  <meta name="screen-mode" content="live2">
   <script>
-    // מתג מסך: כשה-meta למעלה הוא "live" — המסך עובר לשידור החי (live/?screen=1), וחוזר לכאן לבד כשמחזירים ל-"donors".
+    // מתג מסך: כשה-meta למעלה מתחיל ב-"live" (live, live2…) — המסך עובר לשידור החי (live/?screen=1), וחוזר לכאן לבד כשמחזירים ל-"donors".
     // בדיקה בלי מעבר: להוסיף ?nolive לכתובת.
     (function () {
       if (/[?&]nolive/.test(location.search)) return;
       const back = location.pathname + location.search;
-      const go = () => location.replace('/live/?screen=1&back=' + encodeURIComponent(back));
-      if (document.querySelector('meta[name="screen-mode"]')?.content === 'live') return go();
+      const go = () => location.replace('/live/?screen=1&lv=2&back=' + encodeURIComponent(back));
+      if ((document.querySelector('meta[name="screen-mode"]')?.content || '').startsWith('live')) return go();
       setInterval(() => fetch('/donor-screen.html?x=' + Date.now(), { cache: 'no-store' }).then(r => r.text())
-        .then(t => { if (new DOMParser().parseFromString(t, 'text/html').querySelector('meta[name="screen-mode"]')?.content === 'live') go(); }).catch(() => {}), 180000);
+        .then(t => { if ((new DOMParser().parseFromString(t, 'text/html').querySelector('meta[name="screen-mode"]')?.content || '').startsWith('live')) go(); }).catch(() => {}), 180000);
     })();
   </script>
   <script type="importmap">{"imports": {"./js/config.js": "./js/config.js?v=704", "./js/public/donorscreen.js": "./js/public/donorscreen.js?v=840", "./js/public/screendef.js": "./js/public/screendef.js?v=815"}}</script>
