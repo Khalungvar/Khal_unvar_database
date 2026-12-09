@@ -32,7 +32,7 @@ async function call(action, body = {}) {
   return r;
 }
 function errText(r) {
-  const map = { 'no-credits': r.short ? t('smsShortMsg', { short: money(r.short), need: money(r.need), have: money(r.have) }) : t('smsNoCredits', { need: money(r.need), have: money(r.have) }), 'not-stopped': t('smsNotStopped'), 'not-allowed': t('smsNotAllowed'), 'no-recipients': t('smsNoRecipients'), 'no-stripe': t('smsNoStripe'), 'bad-amount': t('smsBadAmount'), 'admin-only': t('adminOnly'),
+  const map = { 'no-credits': r.short ? t('smsShortMsg', { short: money(r.short), need: money(r.need), have: money(r.have) }) : t('smsNoCredits', { need: money(r.need), have: money(r.have) }), 'not-stopped': t('smsNotStopped'), 'nothing-to-retry': t('smsNothingRetry'), 'not-allowed': t('smsNotAllowed'), 'no-recipients': t('smsNoRecipients'), 'no-stripe': t('smsNoStripe'), 'bad-amount': t('smsBadAmount'), 'admin-only': t('adminOnly'),
     'kw-empty': t('csAuKwEmpty'), 'opted-out': t('csInOptedOut'), 'kw-taken': t('csAuKwTaken', { w: (r.words || []).join(', ') }) };
   return map[r.error] || r.error;
 }
@@ -865,7 +865,7 @@ function jobsTab(body) {
       <td>${h(`${j.sent || 0} / ${j.total || 0}`)}${Number(j.skipped) ? ` <span class="muted small">(⛔${j.skipped})</span>` : ''}${Number(j.failed) ? ` <span class="warn small">(✕${j.failed})</span>` : ''}</td>
       <td dir="ltr">${money(j.credits)}</td>
       <td dir="ltr">${open(j) && est(j) !== undefined ? money(est(j)) : ''}</td>
-      <td>${String(j.status) === 'no_credits' ? `<button type="button" class="btn small-btn primary" data-resume="${h(j.job_id)}">▶ ${h(t('smsResume'))}</button> ` : ''}${open(j) ? `<button type="button" class="linkish danger" data-cancel="${h(j.job_id)}">${h(t('cancel'))}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
+      <td>${String(j.status) === 'no_credits' ? `<button type="button" class="btn small-btn primary" data-resume="${h(j.job_id)}">▶ ${h(t('smsResume'))}</button> ` : ''}${String(j.status) === 'done' && Number(j.failed) > 0 ? `<button type="button" class="btn small-btn" data-retry="${h(j.job_id)}">↻ ${h(t('smsRetry'))}</button> ` : ''}${open(j) ? `<button type="button" class="linkish danger" data-cancel="${h(j.job_id)}">${h(t('cancel'))}</button>` : ''}</td></tr>`).join('')}</tbody></table>`
     : `<p class="empty">${h(t('smsNoJobs'))}</p>`);
   body.insertAdjacentHTML('beforeend', `<p class="muted small">💬 ${h(t('smsRepliesHint'))}</p>`);
   // ▶ המשך שליחה שנעצרה בגלל חסר קרדיט — רק למי שעוד לא קיבל (השרת בודק שיש מספיק פנוי)
@@ -873,6 +873,14 @@ function jobsTab(body) {
     b.onclick = async () => {
       b.disabled = true;
       try { await call('job_resume', { id: b.dataset.resume }); ui.toast(t('smsResumed')); await loadSms(true); renderCalls(); } catch (err) { ui.toast(ui.friendlyError(err), 'error'); b.disabled = false; }
+    };
+  });
+  // ↻ שלח שוב רק למי שלא קיבל — שליחה חדשה עם אותו תוכן/הקלטה (השרת בונה את הרשימה מהיומן)
+  $$('[data-retry]', body).forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm(t('smsRetryConfirm'))) return;
+      b.disabled = true;
+      try { const r = await call('job_retry', { id: b.dataset.retry }); ui.toast(t('smsRetried', { n: r.count })); await loadSms(true); renderCalls(); } catch (err) { ui.toast(ui.friendlyError(err), 'error'); b.disabled = false; }
     };
   });
   $$('[data-cancel]', body).forEach((b) => {
