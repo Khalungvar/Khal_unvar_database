@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="live-ver" content="2">
   <title>שידור חי – קהל אונגוואר</title>
   <link rel="icon" type="image/png" href="../favicon.png">
   <style>
@@ -14,11 +15,12 @@
     video { position: absolute; background: #000; }
     .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; font-size: clamp(18px, 3vw, 32px); text-align: center; pointer-events: none; }
     .msg small { font-size: .55em; opacity: .7; }
-    .bar { position: absolute; bottom: 14px; inset-inline-start: 14px; display: flex; gap: 8px; }
-    .bar button { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 8px; border: 0; background: rgba(255,255,255,.88); color: #111; cursor: pointer; }
-    body.screen .bar { display: none; }
+    .bar { position: absolute; bottom: 12px; inset-inline-start: 12px; display: flex; gap: 6px; }
+    .bar button { font-size: 18px; line-height: 1; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; opacity: .75; }
+    .bar button:hover { opacity: 1; }
+    body.screen #fs { display: none; }
+    body.screen.sound #snd { display: none; }
     body.screen, body.screen * { cursor: none; }
-    .tap { position: absolute; bottom: 3vh; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff; padding: .4em 1em; border-radius: .5em; font-size: clamp(16px, 2.2vw, 28px); display: none; }
     .live { position: absolute; top: 12px; inset-inline-end: 14px; background: #c62828; color: #fff; font-weight: bold; padding: 3px 10px; border-radius: 5px; font-size: 14px; display: none; }
   </style>
 </head>
@@ -28,8 +30,8 @@
     <div class="msg" id="msg">מתחבר לשידור…</div>
     <span class="live" id="live">● שידור חי</span>
     <div class="bar">
-      <button type="button" id="snd">🔊 הפעל קול</button>
-      <button type="button" id="fs">⛶ מסך מלא</button>
+      <button type="button" id="snd" title="קול">🔇</button>
+      <button type="button" id="fs" title="מסך מלא">⛶</button>
     </div>
   </div>
   <script>
@@ -37,7 +39,7 @@
     // כשהשידור נופל — מתחבר מחדש לבד. דפדפן שלא מנגן HLS בעצמו — מקבל את hls.js.
     const SRC = 'https://live.ungvar.org/live/index.m3u8';
     const NATIVE = !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
-    let hls = null;
+    let hls = null; let fixes = [];
     const v = document.getElementById('v'); const msg = document.getElementById('msg'); const live = document.getElementById('live');
     let lastT = -1; let stuck = 0; let timer = null;
     // ✂ החיתוך (בלי הקיר משמאל והשורה העליונה עם השעה) נעשה כבר בשרת — כאן מראים את כל התמונה.
@@ -60,38 +62,57 @@
       if (NATIVE) { v.src = SRC; v.play().catch(() => {}); return; }
       const go = () => {
         if (hls) hls.destroy();
-        hls = new Hls({ liveSyncDurationCount: 3 });
-        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) retry(); });
+        hls = new Hls({ liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 10, manifestLoadingMaxRetry: 8, levelLoadingMaxRetry: 8, fragLoadingMaxRetry: 8, manifestLoadingRetryDelay: 500, levelLoadingRetryDelay: 500, fragLoadingRetryDelay: 500 });
+        // שגיאה — קודם מנסים לתקן בלי לנתק (רשת: לטעון שוב; וידאו: לשחזר). רק אם זה חוזר הרבה — מתחברים מחדש מהתחלה.
+        hls.on(Hls.Events.ERROR, (_, d) => {
+          if (!d.fatal) return;
+          const now = Date.now(); fixes = fixes.filter((x) => now - x < 30000); fixes.push(now);
+          if (fixes.length > 4) return retry();
+          if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+          else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+          else retry();
+        });
         hls.loadSource(SRC); hls.attachMedia(v); v.play().catch(() => {});
       };
       if (window.Hls) return go();
       const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';
       sc.onload = go; sc.onerror = () => retry('לא הצלחנו לטעון את הנגן'); document.head.appendChild(sc);
     }
-    function retry(t) { show(t || 'אין שידור כרגע', 'מנסה שוב בעוד כמה שניות…'); clearTimeout(timer); timer = setTimeout(start, 8000); }
+    function retry(t) { show(t || 'אין שידור כרגע', 'מנסה שוב בעוד כמה שניות…'); clearTimeout(timer); timer = setTimeout(start, 3000); }
     v.addEventListener('playing', () => { msg.style.display = 'none'; live.style.display = 'block'; });
     v.addEventListener('error', () => retry());
     v.addEventListener('ended', () => retry());
     // בדיקה כל 5 שניות: אם התמונה עומדת — מתחברים מחדש
     setInterval(() => {
       if ((!v.src && !hls) || msg.style.display === 'flex') return;
-      if (v.currentTime === lastT) { if (++stuck >= 3) { stuck = 0; retry('השידור נעצר'); } } else stuck = 0;
+      if (v.currentTime === lastT) { stuck += 1; if (stuck === 1) v.play().catch(() => {}); if (stuck >= 3) { stuck = 0; retry('השידור נעצר'); } } else stuck = 0;
       lastT = v.currentTime;
     }, 5000);
-    // מצב מסך (?screen=1) — למחשב מסך התורמים בכולל: בלי כפתורים, מנסה לנגן עם קול; אם כרום חוסם — לחיצה אחת בעכבר מפעילה קול.
-    // כל 3 דקות בודק את המתג ב-donor-screen.html; כשהוא כבר לא "live" — חוזר למסך התורמים.
+    // מצב מסך (?screen=1) — למחשב מסך התורמים בכולל: בלי כפתור מסך מלא, מנסה לנגן עם קול; אם כרום חוסם — לחיצה אחת בעכבר (בכל מקום) מפעילה קול.
+    // כל 3 דקות: בודק את המתג ב-donor-screen.html (לא "live…" → חוזר למסך התורמים), ואם יש גרסה חדשה של הדף הזה — טוען אותה לבד.
     const Q = new URLSearchParams(location.search);
+    const sndBtn = document.getElementById('snd');
+    const setSnd = () => { sndBtn.textContent = v.muted ? '🔇' : '🔊'; document.body.classList.toggle('sound', !v.muted); };
+    v.addEventListener('volumechange', setSnd);
     if (Q.get('screen') === '1') {
       document.body.classList.add('screen');
-      const tap = document.createElement('div'); tap.className = 'tap'; tap.textContent = '🔊 לחצו על המסך להפעלת הקול'; document.querySelector('.wrap').appendChild(tap);
-      const unmute = () => { v.muted = false; v.play().then(() => { tap.style.display = 'none'; }).catch(() => { v.muted = true; v.play().catch(() => {}); tap.style.display = 'block'; }); };
+      const unmute = () => { v.muted = false; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); };
       let tried = false; v.addEventListener('playing', () => { if (v.muted && !tried) { tried = true; unmute(); } });
-      document.addEventListener('click', () => { v.muted = false; v.play().catch(() => {}); tap.style.display = 'none'; });
+      document.addEventListener('click', (e) => { if (e.target === sndBtn) return; v.muted = false; v.play().catch(() => {}); });
       const back = Q.get('back') || '/donor-screen.html?c=orhatorah';
-      setInterval(() => fetch('/donor-screen.html?x=' + Date.now(), { cache: 'no-store' }).then(r => r.text())
-        .then(t => { if (new DOMParser().parseFromString(t, 'text/html').querySelector('meta[name="screen-mode"]')?.content !== 'live') location.replace((back.startsWith('/') && !back.startsWith('//')) ? back : '/donor-screen.html?c=orhatorah'); }).catch(() => {}), 180000);
+      const myVer = document.querySelector('meta[name="live-ver"]')?.content;
+      const meta = (t, n) => new DOMParser().parseFromString(t, 'text/html').querySelector(`meta[name="${n}"]`)?.content || '';
+      setInterval(async () => {
+        try {
+          const ds = await (await fetch('/donor-screen.html?x=' + Date.now(), { cache: 'no-store' })).text();
+          if (!meta(ds, 'screen-mode').startsWith('live')) return location.replace((back.startsWith('/') && !back.startsWith('//')) ? back : '/donor-screen.html?c=orhatorah');
+          const me = await (await fetch('/live/index.html?x=' + Date.now(), { cache: 'no-store' })).text();
+          const nv = meta(me, 'live-ver');
+          if (nv && nv !== myVer) { Q.set('lv', nv); location.replace(location.pathname + '?' + Q.toString()); }
+        } catch (e) { /* אין רשת — ננסה בפעם הבאה */ }
+      }, 180000);
     }
-    document.getElementById('snd').onclick = (e) => { v.muted = !v.muted; e.target.textContent = v.muted ? '🔊 הפעל קול' : '🔇 השתק'; v.play().catch(() => {}); };
+    sndBtn.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); setSnd(); };
     document.getElementById('fs').onclick = () => { const el = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen).call(el)); };
     start();
   </script>
