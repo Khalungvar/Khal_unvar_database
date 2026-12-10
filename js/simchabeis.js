@@ -9,19 +9,20 @@ import { downloadXlsx } from './excel.js';
 import { evaluate, parseSaved, canSee, openBuilder } from './lists.js';
 import { storeImage, fetchImages, imageOf, isDrv } from './images.js';
 import { htmlToJpeg, jpegsToPdf } from './pdf.js';
-import { escapeHtml as h, formatPhone, digits } from './util.js';
+import { escapeHtml as h, formatPhone, digits, splitTags } from './util.js';
+import { tagsOf } from './tags.js';
 
 const LOGO = 'img/simcha-logo.png';
 const BLANK = 'img/simcha-blank.jpg';
 const TABS = {
   SbEvents: 'event_id', SbGuests: 'guest_id', SbAskanim: 'askan_id', SbVendors: 'vendor_id', SbSchedule: 'row_id',
-  SbFiles: 'file_id', SbPress: 'press_id', SbSigns: 'sign_id', SbTasks: 'task_id',
+  SbFiles: 'file_id', SbPress: 'press_id', SbSigns: 'sign_id', SbTasks: 'task_id', SbLists: 'list_id', SbTaskItems: 'item_id',
 };
 const D = {}; // { SbEvents: [...], ... }
 let loaded = false;
 let loading = null;
 let ui = null;
-const V = { main: 'home', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
+const V = { main: 'home', sbl: '', pool: '', tid: '', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const T = (x) => (x === true || /^(true|1|yes|כן)$/i.test(String(x ?? '').trim()));
@@ -61,6 +62,7 @@ async function remove(tab, rec) {
   await deleteRecord(tab, TABS[tab], rec);
   await loadTabs([tab]);
 }
+const splitIds = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
 const byId = (tab, id) => (D[tab] || []).find((x) => String(x[TABS[tab]]) === String(id));
 const run = async (fn) => { try { await fn(); } catch (e) { ui.toast(ui.friendlyError(e), 'error'); } };
 
@@ -102,17 +104,40 @@ function wirePicker(id, onPick) {
 
 // ---------- ליסטעס ----------
 const WEDDING = 'wedding';
-const listName = (key) => (key === WEDDING ? 'שמחת בית אונגוואר' : (state.savedLists.find((l) => `l:${l.list_id}` === key)?.name || ''));
-function listOptions() {
-  return [[WEDDING, 'שמחת בית אונגוואר'], ...state.savedLists.filter((l) => String(l.list_id || '').trim() && canSee(l))
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'he')).map((l) => [`l:${l.list_id}`, l.name])];
+const sbLists = () => [...(D.SbLists || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+const listName = (key) => {
+  if (key === WEDDING) return 'שמחת בית אונגוואר';
+  if (String(key).startsWith('sb:')) return byId('SbLists', String(key).slice(3))?.name || '';
+  return state.savedLists.find((l) => `l:${l.list_id}` === key)?.name || '';
+};
+const siteLists = () => state.savedLists.filter((l) => String(l.list_id || '').trim() && canSee(l)).sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+/** די ליסטעס פון דער שמחה (פאר אירועים / אויפגאבעס): די גרויסע + די וואס מ'האט געבויט */
+function listOptions() { return [[WEDDING, 'שמחת בית אונגוואר'], ...sbLists().map((l) => [`sb:${l.list_id}`, l.name])]; }
+const centralList = () => state.contacts.filter((c) => T(c.wedding_list));
+const tagLabels = (c) => { try { return tagsOf(c).filter((x) => !String(x.p?.[0] || '').startsWith('_')).map((x) => x.p.join(' › ')); } catch { return []; } };
+const FKEYS = [['all', 'די גאנצע גרויסע ליסטע'], ['area', 'געגנט'], ['kollel', 'כולל'], ['beis_medrash', 'בית מדרש'], ['tag', 'תגיות']];
+const valsOf = (c, k) => (k === 'area' ? [c.area || ''] : k === 'tag' ? tagLabels(c) : splitTags(c[k])).filter(Boolean);
+const parseF = (l) => { try { return JSON.parse(l.filters || '{}') || {}; } catch { return {}; } };
+/** ווער איז אין א געבויטע ליסטע: (די גרויסע ליסטע לויט די סינונים) + צוגעלייגט − ארויסגענומען */
+function sbMembers(l) {
+  const f = parseF(l);
+  const keys = FKEYS.slice(1).map(([k]) => k).filter((k) => (f[k] || []).length);
+  const base = f.all ? centralList() : keys.length ? centralList().filter((c) => keys.every((k) => { const vs = valsOf(c, k); return f[k].some((x) => (k === 'tag' ? vs.some((v) => v === x || v.startsWith(`${x} › `)) : vs.includes(x))); })) : [];
+  const rem = new Set(splitIds(l.removes));
+  const ids = new Set(base.map((c) => String(c.contact_id)));
+  splitIds(l.adds).forEach((id) => ids.add(id));
+  rem.forEach((id) => ids.delete(id));
+  return [...ids].map(contactOf).filter(Boolean);
 }
+const viaFilter = (l, c) => !splitIds(l.adds).includes(String(c.contact_id));
 function membersOf(key) {
-  if (key === WEDDING) return state.contacts.filter((c) => T(c.wedding_list));
+  if (key === WEDDING) return centralList();
+  if (String(key).startsWith('sb:')) { const l = byId('SbLists', String(key).slice(3)); return l ? sbMembers(l) : []; }
   const l = state.savedLists.find((x) => `l:${x.list_id}` === key);
   if (!l) return [];
   try { return evaluate(parseSaved(l).cr).map((r) => r.c).filter((c) => !c._ext); } catch { return []; }
 }
+const sortC = (list) => [...list].sort((a, b) => String(a.last_name_he || a.last_name_en).localeCompare(String(b.last_name_he || b.last_name_en), 'he') || nameOf(a).localeCompare(nameOf(b), 'he'));
 const matchQ = (c, q) => {
   const s = String(q || '').trim().toLowerCase();
   if (!s) return true;
@@ -121,46 +146,114 @@ const matchQ = (c, q) => {
   return `${nameOf(c)} ${addrOf(c)} ${c.area || ''} ${c.first_name_en || ''} ${c.last_name_en || ''}`.toLowerCase().includes(s);
 };
 function listsHtml() {
-  const all = membersOf(V.list);
+  if (V.sbl === WEDDING) return centralHtml();
+  const l = byId('SbLists', V.sbl);
+  if (l) return listEditHtml(l);
+  const card = (key, name, n, main) => `<button type="button" class="sb-lcard${main ? ' main' : ''}" data-sbl="${h(key)}"><b>${h(name)}</b><small>${n} מענטשן</small></button>`;
+  return `<div class="sb-bar"><span class="sb-muted">"שמחת בית אונגוואר" איז די הויפט ליסטע. די אנדערע ליסטעס ווערן געבויט פון איר, און מ'קען זיי צוקניפן צו אירועים און אויפגאבעס.</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn gold" id="sb-l-new">＋ נייע ליסטע</button></div>
+    <div class="sb-lcards">${card(WEDDING, 'שמחת בית אונגוואר', centralList().length, true)}${sbLists().map((x) => card(x.list_id, x.name, sbMembers(x).length)).join('')}</div>`;
+}
+const listTable = (rows, extra) => tableHtml(['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן', ''],
+  rows.slice(0, V.shown).map((c, i) => [i + 1, `<a href="#" data-card="${h(c.contact_id)}">${h(nameOf(c))}</a>`, h(addrOf(c)), h(c.area || ''), `<span dir="ltr">${h(formatPhone(phoneOfC(c)))}</span>`, extra(c)]));
+function centralHtml() {
+  const all = sortC(centralList());
   const rows = all.filter((c) => matchQ(c, V.q));
-  const wed = V.list === WEDDING;
-  return `<div class="sb-bar">
-      <label>ליסטע: <select id="sb-list">${listOptions().map(([k, n]) => `<option value="${h(k)}"${k === V.list ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></label>
-      <input type="search" id="sb-q" placeholder="זוכן…" value="${h(V.q)}">
-      <span class="sb-count">${rows.length} / ${all.length}</span>
-      <span class="sb-sp"></span>
-      <button type="button" class="sb-btn" id="sb-list-xl">⬇ עקסעל</button>
-      <button type="button" class="sb-btn" id="sb-list-pr">🖨 דרוקן</button>
-      ${wed ? '' : '<button type="button" class="sb-btn" id="sb-list-edit">✎ טוישן די ליסטע</button>'}
+  return `<div class="sb-bar"><button type="button" class="sb-btn" id="sb-l-back">→ אלע ליסטעס</button><h3 class="sb-lt">שמחת בית אונגוואר <small>(די הויפט ליסטע)</small></h3>
+      <input type="search" id="sb-q" placeholder="זוכן…" value="${h(V.q)}"><span class="sb-count">${rows.length} / ${all.length}</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-list-xl">⬇ עקסעל</button><button type="button" class="sb-btn" id="sb-list-pr">🖨 דרוקן</button></div>
+    <div class="sb-bar">➕ צולייגן: ${pickerHtml('sb-list-add')}</div>
+    ${listTable(rows, (c) => `<button type="button" class="sb-x" data-unwed="${h(c.contact_id)}" title="ארויסנעמען פון דער ליסטע">✕</button>`)}
+    ${rows.length > V.shown ? '<button type="button" class="sb-btn sb-more" id="sb-more">ווייזן מער…</button>' : ''}`;
+}
+function listEditHtml(l) {
+  const f = parseF(l);
+  const mem = sortC(sbMembers(l));
+  const ids = new Set(mem.map((c) => String(c.contact_id)));
+  const rows = mem.filter((c) => matchQ(c, V.q));
+  const central = centralList();
+  const opts = (k) => [...new Set(central.flatMap((c) => valsOf(c, k)))].sort((a, b) => a.localeCompare(b, 'he'));
+  const group = (k, label) => { const o = opts(k); const sel = f[k] || []; return `<details class="sb-fgroup"${sel.length ? ' open' : ''}><summary>${h(label)}${sel.length ? ` <span class="sb-count">${sel.length}</span>` : ''}</summary>
+    <div class="sb-fopts">${o.map((v) => `<label><input type="checkbox" data-fk="${k}" value="${h(v)}"${sel.includes(v) ? ' checked' : ''}> ${h(v)}</label>`).join('') || '<span class="sb-muted">—</span>'}</div></details>`; };
+  const pool = V.pool ? sortC(central.filter((c) => !ids.has(String(c.contact_id)) && matchQ(c, V.pool))) : [];
+  return `<div class="sb-bar"><button type="button" class="sb-btn" id="sb-l-back">→ אלע ליסטעס</button>
+      <input id="sb-l-name" class="sb-lname" value="${h(l.name || '')}" placeholder="נאמען פון דער ליסטע"><span class="sb-count">${mem.length} מענטשן</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-list-xl">⬇ עקסעל</button><button type="button" class="sb-btn" id="sb-list-pr">🖨 דרוקן</button>
+      <button type="button" class="sb-btn danger" id="sb-l-del">🗑 אויסמעקן די ליסטע</button></div>
+    <div class="sb-cols">
+      <section class="sb-card"><h3>① סינון פון דער גרויסער ליסטע</h3>
+        <p class="sb-muted">ווער עס פאסט צו — קומט אריין, אויך שפעטער. אין יעדער גרופע: איינס פון די אויסגעקליבענע; צווישן גרופעס: אלע צוזאמען.</p>
+        <label class="sb-fall"><input type="checkbox" data-fk="all"${f.all ? ' checked' : ''}> ${h(FKEYS[0][1])}</label>
+        ${FKEYS.slice(1).map(([k, lb]) => group(k, lb)).join('')}
+      </section>
+      <section class="sb-card"><h3>② צולייגן מיט V פון דער גרויסער ליסטע</h3>
+        <input type="search" id="sb-pool" placeholder="זוכן אין שמחת בית אונגוואר… (נאמען, אדרעס, געגנט)" value="${h(V.pool || '')}">
+        <div class="sb-pool">${V.pool ? (pool.slice(0, 60).map((c) => `<label><input type="checkbox" data-padd="${h(c.contact_id)}"> ${h(nameOf(c))} <small>${h(addrOf(c))}</small></label>`).join('') || '<span class="sb-muted">קיינער</span>') : '<span class="sb-muted">שרייבט צו זוכן</span>'}</div>
+        <h3>③ צולייגן פון די כרטיסן (אויך פון דרויסן)</h3>${pickerHtml('sb-l-add')}
+        <h3>④ אנהייבן פון א ליסטע פונעם אתר</h3>
+        <select id="sb-l-copy"><option value="">— קאפירן אלע פון… —</option>${siteLists().map((x) => `<option value="${h(x.list_id)}">${h(x.name)}</option>`).join('')}</select>
+        <label class="sb-lnote">הערה<textarea id="sb-l-note" rows="2">${h(l.note || '')}</textarea></label>
+      </section>
     </div>
-    ${wed ? `<div class="sb-bar">➕ צולייגן צו "שמחת בית אונגוואר": ${pickerHtml('sb-list-add')}</div>` : ''}
-    ${tableHtml(['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן', ...(wed ? [''] : [])],
-      rows.slice(0, V.shown).map((c, i) => [i + 1, `<a href="#" data-card="${h(c.contact_id)}">${h(nameOf(c))}</a>`, h(addrOf(c)), h(c.area || ''), `<span dir="ltr">${h(formatPhone(phoneOfC(c)))}</span>`,
-        ...(wed ? [`<button type="button" class="sb-x" data-unwed="${h(c.contact_id)}" title="ארויסנעמען פון דער ליסטע">✕</button>`] : [])]))}
+    <div class="sb-bar"><input type="search" id="sb-q" placeholder="זוכן אין דער ליסטע…" value="${h(V.q)}"><span class="sb-count">${rows.length} / ${mem.length}</span></div>
+    ${listTable(rows, (c) => `<span class="sb-src">${viaFilter(l, c) ? 'סינון' : 'צוגעלייגט'}</span> <button type="button" class="sb-x" data-lrem="${h(c.contact_id)}" title="ארויסנעמען">✕</button>`)}
     ${rows.length > V.shown ? '<button type="button" class="sb-btn sb-more" id="sb-more">ווייזן מער…</button>' : ''}`;
 }
 function wireLists(main) {
-  $('#sb-list', main).onchange = (e) => { V.list = e.target.value; V.shown = 150; draw(); };
+  $$('[data-sbl]', main).forEach((b) => { b.onclick = () => { V.sbl = b.dataset.sbl; V.q = ''; V.pool = ''; V.shown = 150; draw(); }; });
+  $('#sb-l-new', main)?.addEventListener('click', () => run(async () => { const id = await save('SbLists', { name: 'נייע ליסטע', filters: '{}', adds: '', removes: '', note: '' }); V.sbl = String(id); draw(); }));
+  if (!V.sbl) return;
+  $('#sb-l-back', main).onclick = () => { V.sbl = ''; V.q = ''; V.pool = ''; draw(); };
   $('#sb-q', main).oninput = debounce((e) => { V.q = e.target.value; V.shown = 150; draw(); keepFocus('sb-q'); }, 300);
   $('#sb-more', main)?.addEventListener('click', () => { V.shown += 300; draw(); });
-  const rows = () => membersOf(V.list).filter((c) => matchQ(c, V.q));
-  $('#sb-list-xl', main).onclick = () => xlContacts(listName(V.list), rows());
-  $('#sb-list-pr', main).onclick = () => printTable(listName(V.list), ['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן'], rows().map((c, i) => [i + 1, nameOf(c), addrOf(c), c.area || '', formatPhone(phoneOfC(c))]));
-  $('#sb-list-edit', main)?.addEventListener('click', () => {
-    const l = state.savedLists.find((x) => `l:${x.list_id}` === V.list);
-    if (l) { document.body.classList.add('solo-mode'); openBuilder(l); }
+  const name = listName(V.sbl === WEDDING ? WEDDING : `sb:${V.sbl}`);
+  const rows = () => sortC(membersOf(V.sbl === WEDDING ? WEDDING : `sb:${V.sbl}`)).filter((c) => matchQ(c, V.q));
+  $('#sb-list-xl', main).onclick = () => xlContacts(name, rows());
+  $('#sb-list-pr', main).onclick = () => printTable(name, ['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן'], rows().map((c, i) => [i + 1, nameOf(c), addrOf(c), c.area || '', formatPhone(phoneOfC(c))]));
+  if (V.sbl === WEDDING) {
+    wirePicker('sb-list-add', (c) => run(async () => {
+      if (T(c.wedding_list)) { ui.toast('ער איז שוין אין דער ליסטע'); return; }
+      await bulkSetContactFields([{ c, set: { wedding_list: 'TRUE', wedding_set: 'on' } }], 'שמחת בית: צוגעלייגט');
+      c.wedding_list = 'TRUE'; c.wedding_set = 'on'; ui.toast(`✓ ${nameOf(c)}`); draw();
+    }));
+    $$('[data-unwed]', main).forEach((b) => { b.onclick = () => run(async () => {
+      const c = contactOf(b.dataset.unwed);
+      if (!c || !confirm(`ארויסנעמען ${nameOf(c)} פון "שמחת בית אונגוואר"?`)) return;
+      await bulkSetContactFields([{ c, set: { wedding_list: '', wedding_set: 'off' } }], 'שמחת בית: ארויסגענומען');
+      c.wedding_list = ''; c.wedding_set = 'off'; draw();
+    }); });
+    return;
+  }
+  const l = byId('SbLists', V.sbl);
+  const upd = (set) => run(async () => { await save('SbLists', { ...byId('SbLists', V.sbl), ...set }); draw(); });
+  const addIds = (ids) => { const cur = byId('SbLists', V.sbl); const a = new Set(splitIds(cur.adds)); const r = new Set(splitIds(cur.removes)); ids.forEach((id) => { a.add(String(id)); r.delete(String(id)); }); return { adds: [...a].join(','), removes: [...r].join(',') }; };
+  $('#sb-l-name', main).onchange = (e) => upd({ name: e.target.value.trim() || 'ליסטע' });
+  $('#sb-l-note', main).onchange = (e) => upd({ note: e.target.value });
+  $$('[data-fk]', main).forEach((cb) => { cb.onchange = () => {
+    const f = {};
+    $$('[data-fk]', main).forEach((x) => { if (!x.checked) return; if (x.dataset.fk === 'all') f.all = true; else (f[x.dataset.fk] = f[x.dataset.fk] || []).push(x.value); });
+    upd({ filters: JSON.stringify(f) });
+  }; });
+  $('#sb-pool', main).oninput = debounce((e) => { V.pool = e.target.value; draw(); keepFocus('sb-pool'); }, 300);
+  $$('[data-padd]', main).forEach((cb) => { cb.onchange = () => { if (cb.checked) upd(addIds([cb.dataset.padd])); }; });
+  wirePicker('sb-l-add', (c) => upd(addIds([c.contact_id])));
+  $('#sb-l-copy', main).onchange = (e) => {
+    const sl = state.savedLists.find((x) => String(x.list_id) === e.target.value);
+    if (!sl) return;
+    const ids = membersOf(`l:${sl.list_id}`).map((c) => c.contact_id);
+    if (!confirm(`צולייגן ${ids.length} מענטשן פון "${sl.name}"?`)) { e.target.value = ''; return; }
+    upd(addIds(ids));
+  };
+  $$('[data-lrem]', main).forEach((b) => { b.onclick = () => {
+    const id = b.dataset.lrem; const cur = byId('SbLists', V.sbl);
+    const a = splitIds(cur.adds).filter((x) => x !== id); const r = new Set(splitIds(cur.removes));
+    if (viaFilter(cur, contactOf(id))) r.add(id);
+    upd({ adds: a.join(','), removes: [...r].join(',') });
+  }; });
+  $('#sb-l-del', main).onclick = () => run(async () => {
+    if (!confirm(`אויסמעקן די ליסטע "${l.name}"? (די מענטשן בלייבן אין די כרטיסן)`)) return;
+    await remove('SbLists', l); V.sbl = ''; draw();
   });
-  wirePicker('sb-list-add', (c) => run(async () => {
-    if (T(c.wedding_list)) { ui.toast('ער איז שוין אין דער ליסטע'); return; }
-    await bulkSetContactFields([{ c, set: { wedding_list: 'TRUE', wedding_set: 'on' } }], 'שמחת בית: צוגעלייגט');
-    c.wedding_list = 'TRUE'; c.wedding_set = 'on'; ui.toast(`✓ ${nameOf(c)}`); draw();
-  }));
-  $$('[data-unwed]', main).forEach((b) => { b.onclick = () => run(async () => {
-    const c = contactOf(b.dataset.unwed);
-    if (!c || !confirm(`ארויסנעמען ${nameOf(c)} פון "שמחת בית אונגוואר"?`)) return;
-    await bulkSetContactFields([{ c, set: { wedding_list: '', wedding_set: 'off' } }], 'שמחת בית: ארויסגענומען');
-    c.wedding_list = ''; c.wedding_set = 'off'; draw();
-  }); });
 }
 function xlContacts(name, list) {
   downloadXlsx(name, ['קוד', 'נאמען', 'אדרעס', 'שטאט', 'זיפ', 'געגנט', 'טעלעפאן', 'אימעיל'],
@@ -201,7 +294,8 @@ function evFormHtml(e) {
     ${f('times', 'צייטן', 'text', 'קבלת פנים 6:30 | חופה 7:30')}${f('ord', 'סדר (נומער)', 'number')}
     <label class="wide chk"><input type="checkbox" name="managed"${T(e.managed) ? ' checked' : ''}> ווערט אנגעפירט דורך אונז</label>
     <div class="wide sb-man" ${T(e.managed) ? 'hidden' : ''}>${f('managed_by', 'ווערט אנגעפירט דורך')}${f('managed_phone', 'טעלעפאן פון דעם וואס פירט אן', 'tel')}</div>
-    <label class="wide sb-src" ${T(e.managed) ? '' : 'hidden'}>די איינגעלאדענע — פון וועלכע ליסטע<select name="source"><option value="">— קיינע (נאר מיט דער האנט) —</option>${listOptions().map(([k, n]) => `<option value="${h(k)}"${k === (e.source || '') ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></label>
+    <fieldset class="wide sb-src" ${T(e.managed) ? '' : 'hidden'}><legend>די איינגעלאדענע — פון וועלכע ליסטעס (מ'קען צייכענען עטליכע, אן כפילויות)</legend>
+      ${[...listOptions(), ...splitIds(e.source).filter((k) => k.startsWith('l:')).map((k) => [k, listName(k)])].map(([k, n]) => `<label class="chk"><input type="checkbox" name="source" value="${h(k)}"${splitIds(e.source).includes(k) ? ' checked' : ''}> ${h(n)}</label>`).join('')}</fieldset>
     <label class="wide">הערה<textarea name="note" rows="2">${h(e.note || '')}</textarea></label>
     <div class="wide sb-acts"><button type="submit" class="sb-btn gold">✓ שפייכלערן</button>
       ${e.event_id ? '<button type="button" class="sb-btn danger" id="sb-ev-del">🗑 אויסמעקן דעם אירוע</button>' : ''}</div>
@@ -213,7 +307,8 @@ function wireEvForm(main, e) {
   form.elements.managed.onchange = () => { $('.sb-man', form).hidden = form.elements.managed.checked; $('.sb-src', form).hidden = !form.elements.managed.checked; };
   form.onsubmit = (x) => { x.preventDefault(); run(async () => {
     const r = { ...e };
-    ['day_label', 'heb_date', 'date', 'title', 'host', 'places', 'times', 'ord', 'managed_by', 'managed_phone', 'source', 'note'].forEach((k) => { r[k] = form.elements[k].value; });
+    ['day_label', 'heb_date', 'date', 'title', 'host', 'places', 'times', 'ord', 'managed_by', 'managed_phone', 'note'].forEach((k) => { r[k] = form.elements[k].value; });
+    r.source = $$('input[name="source"]:checked', form).map((x) => x.value).join(',');
     r.managed = form.elements.managed.checked ? 'TRUE' : '';
     if (!r.title) { ui.toast('שרייבט א נאמען פונעם אירוע', 'error'); return; }
     if (!r.ord) r.ord = String(events().length + 1);
@@ -234,7 +329,7 @@ const askanName = (id) => nameOf(contactOf(id));
 const askanOptions = (sel, empty = '—') => `<option value="">${h(empty)}</option>${askanim().map((a) => `<option value="${h(a.contact_id)}"${String(sel) === String(a.contact_id) ? ' selected' : ''}>${h(nameOf(a.c))}</option>`).join('')}`;
 function guestRows(e) {
   const det = new Map((D.SbGuests || []).filter((g) => String(g.event_id) === String(e.event_id)).map((g) => [String(g.contact_id), g]));
-  const ids = new Set(e.source ? membersOf(e.source).map((c) => String(c.contact_id)) : []);
+  const ids = new Set(splitIds(e.source).flatMap((k) => membersOf(k).map((c) => String(c.contact_id))));
   det.forEach((g, id) => { if (T(g.added)) ids.add(id); if (T(g.removed)) ids.delete(id); });
   return [...ids].map((id) => ({ c: contactOf(id), g: det.get(id) || { event_id: e.event_id, contact_id: id } })).filter((r) => r.c)
     .sort((a, b) => String(a.c.last_name_he || a.c.last_name_en).localeCompare(String(b.c.last_name_he || b.c.last_name_en), 'he') || nameOf(a.c).localeCompare(nameOf(b.c), 'he'));
@@ -276,7 +371,7 @@ function guestsHtml(e) {
       <span class="sb-sp"></span>
       <button type="button" class="sb-btn" id="sb-g-xl">⬇ עקסעל</button><button type="button" class="sb-btn" id="sb-g-pr">🖨 דרוקן</button>
     </div>
-    <div class="sb-bar">➕ צולייגן א מענטש: ${pickerHtml('sb-g-add')}${e.source ? `<span class="sb-muted">די ליסטע: ${h(listName(e.source))}</span>` : ''}</div>
+    <div class="sb-bar">➕ צולייגן א מענטש: ${pickerHtml('sb-g-add')}${e.source ? `<span class="sb-muted">די ליסטעס: ${h(splitIds(e.source).map(listName).join(' + '))}</span>` : ''}</div>
     <div class="sb-scroll"><table class="sb-t sb-guests"><thead><tr><th>נאמען</th><th>טעלעפאן</th><th title="באקומען אן איינלאדונג">איינגעלאדנט</th><th>אנרופן</th><th>ווער רופט</th><th>סטאטוס</th>
       <th>מענער</th><th>פרויען</th><th>אינגלעך</th><th>מיידלעך</th><th>הערה</th><th></th></tr></thead><tbody>
       ${rows.slice(0, V.shown).map((r) => { const g = r.g; const id = h(r.c.contact_id); return `<tr data-gid="${id}" class="st-${h(g.status || 'none')}">
@@ -355,7 +450,6 @@ function teamHtml(e) {
       <button type="button" class="sb-link" id="sb-go-vendors">כל די ספקים ←</button>
     </section></div>`;
 }
-const splitIds = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
 function wireTeam(main, e) {
   const eid = String(e.event_id);
   $('#sb-link-v', main)?.addEventListener('change', (x) => run(async () => {
@@ -486,7 +580,7 @@ function signsHtml() {
 // ---------- א טאבעלע וואס מ'רעדאגירט גלייך (ווי עקסעל) ----------
 // cols: [key, label, type ('text'|'date'|'area'|'askan'|'event'|'file'|'vendor'|[options]), cls]
 const TBL = {};
-function editTable(tab, list, cols, { del = true } = {}) {
+function editTable(tab, list, cols, { del = true, extra = null } = {}) {
   TBL[tab] = cols;
   const cell = (r, [k, , type, cls]) => {
     const v = r[k] ?? '';
@@ -496,11 +590,12 @@ function editTable(tab, list, cols, { del = true } = {}) {
     if (type === 'event') return `<select ${a}>${evOptions(v, '—')}</select>`;
     if (type === 'file') return `<select ${a}>${fileOptions(v)}</select>`;
     if (type === 'vendor') return `<select ${a}>${vendorOptions(v)}</select>`;
+    if (type === 'sblist') return `<select ${a}><option value="">—</option>${listOptions().map(([k2, n]) => `<option value="${h(k2)}"${k2 === v ? ' selected' : ''}>${h(n)}</option>`).join('')}</select>`;
     if (type === 'area') return `<textarea ${a} rows="1">${h(v)}</textarea>`;
     return `<input ${a} type="${type === 'date' ? 'date' : 'text'}" class="${cls || ''}" value="${h(v)}"${/phone|email/.test(k) ? ' dir="ltr"' : ''}>`;
   };
-  return `<div class="sb-scroll"><table class="sb-t sb-edit"><thead><tr>${cols.map(([, l]) => `<th>${h(l)}</th>`).join('')}${del ? '<th></th>' : ''}</tr></thead><tbody>
-    ${list.map((r) => `<tr>${cols.map((c) => `<td>${cell(r, c)}</td>`).join('')}${del ? `<td><button type="button" class="sb-x" data-tdel="${h(r[TABS[tab]])}" data-tab="${tab}" title="אויסמעקן">✕</button></td>` : ''}</tr>`).join('')
+  return `<div class="sb-scroll"><table class="sb-t sb-edit"><thead><tr>${cols.map(([, l]) => `<th>${h(l)}</th>`).join('')}${extra ? '<th></th>' : ''}${del ? '<th></th>' : ''}</tr></thead><tbody>
+    ${list.map((r) => `<tr>${cols.map((c) => `<td>${cell(r, c)}</td>`).join('')}${extra ? `<td>${extra(r)}</td>` : ''}${del ? `<td><button type="button" class="sb-x" data-tdel="${h(r[TABS[tab]])}" data-tab="${tab}" title="אויסמעקן">✕</button></td>` : ''}</tr>`).join('')
     || `<tr><td colspan="${cols.length + 1}" class="sb-empty">נאך גארנישט</td></tr>`}</tbody></table></div>`;
 }
 function wireEditTable(main, tab) {
@@ -523,7 +618,7 @@ function wireEditTable(main, tab) {
   const xl = $('#sb-t-xl', main);
   if (xl) xl.onclick = () => { const cols = TBL[tab]; downloadXlsx(tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (D[tab] || []).map((r) => cols.map(([k, , type]) => plain(r[k], type)))); };
 }
-const plain = (v, type) => (type === 'askan' ? askanName(v) : type === 'event' ? evName(byId('SbEvents', v)) : type === 'file' ? (byId('SbFiles', v)?.name || '') : type === 'vendor' ? (byId('SbVendors', v)?.name || '') : v ?? '');
+const plain = (v, type) => (type === 'askan' ? askanName(v) : type === 'event' ? evName(byId('SbEvents', v)) : type === 'file' ? (byId('SbFiles', v)?.name || '') : type === 'vendor' ? (byId('SbVendors', v)?.name || '') : type === 'sblist' ? listName(v) : v ?? '');
 
 // ---------- עסקנים ----------
 function askanimHtml() {
@@ -567,12 +662,59 @@ function wireVendors(main) {
 
 // ---------- אויפגאבעס ----------
 const TASK_ST = ['אפן', 'מען ארבעט דערויף', 'פארטיג'];
-const taskCols = [['what', 'וואס מ\'דארף טון', 'area'], ['askan', 'אחראי', 'askan'], ['event_id', 'אירוע', 'event'], ['due', 'ביז ווען', 'date'], ['status', 'סטאטוס', TASK_ST], ['note', 'הערה', 'area']];
+const taskCols = [['what', 'וואס מ\'דארף טון', 'area'], ['askan', 'אחראי', 'askan'], ['event_id', 'אירוע', 'event'], ['due', 'ביז ווען', 'date'], ['status', 'סטאטוס', TASK_ST], ['list_id', 'ליסטע', 'sblist'], ['note', 'הערה', 'area']];
+// ----- אן אויפגאבע מיט א ליסטע: יעדער מענטש מיט V (געטון) און הערה -----
+const itemsOf = (t) => new Map((D.SbTaskItems || []).filter((x) => String(x.task_id) === String(t.task_id)).map((x) => [String(x.contact_id), x]));
+function taskProgress(t) {
+  if (!t.list_id) return null;
+  const mem = membersOf(t.list_id); const it = itemsOf(t);
+  return { total: mem.length, done: mem.filter((c) => T(it.get(String(c.contact_id))?.done)).length };
+}
+const progHtml = (t) => { const p = taskProgress(t); return p ? `<button type="button" class="sb-btn sb-prog" data-topen="${h(t.task_id)}">📋 ${p.done}/${p.total}</button>` : ''; };
+function taskOneHtml() {
+  const t = byId('SbTasks', V.tid);
+  if (!t) { V.task = 'all'; return allTasksHtml(); }
+  const it = itemsOf(t);
+  const mem = sortC(membersOf(t.list_id || ''));
+  const rows = mem.filter((c) => matchQ(c, V.q) && (!V.f.status || (V.f.status === 'left' ? !T(it.get(String(c.contact_id))?.done) : T(it.get(String(c.contact_id))?.done))));
+  const done = mem.filter((c) => T(it.get(String(c.contact_id))?.done)).length;
+  return `<div class="sb-bar"><button type="button" class="sb-btn" id="sb-t-back">→ צוריק</button><h3 class="sb-lt">${h(t.what || '')}</h3>
+      <span class="sb-muted">${h(askanName(t.askan))}${t.event_id ? ` · ${h(evName(byId('SbEvents', t.event_id)))}` : ''} · ${h(listName(t.list_id))}</span></div>
+    <div class="sb-sum"><div><b>${done}</b><span>געטון</span></div><div class="dim"><b>${mem.length - done}</b><span>בלייבט</span></div><div class="dim"><b>${mem.length}</b><span>אויף דער ליסטע</span></div></div>
+    <div class="sb-bar"><input type="search" id="sb-q" placeholder="זוכן…" value="${h(V.q)}">
+      <label>ווייזן <select id="sb-ti-f"><option value="">אלע</option><option value="left"${V.f.status === 'left' ? ' selected' : ''}>נאר וואס בלייבט</option><option value="done"${V.f.status === 'done' ? ' selected' : ''}>נאר געטון</option></select></label>
+      <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-ti-pr">🖨 דרוקן</button></div>
+    <div class="sb-scroll"><table class="sb-t sb-guests"><thead><tr><th>✓</th><th>נאמען</th><th>טעלעפאן</th><th>הערה</th></tr></thead><tbody>
+      ${rows.slice(0, V.shown).map((c) => { const x = it.get(String(c.contact_id)) || {}; return `<tr data-ti="${h(c.contact_id)}" class="${T(x.done) ? 'st-yes' : ''}"><td class="c"><input type="checkbox" data-tif="done"${T(x.done) ? ' checked' : ''}></td>
+        <td><a href="#" data-card="${h(c.contact_id)}">${h(nameOf(c))}</a><small>${h(addrOf(c))}</small></td><td dir="ltr">${h(formatPhone(phoneOfC(c)))}</td>
+        <td><textarea data-tif="note" rows="1">${h(x.note || '')}</textarea></td></tr>`; }).join('') || '<tr><td colspan="4" class="sb-empty">קיינער</td></tr>'}
+    </tbody></table></div>
+    ${rows.length > V.shown ? '<button type="button" class="sb-btn sb-more" id="sb-more">ווייזן מער…</button>' : ''}`;
+}
+function wireTaskOne(main) {
+  const t = byId('SbTasks', V.tid);
+  $('#sb-t-back', main).onclick = () => { V.task = V.taskBack || 'all'; V.q = ''; V.f.status = ''; draw(); };
+  if (!t) return;
+  $('#sb-q', main).oninput = debounce((e) => { V.q = e.target.value; draw(); keepFocus('sb-q'); }, 300);
+  $('#sb-ti-f', main).onchange = (e) => { V.f.status = e.target.value; draw(); };
+  $('#sb-more', main)?.addEventListener('click', () => { V.shown += 300; draw(); });
+  $('#sb-ti-pr', main).onclick = () => { const it = itemsOf(t); printTable(`${t.what} – ${listName(t.list_id)}`, ['✓', 'נאמען', 'אדרעס', 'טעלעפאן', 'הערה'], sortC(membersOf(t.list_id)).map((c) => { const x = it.get(String(c.contact_id)) || {}; return [T(x.done) ? '✓' : '', nameOf(c), addrOf(c), formatPhone(phoneOfC(c)), x.note || '']; })); };
+  $$('tr[data-ti]', main).forEach((tr) => {
+    const cid = tr.dataset.ti; const pend = {};
+    const flush = debounce(() => run(async () => {
+      const set = { ...pend }; Object.keys(pend).forEach((k) => delete pend[k]);
+      const cur = (D.SbTaskItems || []).find((x) => String(x.task_id) === String(t.task_id) && String(x.contact_id) === cid);
+      await save('SbTaskItems', { ...(cur || { task_id: t.task_id, contact_id: cid }), ...set });
+      tr.className = T(byId('SbTaskItems', (D.SbTaskItems || []).find((x) => String(x.task_id) === String(t.task_id) && String(x.contact_id) === cid)?.item_id)?.done) ? 'st-yes' : '';
+    }), 600);
+    $$('[data-tif]', tr).forEach((el) => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { pend[el.dataset.tif] = el.type === 'checkbox' ? (el.checked ? 'TRUE' : '') : el.value; flush(); }));
+  });
+}
 const tasksSorted = (list) => [...list].sort((a, b) => (a.status === 'פארטיג') - (b.status === 'פארטיג') || String(a.due || '9').localeCompare(String(b.due || '9')));
 function tasksHtml() {
   const sub = [['all', '📋 אלע אויפגאבעס'], ['askan', '👤 לויט עסקן']];
   return `<nav class="sb-sub">${sub.map(([k, l]) => `<button type="button" data-task="${k}" class="${V.task === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
-    ${V.task === 'askan' ? askanPageHtml() : allTasksHtml()}`;
+    ${V.task === 'one' ? taskOneHtml() : V.task === 'askan' ? askanPageHtml() : allTasksHtml()}`;
 }
 function allTasksHtml() {
   const { f } = V;
@@ -584,7 +726,7 @@ function allTasksHtml() {
       <label>סטאטוס <select id="sb-tf-s"><option value="">אלע</option>${TASK_ST.map((s) => `<option${f.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
       <span class="sb-count">${list.length}</span><span class="sb-sp"></span>
       <button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button><button type="button" class="sb-btn gold" id="sb-t-add">＋ נייע אויפגאבע</button></div>
-    ${editTable('SbTasks', list, taskCols)}`;
+    ${editTable('SbTasks', list, taskCols, { extra: progHtml })}`;
 }
 function askanPageHtml() {
   const id = V.askan || String(askanim()[0]?.contact_id || '');
@@ -604,7 +746,7 @@ function askanPageHtml() {
         ${mine.map((t) => `<div class="sb-li ${t.status === 'פארטיג' ? 'done' : ''}"><b>${h(t.what || '')}</b>
           <span>${t.event_id ? h(evName(evOf(t.event_id))) : ''}${t.due ? ` · ביז ${h(gDate(t.due))}` : ''}</span>
           ${String(t.askan) !== id ? `<span class="sb-muted">העלפט פאר ${h(askanName(t.askan))}</span>` : ''}
-          <select data-tst="${h(t.task_id)}">${TASK_ST.map((s) => `<option${(t.status || 'אפן') === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>`).join('') || '<p class="sb-empty">קיין אויפגאבעס</p>'}
+          ${progHtml(t)}<select data-tst="${h(t.task_id)}">${TASK_ST.map((s) => `<option${(t.status || 'אפן') === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>`).join('') || '<p class="sb-empty">קיין אויפגאבעס</p>'}
       </section>
       <section class="sb-card"><h3>📞 🕰 וואס ער האט נאך</h3>
         ${[...byEv.entries()].map(([eid, gs]) => `<div class="sb-li"><b>📞 ${h(evName(evOf(eid)))}</b>
@@ -621,6 +763,8 @@ function askanPageHtml() {
     </tbody></table></div>`;
 }
 function wireTasks(main) {
+  $$('[data-topen]', main).forEach((b) => { b.onclick = () => { V.taskBack = V.task; V.task = 'one'; V.tid = b.dataset.topen; V.q = ''; V.f.status = ''; V.shown = 150; draw(); }; });
+  if (V.task === 'one') { wireTaskOne(main); return; }
   if (V.task === 'all') {
     $('#sb-tf-a', main).onchange = (x) => { V.f.caller = x.target.value; draw(); };
     $('#sb-tf-e', main).onchange = (x) => { V.f.inv = x.target.value; draw(); };
@@ -674,7 +818,7 @@ function printAskan(id) {
 // ---------- דער בלאט ----------
 const MAIN = [['lists', '📋', 'ליסטעס'], ['events', '🎉', 'אירועים'], ['board', '📜', 'לוח ימי השמחה'], ['ads', '🖼', 'מודעות און בילדער'], ['tasks', '✅', 'אויפגאבעס'], ['askanim', '🤝', 'עסקנים'], ['vendors', '🏪', 'ספקים']];
 function folderCount(k) {
-  if (k === 'lists') return `${listOptions().length} ליסטעס`;
+  if (k === 'lists') return `${sbLists().length + 1} ליסטעס`;
   if (k === 'events') return `${events().length} אירועים`;
   if (k === 'board') return `${events().length} טעג`;
   if (k === 'ads') return `${(D.SbFiles || []).length} טעקעס`;
@@ -705,7 +849,7 @@ function draw() {
     main.innerHTML = `<div class="sb-page sb-home">${headHtml()}${foldersHtml()}</div>`;
     $('#sb-home', main).onclick = () => ui.showView('lobby');
     $('#sb-reload', main).onclick = () => run(async () => { loaded = false; await ensure(); draw(); ui.toast('✓'); });
-    $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.q = ''; V.shown = 150; V.ev = ''; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
+    $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.q = ''; V.shown = 150; V.ev = ''; V.sbl = ''; V.pool = ''; V.task = V.task === 'one' ? 'all' : V.task; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
     return;
   }
   const cur = MAIN.find(([k]) => k === V.main) || MAIN[0];
@@ -767,6 +911,23 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-folder-ic{font-size:40px;filter:drop-shadow(0 2px 2px #0005)}
 .sb-folder b{font-size:22px;letter-spacing:.3px}
 .sb-folder small{font-size:13px;background:#0b1733;color:#f2d98c;border-radius:999px;padding:2px 11px}
+.sb-lcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.sb-lcard{font:inherit;text-align:right;cursor:pointer;border:1.5px solid var(--gold);border-radius:4px 12px 12px 12px;background:#fffdf7;padding:14px;display:flex;flex-direction:column;gap:4px;box-shadow:0 3px 10px #0002}
+.sb-lcard:hover{background:#fff4d6}.sb-lcard b{font-size:18px}.sb-lcard small{color:#6b6250}
+.sb-lcard.main{background:linear-gradient(180deg,#1a3068,#0e1d42);color:var(--gold2);grid-column:1/-1}.sb-lcard.main small{color:var(--gold2)}
+.sb-lt{margin:0 6px;font-size:20px}.sb-lt small{font-size:13px;color:#6b6250}
+.sb-lname{font-size:18px !important;font-weight:700;min-width:260px}
+.sb-fgroup{border:1px solid #d8bf86;border-radius:8px;padding:4px 8px;margin:6px 0;background:#fffdf7}
+.sb-fgroup summary{cursor:pointer;font-weight:700}
+.sb-fopts{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:180px;overflow:auto;padding:6px 0}
+.sb-fopts label,.sb-fall{display:inline-flex;align-items:center;gap:4px;font-size:14px}
+.sb-pool{max-height:220px;overflow:auto;border:1px solid #e2cf9f;border-radius:8px;padding:6px;margin:6px 0 10px;background:#fffdf7;display:flex;flex-direction:column;gap:3px}
+.sb-pool label{display:flex;gap:6px;align-items:center}.sb-pool small{color:#7a6f58}
+.sb-src{font-size:11px;background:#eee3c6;border-radius:999px;padding:1px 7px;color:#6b5a2e}
+.sb-lnote{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-weight:600}
+.sb-form fieldset{border:1px solid #d8bf86;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px 16px}.sb-form fieldset legend{font-weight:700}
+.sb-form fieldset label.chk{flex-direction:row;font-size:15px}
+.sb-prog{padding:3px 9px !important;font-size:13px !important}
 .sb-crumb{display:flex;align-items:center;gap:14px;margin:14px 0 12px}
 .sb-crumb h2{margin:0;color:#f2d98c;font-size:26px;text-shadow:0 2px 4px #000a}
 .sb-sub{gap:14px 10px;padding-top:12px}
