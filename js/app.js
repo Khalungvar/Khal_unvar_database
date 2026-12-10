@@ -169,7 +169,7 @@ async function enterApp() {
   // ungvar.org/kol → /login/?go=kol : ישר למסך של קול אונגוואר
   const go = new URLSearchParams(location.search).get('go');
   const goC = new URLSearchParams(location.search).get('c');
-  if (go && go !== 'terminal') { history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); }
+  if (go && go !== 'terminal') { history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); if (go === 'sb') { enterScope(null); document.body.classList.add('solo-mode'); openSimchaBeis(); } }
   // ungvar.org/login/?go=terminal&c=<קמפיין> : מסוף הגבאי בלבד (טאבלט) — הקישור נשאר, כדי שרענון יחזור למסוף
   if (go === 'terminal' && goC) {
     Promise.all([import('./terminal.js'), import('./campaigns.js')]).then(([tm, cp]) => {
@@ -238,7 +238,6 @@ function renderLobby() {
       ${tile('lists', '📋', t('readyLists'), t('lobbyListsSub', { n: state.savedLists.length }))}
       ${tile('mailmerge', '✉', 'Mail Merge', t('lobbyMailSub'))}
       ${tile('simchos', '🍷', t('lobbySimchos'), t('lobbySimchosSub'))}
-      ${tile('simchabeis', `<img class="tile-logo" src="img/simcha-logo.png" alt="">`, 'שמחת בית אונגוואר', 'ארגאניזאציע פאר די גבאים')}
       <div class="lobby-pair">${typeTile(ORG_FIELDS[0], '🕍')}${typeTile(ORG_FIELDS[1], '📖')}</div>
       ${tile('donations', '💰', t('lobbyDonations'), t('lobbyDonationsSub', { n: state.donations.length }))}
       ${tile('receipts', '🧾', 'Invoice & Receipt', t('lobbyReceiptsSub'))}
@@ -250,6 +249,7 @@ function renderLobby() {
       <button type="button" class="lobby-quick lobby-mini" data-quick="jbd" title="השוואת כתובות וטלפונים מול JBD">🔎 JBD Check</button>
       <button type="button" class="lobby-quick lobby-mini" data-quick="kol">📻 ${h(t('kolName'))}</button>
       <button type="button" class="lobby-quick lobby-mini" data-quick="gvoice" title="ההקלטות מקו הגבאים (929)">📞 קו גבאים זמני</button>
+      <button type="button" class="lobby-quick lobby-mini" data-quick="simchabeis" title="ungvar.org/sbu">💍 שמחת בית אונגוואר</button>
     </div>
     ${open ? `<div class="lobby-choose">
       <span class="muted">${h(t('lobbyChoose'))}</span>
@@ -316,6 +316,7 @@ function lobbyClick(e) {
     if (quick.dataset.quick === 'gtodo') openGeneralTodo();
     if (quick.dataset.quick === 'kol') openKol();
     if (quick.dataset.quick === 'gvoice') { enterScope(null); document.body.classList.add('solo-mode'); openGvoice(); }
+    if (quick.dataset.quick === 'simchabeis') { enterScope(null); document.body.classList.add('solo-mode'); openSimchaBeis(); }
     if (quick.dataset.quick === 'jbd') { enterScope(null); document.body.classList.add('solo-mode'); openJbd(); }
     return;
   }
