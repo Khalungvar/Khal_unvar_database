@@ -164,12 +164,13 @@ async function enterApp() {
   initFeedback({ toast, friendlyError, refreshBadges: updateBadges });
   initTags({ toast, friendlyError });
   refreshAll();
-  showView('lobby');
+  const goSb = new URLSearchParams(location.search).get('go') === 'sb';
+  if (!goSb) showView('lobby'); // 💍 ungvar.org/sbu: גלייך אין SBU — נישט דורכן לאבי
   startAutoReceipts(); // 🤖 קבלות במייל לתרומות מהטלפון ומהאתר — ברקע
   // ungvar.org/kol → /login/?go=kol : ישר למסך של קול אונגוואר
   const go = new URLSearchParams(location.search).get('go');
   const goC = new URLSearchParams(location.search).get('c');
-  if (go && go !== 'terminal') { history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); if (go === 'sb') { enterScope(null); document.body.classList.add('solo-mode'); openSimchaBeis(); } }
+  if (go && go !== 'terminal') { if (go !== 'sb') history.replaceState(history.state, '', location.pathname); if (go === 'kol') openKol(); if (go === 'sb') { enterScope(null); document.body.classList.add('solo-mode'); openSimchaBeis(); } }
   // ungvar.org/login/?go=terminal&c=<קמפיין> : מסוף הגבאי בלבד (טאבלט) — הקישור נשאר, כדי שרענון יחזור למסוף
   if (go === 'terminal' && goC) {
     Promise.all([import('./terminal.js'), import('./campaigns.js')]).then(([tm, cp]) => {
@@ -463,9 +464,11 @@ const sameScope = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || nu
 function recordNav(name) {
   if (navFromPop) return;
   const st = { v: name, sc: getScope() || null, solo: document.body.classList.contains('solo-mode') };
-  if (!navState) history.replaceState(st, '');
-  else if (navState.v === st.v && sameScope(navState.sc, st.sc)) history.replaceState(st, '');
-  else history.pushState(st, '');
+  // 💍 אין SBU בלייבט די אדרעס ?go=sb — א רעפרעש בלייבט אין SBU; ארויס פון SBU → די אדרעס ווערט ריין
+  const url = name === 'simchabeis' ? location.pathname + '?go=sb' : (/[?&]go=sb\b/.test(location.search) ? location.pathname : undefined);
+  if (!navState) history.replaceState(st, '', url);
+  else if (navState.v === st.v && sameScope(navState.sc, st.sc)) history.replaceState(st, '', url);
+  else history.pushState(st, '', url);
   navState = st;
 }
 window.addEventListener('popstate', (e) => {

@@ -839,6 +839,9 @@ export async function renderSimchaBeis() {
   if (!main) return;
   injectCss();
   document.body.classList.add('sb-mode');
+  // ⟲ רעפרעש / "צוריק" אין בראוזער: צוריק צום זעלבן ארט אין SBU (נישט צום לאבי)
+  const hs = history.state;
+  if (hs && hs.v === 'simchabeis' && hs.sb) Object.assign(V, hs.sb);
   if (!loaded) {
     main.innerHTML = `<div class="sb-page">${headHtml()}<p class="sb-empty">לאדט…</p></div>`;
     $('#sb-home', main).onclick = () => ui.showView('lobby');
@@ -848,9 +851,20 @@ export async function renderSimchaBeis() {
 }
 const headHtml = () => `<header class="sb-head"><img src="${LOGO}" alt="" class="sb-logo"><div class="sb-title"><h1>שמחת בית אונגוואר</h1><span>ארגאניזאציע פאר די גבאים</span></div>
   <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-reload" title="לאדן פון ניי">⟳</button><button type="button" class="sb-btn" id="sb-home" title="צוריק צום אתר">🏠 צום אתר</button></header>`;
+// 🧭 יעדער שריט אין SBU ווערט א שריט אין בראוזער — "צוריק" גייט צום פריערדיגן ארט אין SBU
+const navOf = () => ({ main: V.main, sbl: V.sbl, ev: V.ev, evTab: V.evTab, ad: V.ad, task: V.task, tid: V.tid, askan: V.askan, taskBack: V.taskBack || '' });
+function syncHist() {
+  const hs = history.state;
+  if (!hs || hs.v !== 'simchabeis') return;
+  const nav = navOf();
+  const url = location.pathname + '?go=sb';
+  if (!hs.sb) { history.replaceState({ ...hs, sb: nav }, '', url); return; }
+  if (JSON.stringify(hs.sb) !== JSON.stringify(nav)) history.pushState({ ...hs, sb: nav }, '', url);
+}
 function draw() {
   const main = document.getElementById('simchabeis-main');
   if (!main) return;
+  setTimeout(syncHist, 0);
   if (V.main === 'home') {
     main.innerHTML = `<div class="sb-page sb-home">${headHtml()}${foldersHtml()}</div>`;
     $('#sb-home', main).onclick = () => ui.showView('lobby');
