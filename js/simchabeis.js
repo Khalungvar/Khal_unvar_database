@@ -372,7 +372,8 @@ function guestsHtml(e) {
       <span class="sb-sp"></span>
       <button type="button" class="sb-btn" id="sb-g-xl">⬇ עקסעל</button><button type="button" class="sb-btn" id="sb-g-pr">🖨 דרוקן</button>
     </div>
-    <div class="sb-bar">➕ צולייגן א מענטש: ${pickerHtml('sb-g-add')}${e.source ? `<span class="sb-muted">די ליסטעס: ${h(splitIds(e.source).map(listName).join(' + '))}</span>` : ''}</div>
+    <div class="sb-bar sb-evlists"><b>📋 ליסטעס פאר דעם אירוע:</b>${[...listOptions(), ...splitIds(e.source).filter((k) => k.startsWith('l:')).map((k) => [k, listName(k)])].map(([k, n]) => `<label class="sb-chip${splitIds(e.source).includes(k) ? ' on' : ''}"><input type="checkbox" data-evsrc="${h(k)}"${splitIds(e.source).includes(k) ? ' checked' : ''}> ${h(n)}</label>`).join('')}</div>
+    <div class="sb-bar">➕ צולייגן א מענטש: ${pickerHtml('sb-g-add')}</div>
     <div class="sb-scroll"><table class="sb-t sb-guests"><thead><tr><th>נאמען</th><th>טעלעפאן</th><th title="באקומען אן איינלאדונג">איינגעלאדנט</th><th>אנרופן</th><th>ווער רופט</th><th>סטאטוס</th>
       <th>מענער</th><th>פרויען</th><th>אינגלעך</th><th>מיידלעך</th><th>הערה</th><th></th></tr></thead><tbody>
       ${rows.slice(0, V.shown).map((r) => { const g = r.g; const id = h(r.c.contact_id); return `<tr data-gid="${id}" class="st-${h(g.status || 'none')}">
@@ -404,6 +405,10 @@ function wireGuests(main, e) {
   $('#sb-g-xl', main).onclick = () => downloadXlsx(`${e.title} – איינגעלאדענע`, cols, filtered().map(vals), { sheet: 'איינגעלאדענע' });
   $('#sb-g-pr', main).onclick = () => printTable(`${evName(e)} – איינגעלאדענע${V.f.caller && V.f.caller !== '-' ? ` – ${askanName(V.f.caller)}` : ''}`, cols.filter((x) => x !== 'אדרעס'), filtered().map((r) => vals(r).filter((_, i) => i !== 1)));
   wirePicker('sb-g-add', (c) => run(async () => { await saveGuest(e, c.contact_id, { added: 'TRUE', removed: '' }); ui.toast(`✓ ${nameOf(c)}`); re(); }));
+  $$('[data-evsrc]', main).forEach((cb) => { cb.onchange = () => run(async () => {
+    const src = $$('[data-evsrc]:checked', main).map((x) => x.dataset.evsrc).join(',');
+    await save('SbEvents', { ...byId('SbEvents', e.event_id), source: src }); V.shown = 150; re();
+  }); });
   $$('tr[data-gid]', main).forEach((tr) => {
     const cid = tr.dataset.gid;
     const pending = {};
@@ -928,6 +933,10 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-lnote{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-weight:600}
 .sb-form fieldset{border:1px solid #d8bf86;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px 16px}.sb-form fieldset legend{font-weight:700}
 .sb-form fieldset label.chk{flex-direction:row;font-size:15px}
+.sb-evlists{background:#fffdf7;border:1px solid #d8bf86;border-radius:10px;padding:8px 10px}
+.sb-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;border:1.5px solid var(--gold);cursor:pointer;font-size:14px;background:#fff}
+.sb-chip.on{background:linear-gradient(180deg,#f6dc8f,#c9a24a);font-weight:700}
+.sb-chip input{margin:0}
 .sb-prog{padding:3px 9px !important;font-size:13px !important}
 .sb-crumb{display:flex;align-items:center;gap:14px;margin:14px 0 12px}
 .sb-crumb h2{margin:0;color:#f2d98c;font-size:26px;text-shadow:0 2px 4px #000a}
