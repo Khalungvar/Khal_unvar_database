@@ -17,12 +17,13 @@ const BLANK = 'img/simcha-blank.jpg';
 const TABS = {
   SbEvents: 'event_id', SbGuests: 'guest_id', SbAskanim: 'askan_id', SbVendors: 'vendor_id', SbSchedule: 'row_id',
   SbFiles: 'file_id', SbPress: 'press_id', SbSigns: 'sign_id', SbTasks: 'task_id', SbLists: 'list_id', SbTaskItems: 'item_id',
+  SbFolders: 'folder_id', SbRiders: 'rider_id', SbDrivers: 'driver_id', SbAshGuests: 'ash_id', SbHosts: 'host_id', SbRebbes: 'rebbe_id', SbSettings: 'setting_id',
 };
 const D = {}; // { SbEvents: [...], ... }
 let loaded = false;
 let loading = null;
 let ui = null;
-const V = { main: 'home', sbl: '', pool: '', tid: '', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
+const V = { main: 'home', fold: '', tr: 'riders', ash: 'guests', rb: 'visit', sbl: '', pool: '', tid: '', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const T = (x) => (x === true || /^(true|1|yes|כן)$/i.test(String(x ?? '').trim()));
@@ -43,7 +44,7 @@ async function loadTabs(names) {
     const { head, list } = toObjects(got[n] || [[TABS[n]]]);
     state.headers[n] = head;
     D[n] = list.filter((o) => String(o[TABS[n]] || '').trim()).map((o) => {
-      ['date', 'due'].forEach((k) => { if (k in o && o[k] !== '') o[k] = isoDay(o[k]); });
+      ['date', 'due', 'arrive', 'depart'].forEach((k) => { if (k in o && o[k] !== '') o[k] = isoDay(o[k]); });
       return o;
     });
   });
@@ -523,46 +524,9 @@ const vendorOptions = (sel) => `<option value="">—</option>${(D.SbVendors || [
 function adsHtml() {
   const sub = [['files', '🗂 מאגר המודעות'], ['press', '📰 צייטונגען'], ['signs', '🪧 שילדן']];
   return `<nav class="sb-sub">${sub.map(([k, l]) => `<button type="button" data-ad="${k}" class="${V.ad === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
-    ${V.ad === 'files' ? filesHtml() : V.ad === 'press' ? pressHtml() : signsHtml()}`;
-}
-function filesHtml() {
-  const list = [...(D.SbFiles || [])].reverse();
-  const ids = list.filter((f) => isDrv(f.drive) && /^image\//.test(f.mime)).map((f) => String(f.drive).slice(4)).filter((id) => !imageOf(`drv:${id}`));
-  if (ids.length) fetchImages(ids).then(() => { if (V.main === 'ads' && V.ad === 'files') draw(); });
-  return `<div class="sb-bar"><label class="sb-btn gold sb-up">⬆ ארויפלייגן טעקעס<input type="file" id="sb-up" multiple accept="image/*,application/pdf" hidden></label>
-      <span class="sb-muted">בילדער אדער PDF. זיי ווערן אפגעהיטן אין דרייב, און מ'זעט זיי נאר דא.</span></div>
-    <div class="sb-files">${list.map((f) => { const img = /^image\//.test(f.mime) ? imageOf(f.drive) : ''; return `<div class="sb-file">
-      <div class="sb-thumb">${img ? `<img src="${img}" alt="">` : `<span>${/pdf/.test(f.mime) ? 'PDF' : '…'}</span>`}</div>
-      <input data-ff="name" data-id="${h(f.file_id)}" value="${h(f.name)}">
-      <div class="sb-file-row"><select data-ff="kind" data-id="${h(f.file_id)}">${KINDS.map((k) => `<option${k === f.kind ? ' selected' : ''}>${k}</option>`).join('')}</select>
-        <select data-ff="event_id" data-id="${h(f.file_id)}">${evOptions(f.event_id, '— אירוע —')}</select></div>
-      <input data-ff="note" data-id="${h(f.file_id)}" value="${h(f.note || '')}" placeholder="הערה">
-      <div class="sb-file-row"><button type="button" class="sb-btn" data-fdl="${h(f.file_id)}">⬇ ארונטערלאדן</button><button type="button" class="sb-x" data-fdel="${h(f.file_id)}" title="אויסמעקן">🗑</button></div>
-    </div>`; }).join('') || '<p class="sb-empty">נאך קיין טעקעס</p>'}</div>`;
+    ${V.ad === 'files' ? filesHtml() : rowCardsHtml(V.ad === 'press' ? 'SbPress' : 'SbSigns')}`;
 }
 const readData = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-function wireFiles(main) {
-  $('#sb-up', main).onchange = (x) => run(async () => {
-    const files = [...x.target.files];
-    for (const file of files) {
-      if (file.size > 30 * 1024 * 1024) { ui.toast(`${file.name}: צו גרויס (ביז 30MB)`, 'error'); continue; }
-      ui.toast(`⬆ ${file.name}…`);
-      const data = await readData(file);
-      const ref = await storeImage(data, file.name);
-      if (!isDrv(ref)) throw new Error('ארויפלייגן אין דרייב איז נישט געלונגען — פרובירט נאכאמאל');
-      await save('SbFiles', { name: file.name.replace(/\.[^.]+$/, ''), kind: /pdf/.test(file.type) ? 'מודעה' : 'בילד', drive: ref, mime: file.type, event_id: '', note: '' });
-    }
-    ui.toast('✓ ארויפגעלייגט'); draw();
-  });
-  const upd = debounce((id, k, v) => run(async () => { const f = byId('SbFiles', id); if (f) await save('SbFiles', { ...f, [k]: v }); }), 600);
-  $$('[data-ff]', main).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => upd(el.dataset.id, el.dataset.ff, el.value)));
-  $$('[data-fdl]', main).forEach((b) => { b.onclick = () => run(async () => downloadFile(byId('SbFiles', b.dataset.fdl))); });
-  $$('[data-fdel]', main).forEach((b) => { b.onclick = () => run(async () => {
-    const f = byId('SbFiles', b.dataset.fdel);
-    if (!confirm(`אויסמעקן "${f.name}"?`)) return;
-    await remove('SbFiles', f); draw();
-  }); });
-}
 async function downloadFile(f) {
   if (!f || !isDrv(f.drive)) return;
   ui.toast('⬇ …');
@@ -572,43 +536,531 @@ async function downloadFile(f) {
   const ext = (/^data:([^;]+)/.exec(data)?.[1] || '').split('/')[1] || 'bin';
   const a = document.createElement('a'); a.href = data; a.download = `${f.name}.${ext === 'jpeg' ? 'jpg' : ext}`; a.click();
 }
-function pressHtml() {
-  return `<div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button><button type="button" class="sb-btn gold" id="sb-t-add">＋ נייע שורה</button></div>
-    ${editTable('SbPress', D.SbPress || [], [['paper', 'צייטונג'], ['date', 'דאטום', 'date'], ['size', 'גרייס', 'text', 'sm'], ['file_id', 'מודעה', 'file'], ['price', 'פרייז', 'text', 'sm'],
-      ['status', 'סטאטוס', PRESS_ST], ['contact', 'קאנטאקט אין דער צייטונג'], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']])}`;
+// ---------- א פענצטער (dialog) אין דעם סטיל פון SBU ----------
+function sbDialog(html, cls = '') {
+  const d = document.createElement('dialog');
+  d.className = `sb-dlg ${cls}`;
+  d.innerHTML = `<button type="button" class="sb-dlg-x" title="צומאכן">✕</button>${html}`;
+  document.body.append(d);
+  d.querySelector('.sb-dlg-x').onclick = () => d.close();
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 0));
+  d.showModal();
+  return d;
 }
-function signsHtml() {
-  return `<div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button><button type="button" class="sb-btn gold" id="sb-t-add">＋ נייע שורה</button></div>
-    ${editTable('SbSigns', D.SbSigns || [], [['what', 'וועלכער שילד'], ['file_id', 'טעקע', 'file'], ['size', 'גרייס', 'text', 'sm'], ['qty', 'וויפיל', 'text', 'sm'], ['place', 'וואו אויפהענגען'],
-      ['printer', 'ווער דרוקט', 'vendor'], ['hanger', 'ווער הענגט אויף', 'askan'], ['status', 'סטאטוס', SIGN_ST], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']])}`;
+
+// ---------- PDF (pdf.js) ----------
+let PJ = null;
+async function pdfLib() {
+  if (!PJ) {
+    PJ = await import('./vendor/pdfjs.min.mjs');
+    PJ.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs.worker.min.mjs', import.meta.url).href;
+  }
+  return PJ;
+}
+async function pdfOpen(bytes) { const lib = await pdfLib(); return lib.getDocument({ data: bytes.slice(0) }).promise; }
+async function pdfPageJpeg(doc, n, widthPx, quality = 0.9) {
+  const page = await doc.getPage(n);
+  const vp0 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: widthPx / vp0.width });
+  const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return cv.toDataURL('image/jpeg', quality);
+}
+function dataToBytes(data) {
+  const b64 = String(data).split(',')[1] || '';
+  const bin = atob(b64); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const readBytes = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(new Uint8Array(r.result)); r.onerror = rej; r.readAsArrayBuffer(file); });
+
+// ---------- מאגר המודעות: טעקעס ווי אין ווינדאוס ----------
+// א טעקע איז: אין א טעקע פון אן אירוע (event_id), אין א טעקע וואס מ'האט געמאכט (folder), אדער נישט אין קיין טעקע.
+const sbFolders = () => [...(D.SbFolders || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+const inPlace = (place, f) => {
+  if (!place) return !f.folder && !f.event_id;
+  if (place.startsWith('f:')) return String(f.folder) === place.slice(2);
+  if (place.startsWith('ev:')) return !f.folder && String(f.event_id) === place.slice(3);
+  return false;
+};
+const placeFields = (place) => ({ folder: place.startsWith('f:') ? place.slice(2) : '', event_id: place.startsWith('ev:') ? place.slice(3) : '' });
+const placeName = (place) => {
+  if (!place) return 'נישט אין קיין טעקע';
+  if (place.startsWith('f:')) return byId('SbFolders', place.slice(2))?.name || '';
+  return evName(byId('SbEvents', place.slice(3)));
+};
+const placeOf = (f) => (f.folder ? `f:${f.folder}` : f.event_id ? `ev:${f.event_id}` : '');
+const isImg = (f) => /^image\//.test(f?.mime || '');
+const isPdf = (f) => /pdf/.test(f?.mime || '');
+const thumbRef = (f) => (isImg(f) ? f.drive : f?.thumb || '');
+const thumbOf = (f) => { const r = thumbRef(f); return r ? imageOf(r) : ''; };
+function needThumbs(files, onDone) {
+  const ids = files.map(thumbRef).filter((r) => isDrv(r) && !imageOf(r)).map((r) => String(r).slice(4));
+  if (ids.length) fetchImages([...new Set(ids)]).then(onDone).catch(() => {});
+}
+const allPlaces = () => [['', '📂 נישט אין קיין טעקע'], ...events().map((e) => [`ev:${e.event_id}`, `🎉 ${evName(e)}`]), ...sbFolders().map((x) => [`f:${x.folder_id}`, `📁 ${x.name}`])];
+const fileIcon = (f) => {
+  const img = thumbOf(f);
+  return `<div class="sb-ico-pic">${img ? `<img src="${img}" alt="" loading="lazy">` : `<span>${isPdf(f) ? 'PDF' : '🖼'}</span>`}${isPdf(f) && Number(f.pages) > 1 ? `<em>${h(f.pages)} זייטן</em>` : ''}</div>`;
+};
+
+function filesHtml() {
+  const place = V.fold || '';
+  const files = [...(D.SbFiles || [])];
+  needThumbs(files.filter((f) => inPlace(place, f)), () => { if (V.main === 'ads' && V.ad === 'files') draw(); });
+  const tile = (f) => `<button type="button" class="sb-ico" draggable="true" data-fopen="${h(f.file_id)}" title="${h(f.name)}">${fileIcon(f)}<b>${h(f.name)}</b>${f.kind ? `<small>${h(f.kind)}</small>` : ''}</button>`;
+  const folderTile = (key, ic, name, n) => `<button type="button" class="sb-ico sb-ico-dir" data-fdir="${h(key)}" title="${h(name)}"><div class="sb-dir"><span>${ic}</span></div><b>${h(name)}</b><small>${n} טעקעס</small></button>`;
+  const up = `<label class="sb-btn gold sb-up sb-bigup">⬆ ארויפלייגן טעקעס<input type="file" id="sb-up" multiple accept="image/*,application/pdf" hidden></label>`;
+  if (!place) {
+    const loose = files.filter((f) => inPlace('', f)).reverse();
+    return `<div class="sb-bar sb-xbar"><span class="sb-path">🗂 מאגר המודעות</span><span class="sb-sp"></span>
+        <button type="button" class="sb-btn" id="sb-dir-new">📁 נייע טעקע</button>${up}</div>
+      <div class="sb-explorer" data-drop="">
+        <h4 class="sb-xh">🎉 טעקעס פון די אירועים</h4>
+        <div class="sb-icons">${events().map((e) => folderTile(`ev:${e.event_id}`, '🎉', evName(e), files.filter((f) => inPlace(`ev:${e.event_id}`, f)).length)).join('') || '<p class="sb-empty">נאך קיין אירועים</p>'}</div>
+        <h4 class="sb-xh">📁 טעקעס וואס מ'האט געמאכט</h4>
+        <div class="sb-icons">${sbFolders().map((x) => folderTile(`f:${x.folder_id}`, '📁', x.name, files.filter((f) => inPlace(`f:${x.folder_id}`, f)).length)).join('')}
+          <button type="button" class="sb-ico sb-ico-new" id="sb-dir-new2"><div class="sb-dir"><span>＋</span></div><b>נייע טעקע</b></button></div>
+        <h4 class="sb-xh">📂 נישט אין קיין טעקע</h4>
+        <div class="sb-icons">${loose.map(tile).join('') || '<p class="sb-empty sb-dropmsg">שלעפט אהער טעקעס פונעם קאמפיוטער, אדער דרוקט "⬆ ארויפלייגן טעקעס"</p>'}</div>
+        <p class="sb-muted sb-xtip">💡 מ'קען שלעפן א טעקע (מיטן מויז) אויף א טעקע־פאלדער כדי זי אריבערצוטראגן. בילדער אדער PDF — זיי ווערן אפגעהיטן אין דרייב, און מ'זעט זיי נאר דא.</p>
+      </div>`;
+  }
+  const list = files.filter((f) => inPlace(place, f)).reverse();
+  const own = place.startsWith('f:') ? byId('SbFolders', place.slice(2)) : null;
+  return `<div class="sb-bar sb-xbar"><button type="button" class="sb-btn" id="sb-dir-up">⬆ ארויף</button>
+      <span class="sb-path"><a href="#" id="sb-dir-root">🗂 מאגר המודעות</a> › ${place.startsWith('ev:') ? '🎉' : '📁'} ${h(placeName(place))}</span><span class="sb-sp"></span>
+      ${own ? `<button type="button" class="sb-btn" id="sb-dir-ren">✏ נאמען</button>${list.length ? '' : '<button type="button" class="sb-btn danger" id="sb-dir-del">🗑 אויסמעקן די טעקע</button>'}` : ''}${up}</div>
+    <div class="sb-explorer" data-drop="${h(place)}">
+      <div class="sb-icons">${list.map(tile).join('') || '<div class="sb-dropzone">⬇<br>שלעפט אהער טעקעס פונעם קאמפיוטער<br><small>אדער דרוקט "⬆ ארויפלייגן טעקעס"</small></div>'}</div>
+    </div>`;
+}
+function wireFiles(main) {
+  const place = V.fold || '';
+  $('#sb-up', main).onchange = (x) => uploadFiles([...x.target.files], place);
+  $$('[data-fdir]', main).forEach((b) => { b.onclick = () => { V.fold = b.dataset.fdir; draw(); }; });
+  $$('[data-fopen]', main).forEach((b) => {
+    b.onclick = () => openFile(b.dataset.fopen);
+    b.ondragstart = (e) => { e.dataTransfer.setData('text/sb-file', b.dataset.fopen); e.dataTransfer.effectAllowed = 'move'; };
+  });
+  const newDir = () => {
+    const d = sbDialog(`<h3>📁 נייע טעקע</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" autofocus></label>
+      <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn gold" id="sb-nd-ok">SAVE</button></div>`, 'sm');
+    const ok = () => run(async () => {
+      const name = $('#sb-nd-name', d).value.trim(); if (!name) return;
+      const id = await save('SbFolders', { name, note: '' }); d.close(); V.fold = `f:${id}`; draw();
+    });
+    $('#sb-nd-ok', d).onclick = ok; $('#sb-nd-name', d).onkeydown = (e) => { if (e.key === 'Enter') ok(); };
+  };
+  $('#sb-dir-new', main)?.addEventListener('click', newDir);
+  $('#sb-dir-new2', main)?.addEventListener('click', newDir);
+  $('#sb-dir-up', main)?.addEventListener('click', () => { V.fold = ''; draw(); });
+  $('#sb-dir-root', main)?.addEventListener('click', (e) => { e.preventDefault(); V.fold = ''; draw(); });
+  $('#sb-dir-ren', main)?.addEventListener('click', () => {
+    const fo = byId('SbFolders', place.slice(2)); if (!fo) return;
+    const d = sbDialog(`<h3>✏ נאמען פון דער טעקע</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" value="${h(fo.name)}"></label>
+      <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn gold" id="sb-nd-ok">SAVE</button></div>`, 'sm');
+    $('#sb-nd-ok', d).onclick = () => run(async () => { await save('SbFolders', { ...fo, name: $('#sb-nd-name', d).value.trim() || fo.name }); d.close(); draw(); });
+  });
+  $('#sb-dir-del', main)?.addEventListener('click', () => run(async () => {
+    const fo = byId('SbFolders', place.slice(2)); if (!fo) return;
+    if (!confirm(`אויסמעקן די טעקע "${fo.name}"?`)) return;
+    await remove('SbFolders', fo); V.fold = ''; draw();
+  }));
+  // שלעפן: טעקעס פונעם קאמפיוטער → ארויפלייגן; א טעקע אויף א פאלדער → אריבערטראגן
+  const zone = $('.sb-explorer', main);
+  if (!zone) return;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  const isMove = (e) => [...(e.dataTransfer?.types || [])].includes('text/sb-file');
+  zone.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); zone.classList.add('over'); } });
+  zone.addEventListener('dragleave', (e) => { if (!zone.contains(e.relatedTarget)) zone.classList.remove('over'); });
+  zone.addEventListener('drop', (e) => {
+    zone.classList.remove('over');
+    if (!hasFiles(e) || e.target.closest('[data-fdir]')) return;
+    e.preventDefault(); uploadFiles([...e.dataTransfer.files], place);
+  });
+  $$('[data-fdir]', main).forEach((b) => {
+    b.addEventListener('dragover', (e) => { if (hasFiles(e) || isMove(e)) { e.preventDefault(); b.classList.add('over'); } });
+    b.addEventListener('dragleave', () => b.classList.remove('over'));
+    b.addEventListener('drop', (e) => {
+      e.preventDefault(); e.stopPropagation(); b.classList.remove('over'); zone.classList.remove('over');
+      const to = b.dataset.fdir;
+      if (isMove(e)) {
+        const f = byId('SbFiles', e.dataTransfer.getData('text/sb-file'));
+        if (f) run(async () => { await save('SbFiles', { ...f, ...placeFields(to) }); ui.toast(`✓ אריבערגעטראגן צו "${placeName(to)}"`); draw(); });
+      } else if (hasFiles(e)) uploadFiles([...e.dataTransfer.files], to);
+    });
+  });
+}
+
+/** PDF מיט כמה זייטן: פרעגן — איין טעקע (קונטרס), אדער יעדע זייט א באזונדערע מודעה */
+function askPdfMode(name, n) {
+  return new Promise((resolve) => {
+    let ans = null;
+    const d = sbDialog(`<h3>📄 ${h(name)}</h3><p class="sb-dlg-p">דער PDF האט <b>${n}</b> זייטן. ווי אזוי ארויפלייגן?</p>
+      <div class="sb-choice">
+        <button type="button" class="sb-choice-b" data-m="one"><span>📘</span><b>קונטרס / איין טעקע</b><small>די גאנצע PDF ווי זי איז, מיט אלע ${n} זייטן</small></button>
+        <button type="button" class="sb-choice-b" data-m="split"><span>🗞</span><b>יעדע זייט א באזונדערע מודעה</b><small>${n} באזונדערע מודעות, יעדע מיט אן אייגן בילדל</small></button>
+      </div>`, 'sm');
+    $$('[data-m]', d).forEach((b) => { b.onclick = () => { ans = b.dataset.m; d.close(); }; });
+    d.addEventListener('close', () => resolve(ans));
+  });
+}
+let uploading = false;
+async function uploadFiles(files, place) {
+  if (!files.length) return;
+  if (uploading) { ui.toast('⏳ מ\'לייגט נאך ארויף — ווארט א מינוט'); return; }
+  uploading = true;
+  const where = placeFields(place);
+  let n = 0;
+  try {
+    for (const file of files) {
+      const pdf = /pdf/.test(file.type) || /\.pdf$/i.test(file.name);
+      if (!pdf && !/^image\//.test(file.type)) { ui.toast(`${file.name}: נאר בילדער אדער PDF`, 'error'); continue; }
+      if (file.size > 30 * 1024 * 1024) { ui.toast(`${file.name}: צו גרויס (ביז 30MB)`, 'error'); continue; }
+      const base = file.name.replace(/\.[^.]+$/, '');
+      if (!pdf) {
+        ui.toast(`⬆ ${file.name}…`);
+        const ref = await storeImage(await readData(file), file.name);
+        if (!isDrv(ref)) throw new Error('ארויפלייגן אין דרייב איז נישט געלונגען — פרובירט נאכאמאל');
+        await save('SbFiles', { name: base, kind: 'בילד', drive: ref, mime: file.type, note: '', ...where }); n += 1;
+        continue;
+      }
+      const bytes = await readBytes(file);
+      let doc = null;
+      try { doc = await pdfOpen(bytes); } catch { doc = null; }
+      const pages = doc?.numPages || 1;
+      const mode = pages > 1 ? await askPdfMode(file.name, pages) : 'one';
+      if (!mode) { try { doc?.destroy(); } catch { /* */ } continue; }
+      if (mode === 'split') {
+        for (let i = 1; i <= pages; i += 1) {
+          ui.toast(`⬆ ${base} — זייט ${i} פון ${pages}…`);
+          const jpg = await pdfPageJpeg(doc, i, 1700, 0.9);
+          const ref = await storeImage(jpg, `${base}-${i}.jpg`);
+          if (!isDrv(ref)) throw new Error('ארויפלייגן אין דרייב איז נישט געלונגען — פרובירט נאכאמאל');
+          await save('SbFiles', { name: `${base} – ${i}`, kind: 'מודעה', drive: ref, mime: 'image/jpeg', note: '', pages: '1', ...where }); n += 1;
+        }
+      } else {
+        ui.toast(`⬆ ${file.name}…`);
+        const ref = await storeImage(await readData(file), file.name);
+        if (!isDrv(ref)) throw new Error('ארויפלייגן אין דרייב איז נישט געלונגען — פרובירט נאכאמאל');
+        let thumb = '';
+        if (doc) { try { const t = await storeImage(await pdfPageJpeg(doc, 1, 420, 0.8), `${base}-thumb.jpg`); if (isDrv(t)) thumb = t; } catch { /* */ } }
+        await save('SbFiles', { name: base, kind: pages > 1 ? 'קונטרס' : 'מודעה', drive: ref, mime: 'application/pdf', note: '', thumb, pages: String(pages), ...where }); n += 1;
+      }
+      try { doc?.destroy(); } catch { /* */ }
+    }
+    if (n) ui.toast(`✓ ${n} ארויפגעלייגט`);
+  } catch (e) { ui.toast(ui.friendlyError(e), 'error'); } finally { uploading = false; draw(); }
+}
+
+/** עפענען א טעקע: גרויס בילד / PDF, מיט נאמען, סארט, טעקע, הערה, ארונטערלאדן, אויסמעקן */
+function openFile(id) {
+  const f = byId('SbFiles', id);
+  if (!f) return;
+  const d = sbDialog(`<div class="sb-view">
+      <div class="sb-view-pic" id="sb-vp"><p class="sb-empty">לאדט…</p></div>
+      <aside class="sb-view-side">
+        <label class="sb-dlg-f">נאמען <input data-vf="name" value="${h(f.name)}"></label>
+        <label class="sb-dlg-f">סארט <select data-vf="kind">${[...new Set([...KINDS, 'קונטרס', f.kind].filter(Boolean))].map((k) => `<option${k === f.kind ? ' selected' : ''}>${h(k)}</option>`).join('')}</select></label>
+        <label class="sb-dlg-f">אין וועלכע טעקע <select id="sb-v-place">${allPlaces().map(([k, n]) => `<option value="${h(k)}"${k === placeOf(f) ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></label>
+        <label class="sb-dlg-f">הערה <textarea data-vf="note" rows="3">${h(f.note || '')}</textarea></label>
+        ${isPdf(f) ? `<p class="sb-muted">PDF${f.pages ? ` · ${h(f.pages)} זייטן` : ''}</p>` : ''}
+        <button type="button" class="sb-btn gold" id="sb-v-dl">⬇ ארונטערלאדן</button>
+        <button type="button" class="sb-btn danger" id="sb-v-del">🗑 אויסמעקן</button>
+      </aside></div>`, 'wide');
+  let viewer = null; let dirty = false;
+  (async () => {
+    try {
+      await fetchImages([String(f.drive).slice(4)]);
+      const data = imageOf(f.drive);
+      const box = $('#sb-vp', d);
+      if (!data) { box.innerHTML = '<p class="sb-empty">די טעקע איז נישט געפונען</p>'; return; }
+      if (isPdf(f)) { const { showPdfIn } = await import('./pdfview.js'); viewer = await showPdfIn(box, dataToBytes(data)); } else box.innerHTML = `<img src="${data}" alt="">`;
+    } catch (e) { $('#sb-vp', d).innerHTML = `<p class="sb-empty">${h(ui.friendlyError(e))}</p>`; }
+  })();
+  const upd = debounce((k, v) => run(async () => { const cur = byId('SbFiles', id); if (cur) { await save('SbFiles', { ...cur, [k]: v }); dirty = true; } }), 600);
+  $$('[data-vf]', d).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => upd(el.dataset.vf, el.value)));
+  $('#sb-v-place', d).onchange = (e) => run(async () => { const cur = byId('SbFiles', id); await save('SbFiles', { ...cur, ...placeFields(e.target.value) }); dirty = true; ui.toast(`✓ אריבערגעטראגן צו "${placeName(e.target.value)}"`); });
+  $('#sb-v-dl', d).onclick = () => run(async () => downloadFile(byId('SbFiles', id)));
+  $('#sb-v-del', d).onclick = () => run(async () => {
+    const cur = byId('SbFiles', id);
+    if (!confirm(`אויסמעקן "${cur.name}"?`)) return;
+    await remove('SbFiles', cur); dirty = true; d.close();
+  });
+  d.addEventListener('close', () => { try { viewer?.destroy(); } catch { /* */ } if (dirty) setTimeout(draw, 700); });
+}
+
+// ---------- צייטונגען און שילדן: קארטלעך מיט א בילד ----------
+const PRESS_COLS = [['paper', 'צייטונג'], ['date', 'דאטום', 'date'], ['size', 'גרייס', 'text', 'sm'], ['file_id', 'מודעה', 'file'], ['price', 'פרייז', 'text', 'sm'],
+  ['status', 'סטאטוס', PRESS_ST], ['contact', 'קאנטאקט אין דער צייטונג'], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']];
+const SIGN_COLS = [['what', 'וועלכער שילד'], ['file_id', 'טעקע', 'file'], ['size', 'גרייס', 'text', 'sm'], ['qty', 'וויפיל', 'text', 'sm'], ['place', 'וואו אויפהענגען'],
+  ['printer', 'ווער דרוקט', 'vendor'], ['hanger', 'ווער הענגט אויף', 'askan'], ['status', 'סטאטוס', SIGN_ST], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']];
+const stClass = (st, list) => (!st ? 's0' : st === list[list.length - 1] ? 's3' : list.indexOf(st) >= 1 ? 's2' : 's1');
+function rowCardsHtml(tab) {
+  const press = tab === 'SbPress';
+  const list = [...(D[tab] || [])].reverse();
+  const files = list.map((r) => byId('SbFiles', r.file_id)).filter(Boolean);
+  needThumbs(files, () => { if (V.main === 'ads' && V.ad === (press ? 'press' : 'signs')) draw(); });
+  const card = (r) => {
+    const f = byId('SbFiles', r.file_id);
+    const st = r.status || '';
+    const lines = press
+      ? [r.date ? `📅 ${gDate(r.date)}` : '', r.size ? `📐 ${r.size}` : '', r.price ? `💵 ${r.price}` : '', r.event_id ? `🎉 ${evName(byId('SbEvents', r.event_id))}` : '']
+      : [r.size || r.qty ? `📐 ${[r.size, r.qty ? `× ${r.qty}` : ''].filter(Boolean).join(' ')}` : '', r.place ? `📍 ${r.place}` : '', r.printer ? `🖨 ${byId('SbVendors', r.printer)?.name || ''}` : '', r.event_id ? `🎉 ${evName(byId('SbEvents', r.event_id))}` : ''];
+    return `<button type="button" class="sb-rcard" data-ropen="${h(r[TABS[tab]])}">
+      <div class="sb-ico-pic">${f && thumbOf(f) ? `<img src="${thumbOf(f)}" alt="" loading="lazy">` : `<span>${press ? '📰' : '🪧'}</span>`}</div>
+      <b>${h((press ? r.paper : r.what) || (press ? 'נייע צייטונג' : 'נייער שילד'))}</b>
+      ${lines.filter(Boolean).map((x) => `<small>${h(x)}</small>`).join('')}
+      <span class="sb-st ${stClass(st, press ? PRESS_ST : SIGN_ST)}">${h(st || '—')}</span></button>`;
+  };
+  return `<div class="sb-bar"><span class="sb-muted">${press ? 'יעדע צייטונג א קארטל — דרוקט אויף א קארטל צו זען און טוישן די פרטים.' : 'יעדער שילד א קארטל — דרוקט אויף א קארטל צו זען און טוישן די פרטים.'}</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-rc-xl">⬇ עקסעל</button><button type="button" class="sb-btn gold" id="sb-rc-add">＋ ${press ? 'נייע צייטונג' : 'נייער שילד'}</button></div>
+    <div class="sb-rcards">${list.map(card).join('') || '<p class="sb-empty">נאך גארנישט — דרוקט "＋"</p>'}</div>`;
+}
+function wireRowCards(main, tab) {
+  const cols = tab === 'SbPress' ? PRESS_COLS : SIGN_COLS;
+  $$('[data-ropen]', main).forEach((b) => { b.onclick = () => openRow(tab, b.dataset.ropen, cols); });
+  $('#sb-rc-add', main).onclick = () => run(async () => { const id = await save(tab, {}); draw(); openRow(tab, String(id), cols); });
+  $('#sb-rc-xl', main).onclick = () => downloadXlsx(tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (D[tab] || []).map((r) => rowPlain(r, cols)));
+}
+/** א קארטל אין א פענצטער: אלע פעלדער, מיט א בילד פון דער מודעה */
+function openRow(tab, id, cols) {
+  const r = byId(tab, id);
+  if (!r) return;
+  const f = byId('SbFiles', r.file_id);
+  const d = sbDialog(`<div class="sb-view">
+      <div class="sb-view-pic sm" id="sb-rp">${f && thumbOf(f) ? `<img src="${thumbOf(f)}" alt="">` : `<p class="sb-empty">${tab === 'SbPress' ? '📰' : '🪧'}<br>נאך קיין טעקע</p>`}</div>
+      <aside class="sb-view-side sb-edit">
+        ${cols.map((c) => `<label class="sb-dlg-f">${h(c[1])} ${cellHtml(tab, r, c)}</label>`).join('')}
+        <label class="sb-btn sb-up">⬆ ארויפלייגן א טעקע פאר דעם<input type="file" id="sb-r-up" accept="image/*,application/pdf" hidden></label>
+        <button type="button" class="sb-btn danger" id="sb-r-del">🗑 אויסמעקן</button>
+      </aside></div>`, 'wide');
+  wireEditTable(d, tab);
+  $('#sb-r-up', d).onchange = (x) => run(async () => {
+    const file = x.target.files[0]; if (!file) return;
+    const before = new Set((D.SbFiles || []).map((y) => String(y.file_id)));
+    const cur = byId(tab, id);
+    await uploadFiles([file], cur.event_id ? `ev:${cur.event_id}` : '');
+    const nf = (D.SbFiles || []).find((y) => !before.has(String(y.file_id)));
+    if (nf) { await save(tab, { ...byId(tab, id), file_id: nf.file_id }); ui.toast('✓'); d.close(); openRow(tab, id, cols); }
+  });
+  $('#sb-r-del', d).onclick = () => run(async () => {
+    if (!confirm('אויסמעקן?')) return;
+    const cur = byId(tab, id); if (cur) await remove(tab, cur); d.close();
+  });
+  d.addEventListener('close', () => setTimeout(draw, 900));
+}
+
+// ---------- "ווער": א כרטיס פון אנשי קשר, אדער א נאמען פריי געשריבן ----------
+const whoName = (r) => (r?.contact_id ? nameOf(contactOf(r.contact_id)) || r.name || '' : r?.name || '');
+function twoPhones(c) {
+  const p = ui.phonesOf(c) || {};
+  const all = [p.mobile, p.home_phone, p.wife_mobile, p.other_phone, ...Object.values(p)].map((x) => String(x || '').trim()).filter(Boolean);
+  const out = [];
+  all.forEach((x) => { if (!out.some((y) => digits(y) === digits(x))) out.push(x); });
+  return [formatPhone(out[0] || ''), formatPhone(out[1] || '')];
+}
+/** פון א כרטיס: די פעלדער וואס ווערן אויסגעפילט אליין (נאר וואס איז נאך ליידיג) */
+function fromCard(tab, r, c) {
+  const head = state.headers[tab] || [];
+  const [p1, p2] = twoPhones(c);
+  const set = { contact_id: c.contact_id, name: '' };
+  if (head.includes('phone') && !r.phone) set.phone = p1;
+  if (head.includes('phone2') && !r.phone2) set.phone2 = p2;
+  if (head.includes('address') && !r.address) set.address = addrOf(c);
+  return set;
+}
+function whoCell(tab, r) {
+  const id = h(r[TABS[tab]]);
+  if (r.contact_id) {
+    return `<span class="sb-who"><a href="#" data-card="${h(r.contact_id)}">👤 ${h(whoName(r))}</a><button type="button" class="sb-x" data-whox="${id}" data-tab="${tab}" title="אפבינדן פונעם כרטיס">✕</button></span>`;
+  }
+  return `<span class="sb-who"><input data-tf="name" data-id="${id}" value="${h(r.name || '')}" placeholder="נאמען"><button type="button" class="sb-link" data-whopick="${id}" data-tab="${tab}" title="פארבינדן מיט א כרטיס פון אנשי קשר">🔗 כרטיס</button></span>`;
+}
+function wireWho(main, tab) {
+  $$(`[data-whox][data-tab="${tab}"]`, main).forEach((b) => { b.onclick = () => run(async () => {
+    const r = byId(tab, b.dataset.whox); if (!r) return;
+    await save(tab, { ...r, name: whoName(r), contact_id: '' }); draw();
+  }); });
+  $$(`[data-whopick][data-tab="${tab}"]`, main).forEach((b) => { b.onclick = () => {
+    const pid = `sb-wp-${tab}-${b.dataset.whopick}`;
+    const span = b.closest('.sb-who');
+    span.innerHTML = pickerHtml(pid, 'זוכן א כרטיס…');
+    $(`#${pid}`).focus();
+    wirePicker(pid, (c) => run(async () => { const r = byId(tab, b.dataset.whopick); if (!r) return; await save(tab, { ...r, ...fromCard(tab, r, c) }); draw(); }));
+  }; });
+}
+/** א שורה אויבן: צולייגן פון די כרטיסן, אדער מיט א נאמען פריי */
+const addWhoBar = (tab, label) => `<div class="sb-bar sb-addbar">➕ ${h(label)} פון די כרטיסן: ${pickerHtml(`sb-aw-${tab}`)}
+  <span class="sb-muted">אדער</span><button type="button" class="sb-btn" id="sb-aw-free-${tab}">✍ מיט א נאמען (נישט אין די כרטיסן)</button></div>`;
+function wireAddWho(main, tab, base = {}) {
+  wirePicker(`sb-aw-${tab}`, (c) => run(async () => { await save(tab, { ...base, ...fromCard(tab, {}, c) }); draw(); }));
+  $(`#sb-aw-free-${tab}`, main)?.addEventListener('click', () => run(async () => { await save(tab, { ...base, name: '' }); draw(); setTimeout(() => { $$('[data-tf="name"]').find((x) => !x.value)?.focus(); }, 50); }));
+}
+const qMatch = (r, q, keys) => { const s = String(q || '').trim().toLowerCase(); if (!s) return true; return [whoName(r), ...keys.map((k) => r[k])].join(' ').toLowerCase().includes(s) || (digits(s).length >= 4 && keys.some((k) => digits(r[k]).includes(digits(s)))); };
+const searchBar = (ph) => `<input type="search" id="sb-q" placeholder="${h(ph)}" value="${h(V.q)}">`;
+const wireSearch = (main) => { const q = $('#sb-q', main); if (q) q.oninput = debounce((x) => { V.q = x.target.value; draw(); keepFocus('sb-q'); }, 300); };
+
+// ---------- טראנספארטאציע ----------
+const drivers = () => [...(D.SbDrivers || [])].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+const driverLabel = (d) => (d ? [whoName(d) || '—', d.from, d.when].filter(Boolean).join(' · ') : '');
+const ridersOf = (d) => (D.SbRiders || []).filter((r) => String(r.driver_id) === String(d.driver_id));
+const RIDER_COLS = [['name', 'נאמען', 'who'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['from', 'פון וואו'], ['time', 'ווען', 'text', 'sm'], ['event_id', 'אירוע', 'event'], ['driver_id', 'שאפער', 'driver'], ['note', 'הערה', 'area']];
+const DRIVER_COLS = [['name', 'שאפער', 'who'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['from', 'פון וואו'], ['when', 'ווען פארט ער', 'text', 'sm'], ['event_id', 'אירוע', 'event'], ['seats', 'פלעצער', 'text', 'sm'], ['note', 'הערה', 'area']];
+function transportHtml() {
+  const sub = [['riders', `🧍 פאסאזשירן (${(D.SbRiders || []).length})`], ['drivers', `🚗 שאפערס (${(D.SbDrivers || []).length})`]];
+  const nav = `<nav class="sb-sub">${sub.map(([k, l]) => `<button type="button" data-tr="${k}" class="${V.tr === k ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+  const { f } = V;
+  if (V.tr === 'drivers') {
+    const list = drivers().filter((d) => (!f.inv || String(d.event_id) === f.inv) && qMatch(d, V.q, ['phone', 'phone2', 'from', 'note']));
+    return `${nav}${addWhoBar('SbDrivers', 'א שאפער')}
+      <div class="sb-bar sb-filters">${searchBar('זוכן…')}<label>אירוע <select id="sb-fe">${evOptions(f.inv, 'אלע')}</select></label><span class="sb-count">${list.length}</span><span class="sb-sp"></span>
+        <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
+      ${editTable('SbDrivers', list, DRIVER_COLS, { extra: (d) => { const n = ridersOf(d).length; return `<button type="button" class="sb-btn sb-prog" data-dshow="${h(d.driver_id)}" title="די פאסאזשירן פון דעם שאפער">👥 ${n}${d.seats ? `/${h(d.seats)}` : ''}</button>`; } })}`;
+  }
+  const list = [...(D.SbRiders || [])].filter((r) => (!f.inv || String(r.event_id) === f.inv) && (!f.caller || (f.caller === '-' ? !r.driver_id : String(r.driver_id) === f.caller)) && qMatch(r, V.q, ['phone', 'phone2', 'from', 'note']))
+    .sort((a, b) => timeKey(a.time) - timeKey(b.time) || whoName(a).localeCompare(whoName(b), 'he'));
+  return `${nav}${addWhoBar('SbRiders', 'א פאסאזשיר')}
+    <div class="sb-bar sb-filters">${searchBar('זוכן…')}<label>אירוע <select id="sb-fe">${evOptions(f.inv, 'אלע')}</select></label>
+      <label>שאפער <select id="sb-fd"><option value="">אלע</option><option value="-"${f.caller === '-' ? ' selected' : ''}>⚠ נאך אן א שאפער</option>${drivers().map((d) => `<option value="${h(d.driver_id)}"${f.caller === String(d.driver_id) ? ' selected' : ''}>${h(driverLabel(d))}</option>`).join('')}</select></label>
+      <span class="sb-count">${list.length}</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
+    ${editTable('SbRiders', list, RIDER_COLS)}`;
+}
+function wireTransport(main) {
+  $$('[data-tr]', main).forEach((b) => { b.onclick = () => { V.tr = b.dataset.tr; V.q = ''; V.f.caller = ''; draw(); }; });
+  $('#sb-fe', main)?.addEventListener('change', (x) => { V.f.inv = x.target.value; draw(); });
+  $('#sb-fd', main)?.addEventListener('change', (x) => { V.f.caller = x.target.value; draw(); });
+  $$('[data-dshow]', main).forEach((b) => { b.onclick = () => { V.tr = 'riders'; V.f.caller = b.dataset.dshow; V.q = ''; draw(); }; });
+  wireSearch(main);
+  const tab = V.tr === 'drivers' ? 'SbDrivers' : 'SbRiders';
+  wireAddWho(main, tab, { event_id: V.f.inv || '', ...(tab === 'SbRiders' && V.f.caller && V.f.caller !== '-' ? { driver_id: V.f.caller } : {}) });
+  wireEditTable(main, tab, { title: tab === 'SbDrivers' ? 'שאפערס' : `פאסאזשירן${V.f.caller && V.f.caller !== '-' ? ` – ${driverLabel(byId('SbDrivers', V.f.caller))}` : ''}` });
+}
+
+// ---------- אש"ל ----------
+const hosts = () => [...(D.SbHosts || [])].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+const guestsOfHost = (x) => (D.SbAshGuests || []).filter((g) => String(g.host_id) === String(x.host_id));
+const peopleOf = (g) => Number(String(g.people || '').replace(/[^\d.]/g, '')) || 1;
+const hostLoad = (x) => guestsOfHost(x).reduce((s, g) => s + peopleOf(g), 0);
+const hostLabel = (x) => (x ? `${whoName(x) || '—'}${x.address ? ` – ${x.address}` : ''} (${hostLoad(x)}${x.beds ? `/${x.beds}` : ''})` : '');
+const ASH_COLS = [['name', 'גאסט', 'who'], ['phone', 'טעלעפאן'], ['from', 'פון וואו'], ['people', 'נפשות', 'text', 'sm'], ['nights', 'נעכט', 'text', 'sm'], ['meals', 'סעודות'], ['arrive', 'קומט אן', 'date'], ['depart', 'פארט אוועק', 'date'], ['host_id', 'ביי וועמען', 'host'], ['note', 'הערה', 'area']];
+const HOST_COLS = [['name', 'בעל הבית', 'who'], ['address', 'אדרעס'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['beds', 'בעטן', 'text', 'sm'], ['nights', 'פריי אויף וועלכע נעכט'], ['note', 'הערה', 'area']];
+const setting = (k) => (D.SbSettings || []).find((s) => s.key === k);
+async function setSetting(k, value) { const s = setting(k); await save('SbSettings', { ...(s || { key: k }), value }); }
+function ashalHtml() {
+  const resp = splitIds(setting('ashal_askanim')?.value);
+  const head = `<div class="sb-bar sb-evlists"><b>🤝 אחראים אויף אש"ל:</b>
+      ${resp.map((id) => `<span class="sb-chip on">${h(askanName(id))} <button type="button" class="sb-x" data-resx="${h(id)}" title="ארויסנעמען">✕</button></span>`).join('') || '<span class="sb-muted">נאך קיינער</span>'}
+      <select id="sb-res-add">${askanOptions('', '➕ צולייגן אן עסקן…')}</select></div>`;
+  const sub = [['guests', `🧳 געסט (${(D.SbAshGuests || []).length})`], ['hosts', `🏠 בעלי בתים (${(D.SbHosts || []).length})`]];
+  const nav = `<nav class="sb-sub">${sub.map(([k, l]) => `<button type="button" data-ash="${k}" class="${V.ash === k ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+  if (V.ash === 'hosts') {
+    const list = hosts().filter((x) => qMatch(x, V.q, ['address', 'phone', 'phone2', 'nights', 'note']));
+    return `${head}${nav}${addWhoBar('SbHosts', 'א בעל הבית')}
+      <div class="sb-bar sb-filters">${searchBar('זוכן…')}<span class="sb-count">${list.length}</span><span class="sb-sp"></span>
+        <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
+      ${editTable('SbHosts', list, HOST_COLS, { extra: (x) => { const n = hostLoad(x); const full = x.beds && n >= Number(x.beds); return `<button type="button" class="sb-btn sb-prog ${full ? 'full' : ''}" data-hshow="${h(x.host_id)}" title="די געסט ביי אים">👥 ${n}${x.beds ? `/${h(x.beds)}` : ''}</button>`; } })}`;
+  }
+  const { f } = V;
+  const list = [...(D.SbAshGuests || [])].filter((g) => (!f.caller || (f.caller === '-' ? !g.host_id : String(g.host_id) === f.caller)) && qMatch(g, V.q, ['phone', 'from', 'meals', 'note']))
+    .sort((a, b) => String(a.arrive || '9').localeCompare(String(b.arrive || '9')) || whoName(a).localeCompare(whoName(b), 'he'));
+  const ppl = list.reduce((s, g) => s + peopleOf(g), 0);
+  return `${head}${nav}${addWhoBar('SbAshGuests', 'א גאסט')}
+    <div class="sb-bar sb-filters">${searchBar('זוכן…')}
+      <label>ביי וועמען <select id="sb-fh"><option value="">אלע</option><option value="-"${f.caller === '-' ? ' selected' : ''}>⚠ נאך נישט איינגעטיילט</option>${hosts().map((x) => `<option value="${h(x.host_id)}"${f.caller === String(x.host_id) ? ' selected' : ''}>${h(hostLabel(x))}</option>`).join('')}</select></label>
+      <span class="sb-count">${list.length} · ${ppl} נפשות</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
+    ${editTable('SbAshGuests', list, ASH_COLS)}`;
+}
+function wireAshal(main) {
+  $$('[data-ash]', main).forEach((b) => { b.onclick = () => { V.ash = b.dataset.ash; V.q = ''; V.f.caller = ''; draw(); }; });
+  $('#sb-res-add', main).onchange = (x) => run(async () => { if (!x.target.value) return; await setSetting('ashal_askanim', [...new Set([...splitIds(setting('ashal_askanim')?.value), x.target.value])].join(',')); draw(); });
+  $$('[data-resx]', main).forEach((b) => { b.onclick = () => run(async () => { await setSetting('ashal_askanim', splitIds(setting('ashal_askanim')?.value).filter((y) => y !== b.dataset.resx).join(',')); draw(); }); });
+  $('#sb-fh', main)?.addEventListener('change', (x) => { V.f.caller = x.target.value; draw(); });
+  $$('[data-hshow]', main).forEach((b) => { b.onclick = () => { V.ash = 'guests'; V.f.caller = b.dataset.hshow; V.q = ''; draw(); }; });
+  wireSearch(main);
+  const tab = V.ash === 'hosts' ? 'SbHosts' : 'SbAshGuests';
+  wireAddWho(main, tab, tab === 'SbAshGuests' && V.f.caller && V.f.caller !== '-' ? { host_id: V.f.caller } : {});
+  wireEditTable(main, tab, { title: tab === 'SbHosts' ? 'אש"ל – בעלי בתים' : `אש"ל – געסט${V.f.caller && V.f.caller !== '-' ? ` ביי ${hostLabel(byId('SbHosts', V.f.caller))}` : ''}` });
+}
+
+// ---------- הזמנת אדמו"רים ----------
+const VISIT_ST = ['נאך נישט', 'מ\'האט אפגעמאכט א צייט', 'ארויפגעגאנגען'];
+const CALL_ST = ['צו רופן', 'נישט געענטפערט – נאכאמאל', 'גערופן', 'קומט', 'קומט נישט'];
+const RB = [
+  ['visit', '🚶 ארויפגיין', 'אדמו"רים וואס דער אדמו"ר שליט"א דארף ארויפגיין צו זיי', 'אן אדמו"ר'],
+  ['rcall', '📞 דער אדמו"ר רופט', 'אדמו"רים וואס דער אדמו"ר שליט"א דארף אנרופן', 'אן אדמו"ר'],
+  ['acall', '🤝 אן עסקן רופט', 'אדמו"רים וואס אן עסקן דארף אנרופן', 'אן אדמו"ר'],
+  ['vip', '⭐ חשובע מענטשן', 'חשובע מענטשן וואס דער אדמו"ר שליט"א דארף אנרופן', 'א מענטש'],
+];
+const rbCols = (k) => [['name', k === 'vip' ? 'נאמען' : 'אדמו"ר', 'who'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'],
+  ...(k === 'visit' ? [['when', 'ווען', 'text', 'sm']] : []), ...(k === 'acall' ? [['askan', 'וועלכער עסקן', 'askan']] : []),
+  ['status', 'סטאטוס', k === 'visit' ? VISIT_ST : CALL_ST], ['note', 'הערה', 'area']];
+function rebbesHtml() {
+  const all = D.SbRebbes || [];
+  const nav = `<nav class="sb-sub">${RB.map(([k, l]) => `<button type="button" data-rb="${k}" class="${V.rb === k ? 'on' : ''}">${l} (${all.filter((r) => r.kind === k).length})</button>`).join('')}</nav>`;
+  const cur = RB.find(([k]) => k === V.rb) || RB[0];
+  const sts = cur[0] === 'visit' ? VISIT_ST : CALL_ST;
+  const mine = all.filter((r) => r.kind === cur[0]);
+  const list = mine.filter((r) => (!V.f.status || (V.f.status === '-' ? !r.status : r.status === V.f.status)) && (!V.f.caller || String(r.askan) === V.f.caller) && qMatch(r, V.q, ['phone', 'phone2', 'note']))
+    .sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+  const done = mine.filter((r) => [sts[sts.length - 1], 'גערופן', 'קומט', 'קומט נישט', 'ארויפגעגאנגען'].includes(r.status)).length;
+  return `${nav}<h3 class="sb-h3 sb-rbh">${h(cur[2])}</h3>
+    <div class="sb-sum"><div><b>${done}</b><span>געטון</span></div><div class="dim"><b>${mine.length - done}</b><span>בלייבט</span></div><div class="dim"><b>${mine.length}</b><span>אויף דער ליסטע</span></div></div>
+    ${addWhoBar('SbRebbes', cur[3])}
+    <div class="sb-bar sb-filters">${searchBar('זוכן…')}
+      <label>סטאטוס <select id="sb-rs"><option value="">אלע</option><option value="-"${V.f.status === '-' ? ' selected' : ''}>— נאך גארנישט</option>${sts.map((s) => `<option${V.f.status === s ? ' selected' : ''}>${h(s)}</option>`).join('')}</select></label>
+      ${cur[0] === 'acall' ? `<label>עסקן <select id="sb-ra">${askanOptions(V.f.caller, 'אלע')}</select></label>` : ''}
+      <span class="sb-count">${list.length}</span><span class="sb-sp"></span>
+      <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
+    ${editTable('SbRebbes', list, rbCols(cur[0]))}`;
+}
+function wireRebbes(main) {
+  $$('[data-rb]', main).forEach((b) => { b.onclick = () => { V.rb = b.dataset.rb; V.q = ''; V.f.status = ''; V.f.caller = ''; draw(); }; });
+  $('#sb-rs', main)?.addEventListener('change', (x) => { V.f.status = x.target.value; draw(); });
+  $('#sb-ra', main)?.addEventListener('change', (x) => { V.f.caller = x.target.value; draw(); });
+  wireSearch(main);
+  const cur = RB.find(([k]) => k === V.rb) || RB[0];
+  wireAddWho(main, 'SbRebbes', { kind: cur[0], ...(cur[0] === 'acall' && V.f.caller ? { askan: V.f.caller } : {}) });
+  wireEditTable(main, 'SbRebbes', { title: `הזמנת אדמו"רים – ${cur[2]}` });
 }
 
 // ---------- א טאבעלע וואס מ'רעדאגירט גלייך (ווי עקסעל) ----------
 // cols: [key, label, type ('text'|'date'|'area'|'askan'|'event'|'file'|'vendor'|[options]), cls]
 const TBL = {};
+const TBLL = {};
+/** איין פעלד פון א שורה (אין א טאבעלע אדער אין א פענצטער) */
+function cellHtml(tab, r, [k, , type, cls]) {
+  const v = r[k] ?? '';
+  const a = `data-tf="${k}" data-id="${h(r[TABS[tab]])}"`;
+  if (Array.isArray(type)) return `<select ${a}><option value=""></option>${type.map((o) => `<option${o === v ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
+  if (type === 'who') return whoCell(tab, r);
+  if (type === 'askan') return `<select ${a}>${askanOptions(v)}</select>`;
+  if (type === 'event') return `<select ${a}>${evOptions(v, '—')}</select>`;
+  if (type === 'file') return `<select ${a}>${fileOptions(v)}</select>`;
+  if (type === 'vendor') return `<select ${a}>${vendorOptions(v)}</select>`;
+  if (type === 'driver') return `<select ${a} class="${v ? '' : 'sb-need'}"><option value="">— קיינער —</option>${drivers().map((d) => `<option value="${h(d.driver_id)}"${String(v) === String(d.driver_id) ? ' selected' : ''}>${h(driverLabel(d))}</option>`).join('')}</select>`;
+  if (type === 'host') return `<select ${a} class="${v ? '' : 'sb-need'}"><option value="">— נאך נישט —</option>${hosts().map((x) => `<option value="${h(x.host_id)}"${String(v) === String(x.host_id) ? ' selected' : ''}>${h(hostLabel(x))}</option>`).join('')}</select>`;
+  if (type === 'sblist') return `<select ${a}><option value="">—</option>${listOptions().map(([k2, n]) => `<option value="${h(k2)}"${k2 === v ? ' selected' : ''}>${h(n)}</option>`).join('')}</select>`;
+  if (type === 'area') return `<textarea ${a} rows="1">${h(v)}</textarea>`;
+  return `<input ${a} type="${type === 'date' ? 'date' : 'text'}" class="${cls || ''}" value="${h(v)}"${/phone|email/.test(k) ? ' dir="ltr"' : ''}>`;
+}
 function editTable(tab, list, cols, { del = true, extra = null } = {}) {
-  TBL[tab] = cols;
-  const cell = (r, [k, , type, cls]) => {
-    const v = r[k] ?? '';
-    const a = `data-tf="${k}" data-id="${h(r[TABS[tab]])}"`;
-    if (Array.isArray(type)) return `<select ${a}><option value=""></option>${type.map((o) => `<option${o === v ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
-    if (type === 'askan') return `<select ${a}>${askanOptions(v)}</select>`;
-    if (type === 'event') return `<select ${a}>${evOptions(v, '—')}</select>`;
-    if (type === 'file') return `<select ${a}>${fileOptions(v)}</select>`;
-    if (type === 'vendor') return `<select ${a}>${vendorOptions(v)}</select>`;
-    if (type === 'sblist') return `<select ${a}><option value="">—</option>${listOptions().map(([k2, n]) => `<option value="${h(k2)}"${k2 === v ? ' selected' : ''}>${h(n)}</option>`).join('')}</select>`;
-    if (type === 'area') return `<textarea ${a} rows="1">${h(v)}</textarea>`;
-    return `<input ${a} type="${type === 'date' ? 'date' : 'text'}" class="${cls || ''}" value="${h(v)}"${/phone|email/.test(k) ? ' dir="ltr"' : ''}>`;
-  };
+  TBL[tab] = cols; TBLL[tab] = list;
   return `<div class="sb-scroll"><table class="sb-t sb-edit"><thead><tr>${cols.map(([, l]) => `<th>${h(l)}</th>`).join('')}${extra ? '<th></th>' : ''}${del ? '<th></th>' : ''}</tr></thead><tbody>
-    ${list.map((r) => `<tr>${cols.map((c) => `<td>${cell(r, c)}</td>`).join('')}${extra ? `<td>${extra(r)}</td>` : ''}${del ? `<td><button type="button" class="sb-x" data-tdel="${h(r[TABS[tab]])}" data-tab="${tab}" title="אויסמעקן">✕</button></td>` : ''}</tr>`).join('')
+    ${list.map((r) => `<tr>${cols.map((c) => `<td>${cellHtml(tab, r, c)}</td>`).join('')}${extra ? `<td>${extra(r)}</td>` : ''}${del ? `<td><button type="button" class="sb-x" data-tdel="${h(r[TABS[tab]])}" data-tab="${tab}" title="אויסמעקן">✕</button></td>` : ''}</tr>`).join('')
     || `<tr><td colspan="${cols.length + 1}" class="sb-empty">נאך גארנישט</td></tr>`}</tbody></table></div>`;
 }
-function wireEditTable(main, tab) {
+function wireEditTable(main, tab, { base = {}, title = '' } = {}) {
+  wireWho(main, tab);
   const pend = new Map();
   const flush = debounce(() => run(async () => {
     const todo = [...pend.entries()]; pend.clear();
     for (const [id, set] of todo) { const r = byId(tab, id); if (r) await save(tab, { ...r, ...set }); }
+    if (todo.some(([, set]) => 'driver_id' in set || 'host_id' in set) && main.isConnected && !main.matches?.('dialog')) draw();
   }), 700);
   $$(`[data-tf]`, main).forEach((el) => {
     el.addEventListener(el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input', () => {
@@ -620,10 +1072,13 @@ function wireEditTable(main, tab) {
     const r = byId(tab, b.dataset.tdel); if (r) await remove(tab, r); draw();
   }); });
   const add = $('#sb-t-add', main);
-  if (add) add.onclick = () => run(async () => { await save(tab, {}); draw(); });
+  if (add) add.onclick = () => run(async () => { await save(tab, { ...base }); draw(); });
   const xl = $('#sb-t-xl', main);
-  if (xl) xl.onclick = () => { const cols = TBL[tab]; downloadXlsx(tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (D[tab] || []).map((r) => cols.map(([k, , type]) => plain(r[k], type)))); };
+  if (xl) xl.onclick = () => { const cols = TBL[tab]; downloadXlsx(tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (TBLL[tab] || D[tab] || []).map((r) => rowPlain(r, cols))); };
+  const pr = $('#sb-t-pr', main);
+  if (pr) pr.onclick = () => { const cols = TBL[tab]; printTable(title || tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (TBLL[tab] || D[tab] || []).map((r) => rowPlain(r, cols))); };
 }
+const rowPlain = (r, cols) => cols.map(([k, , type]) => (type === 'who' ? whoName(r) : type === 'driver' ? driverLabel(byId('SbDrivers', r[k])) : type === 'host' ? hostLabel(byId('SbHosts', r[k])) : type === 'date' ? gDate(r[k]) || r[k] || '' : plain(r[k], type)));
 const plain = (v, type) => (type === 'askan' ? askanName(v) : type === 'event' ? evName(byId('SbEvents', v)) : type === 'file' ? (byId('SbFiles', v)?.name || '') : type === 'vendor' ? (byId('SbVendors', v)?.name || '') : type === 'sblist' ? listName(v) : v ?? '');
 
 // ---------- עסקנים ----------
@@ -822,7 +1277,8 @@ function printAskan(id) {
 }
 
 // ---------- דער בלאט ----------
-const MAIN = [['lists', '📋', 'ליסטעס'], ['events', '🎉', 'אירועים'], ['board', '📜', 'לוח ימי השמחה'], ['ads', '🖼', 'מודעות און בילדער'], ['tasks', '✅', 'אויפגאבעס'], ['askanim', '🤝', 'עסקנים'], ['vendors', '🏪', 'ספקים']];
+const MAIN = [['lists', '📋', 'ליסטעס'], ['events', '🎉', 'אירועים'], ['board', '📜', 'לוח ימי השמחה'], ['ads', '🖼', 'מודעות און בילדער'], ['tasks', '✅', 'אויפגאבעס'], ['askanim', '🤝', 'עסקנים'], ['vendors', '🏪', 'ספקים'],
+  ['transport', '🚗', 'טראנספארטאציע'], ['ashal', '🏠', 'אש"ל'], ['rebbes', '👑', 'הזמנת אדמו"רים']];
 function folderCount(k) {
   if (k === 'lists') return `${sbLists().length + 1} ליסטעס`;
   if (k === 'events') return `${events().length} אירועים`;
@@ -830,6 +1286,9 @@ function folderCount(k) {
   if (k === 'ads') return `${(D.SbFiles || []).length} טעקעס`;
   if (k === 'tasks') { const n = (D.SbTasks || []).filter((t) => t.status !== 'פארטיג').length; return n ? `${n} אפענע` : 'קיין אפענע'; }
   if (k === 'askanim') return `${askanim().length} עסקנים`;
+  if (k === 'transport') return `${(D.SbRiders || []).length} פאסאזשירן · ${(D.SbDrivers || []).length} שאפערס`;
+  if (k === 'ashal') return `${(D.SbAshGuests || []).length} געסט · ${(D.SbHosts || []).length} בעלי בתים`;
+  if (k === 'rebbes') return `${(D.SbRebbes || []).length} אויף דער ליסטע`;
   return `${(D.SbVendors || []).length} ספקים`;
 }
 const foldersHtml = () => `<div class="sb-folders">${MAIN.map(([k, ic, l]) => `<button type="button" class="sb-folder" data-main="${k}"><span class="sb-folder-ic">${ic}</span><b>${h(l)}</b><small>${h(folderCount(k))}</small></button>`).join('')}</div>`;
@@ -852,7 +1311,7 @@ export async function renderSimchaBeis() {
 const headHtml = () => `<header class="sb-head"><img src="${LOGO}" alt="" class="sb-logo"><div class="sb-title"><h1>שמחת בית אונגוואר</h1><span>ארגאניזאציע פאר די גבאים</span></div>
   <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-reload" title="לאדן פון ניי">⟳</button><button type="button" class="sb-btn" id="sb-home" title="צוריק צום אתר">🏠 צום אתר</button></header>`;
 // 🧭 יעדער שריט אין SBU ווערט א שריט אין בראוזער — "צוריק" גייט צום פריערדיגן ארט אין SBU
-const navOf = () => ({ main: V.main, sbl: V.sbl, ev: V.ev, evTab: V.evTab, ad: V.ad, task: V.task, tid: V.tid, askan: V.askan, taskBack: V.taskBack || '' });
+const navOf = () => ({ main: V.main, fold: V.fold, tr: V.tr, ash: V.ash, rb: V.rb, sbl: V.sbl, ev: V.ev, evTab: V.evTab, ad: V.ad, task: V.task, tid: V.tid, askan: V.askan, taskBack: V.taskBack || '' });
 function syncHist() {
   const hs = history.state;
   if (!hs || hs.v !== 'simchabeis') return;
@@ -874,7 +1333,7 @@ function draw() {
   }
   const cur = MAIN.find(([k]) => k === V.main) || MAIN[0];
   const body = V.main === 'lists' ? listsHtml() : V.main === 'events' ? eventsHtml() : V.main === 'board' ? boardHtml() : V.main === 'ads' ? adsHtml()
-    : V.main === 'tasks' ? tasksHtml() : V.main === 'askanim' ? askanimHtml() : vendorsHtml();
+    : V.main === 'tasks' ? tasksHtml() : V.main === 'askanim' ? askanimHtml() : V.main === 'transport' ? transportHtml() : V.main === 'ashal' ? ashalHtml() : V.main === 'rebbes' ? rebbesHtml() : vendorsHtml();
   main.innerHTML = `<div class="sb-page">${headHtml()}
     <div class="sb-crumb"><button type="button" class="sb-btn gold" id="sb-folders">→ צוריק צו די טעקעס</button><h2><span>${cur[1]}</span> ${h(cur[2])}</h2></div>
     <div class="sb-body">${body}</div></div>`;
@@ -901,11 +1360,14 @@ function draw() {
   if (V.main === 'board') $('#sb-b-pdf', main).onclick = () => run(async () => { ui.toast('⏳ …'); await boardPdf(); });
   if (V.main === 'ads') {
     $$('[data-ad]', main).forEach((b) => { b.onclick = () => { V.ad = b.dataset.ad; draw(); }; });
-    if (V.ad === 'files') wireFiles(main); else wireEditTable(main, V.ad === 'press' ? 'SbPress' : 'SbSigns');
+    if (V.ad === 'files') wireFiles(main); else wireRowCards(main, V.ad === 'press' ? 'SbPress' : 'SbSigns');
   }
   if (V.main === 'tasks') { $$('[data-task]', main).forEach((b) => { b.onclick = () => { V.task = b.dataset.task; draw(); }; }); wireTasks(main); }
   if (V.main === 'askanim') wireAskanim(main);
   if (V.main === 'vendors') wireVendors(main);
+  if (V.main === 'transport') wireTransport(main);
+  if (V.main === 'ashal') wireAshal(main);
+  if (V.main === 'rebbes') wireRebbes(main);
 }
 function debounce(fn, ms) { let tm = 0; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; }
 function keepFocus(id) { const el = document.getElementById(id); if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* */ } } }
@@ -1051,6 +1513,69 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-sheet-t td.m b{display:block}
 .sb-sheet-t td.m span{display:block;font-size:.8em}
 .sb-sheet-t td.m span.pl{font-size:.68em}
+
+/* ---------- מאגר המודעות: ווי ווינדאוס ---------- */
+.sb-xbar{background:#fffdf7;border:1px solid #d8bf86;border-radius:10px;padding:8px 10px}
+.sb-path{font-size:18px;font-weight:700}.sb-path a{color:var(--navy);text-decoration:none}.sb-path a:hover{text-decoration:underline}
+.sb-bigup{font-size:16px !important;padding:8px 18px !important}
+.sb-explorer{border:2px dashed transparent;border-radius:14px;padding:6px;min-height:260px;transition:.15s}
+.sb-explorer.over{border-color:var(--gold3);background:#fff4d6}
+.sb-xh{margin:14px 4px 6px;font-size:16px;color:#5a4a20;border-bottom:1px solid #e2cf9f;padding-bottom:3px}
+.sb-xtip{margin-top:16px}
+.sb-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sb-ico{font:inherit;color:var(--navy);background:transparent;border:1.5px solid transparent;border-radius:10px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}
+.sb-ico:hover,.sb-ico:focus{background:#fff1cf;border-color:#e2cf9f;outline:0}
+.sb-ico.over{background:#f6dc8f;border-color:var(--gold3)}
+.sb-ico b{font-size:14px;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.sb-ico small{font-size:11px;color:#7a6f58}
+.sb-ico-pic{position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d8bf86;border-radius:6px;box-shadow:0 3px 8px #0002;overflow:hidden}
+.sb-ico-pic img{max-width:100%;max-height:100%;object-fit:contain}
+.sb-ico-pic span{font-size:30px;font-weight:700;color:#a33}
+.sb-ico-pic em{position:absolute;bottom:3px;left:3px;font-style:normal;font-size:10px;background:#0b1733;color:#f2d98c;border-radius:999px;padding:1px 6px}
+.sb-dir{width:128px;height:100px;position:relative;margin-top:14px;border-radius:3px 10px 10px 10px;background:linear-gradient(180deg,#f8e2a0,#e2bd62 45%,#c49a3c);box-shadow:0 0 0 1.5px #8a6a1f,0 5px 12px #0004;display:flex;align-items:center;justify-content:center}
+.sb-dir::before{content:'';position:absolute;top:-11px;right:0;width:46%;height:12px;border-radius:7px 7px 0 0;background:#f0d58a;box-shadow:0 0 0 1.5px #8a6a1f;clip-path:inset(-3px -3px 0 -3px)}
+.sb-dir span{font-size:34px}
+.sb-ico-new .sb-dir{background:#fffdf7;box-shadow:0 0 0 1.5px #c9b27a;border:0}.sb-ico-new .sb-dir::before{background:#fffdf7}.sb-ico-new .sb-dir span{color:#9a7322}
+.sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
+.sb-dropzone small{font-size:14px}
+/* קארטלעך (צייטונגען, שילדן) */
+.sb-rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.sb-rcard{font:inherit;text-align:right;cursor:pointer;background:#fffdf7;border:1.5px solid var(--gold);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px;box-shadow:0 3px 10px #0002;color:var(--navy)}
+.sb-rcard:hover{background:#fff4d6;transform:translateY(-2px)}
+.sb-rcard .sb-ico-pic{width:100%;height:150px;margin-bottom:5px;background:#0b1733}.sb-rcard .sb-ico-pic span{color:#f2d98c}
+.sb-rcard b{font-size:17px}.sb-rcard small{color:#5f5644;font-size:13px}
+.sb-st{align-self:flex-start;margin-top:4px;font-size:12px;border-radius:999px;padding:2px 10px;background:#ddd;color:#333}
+.sb-st.s1{background:#f3d6a6;color:#6b4300}.sb-st.s2{background:#cfe0f7;color:#123d73}.sb-st.s3{background:#cdebd2;color:#145a24}
+/* פענצטער */
+.sb-dlg{--navy:#0b1733;--gold:#c9a24a;--gold2:#f2d98c;--gold3:#8a6a1f;--cream:#f7eedb;--cream2:#efe2c4;direction:rtl;font-family:'Frank Ruhl Libre','David Libre','David',serif;color:var(--navy);
+  background:linear-gradient(180deg,var(--cream),var(--cream2));border:2px solid var(--gold);border-radius:14px;box-shadow:0 0 0 4px #0b1733,0 20px 60px #000c;padding:18px 18px 14px;max-width:min(560px,94vw);width:100%}
+.sb-dlg.wide{max-width:min(1200px,96vw)}
+.sb-dlg::backdrop{background:#0b1733cc}
+.sb-dlg h3{margin:0 0 10px;font-size:20px}
+.sb-dlg-x{position:absolute;top:8px;left:10px;border:0;background:transparent;font-size:20px;cursor:pointer;color:#7a6f58}
+.sb-dlg-f{display:flex;flex-direction:column;gap:3px;font-weight:600;font-size:14px;margin-bottom:8px}
+.sb-dlg-f input,.sb-dlg-f select,.sb-dlg-f textarea{font:inherit;font-weight:400;padding:5px 7px;border:1px solid #c9b27a;border-radius:6px;background:#fff;width:100%;box-sizing:border-box}
+.sb-dlg-p{font-size:16px}
+.sb-choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sb-choice-b{font:inherit;cursor:pointer;background:#fffdf7;border:2px solid var(--gold);border-radius:12px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:var(--navy)}
+.sb-choice-b:hover{background:linear-gradient(180deg,#f6dc8f,#c9a24a)}
+.sb-choice-b span{font-size:40px}.sb-choice-b b{font-size:17px}.sb-choice-b small{font-size:13px;color:#5f5644}
+.sb-view{display:flex;gap:14px;align-items:stretch}
+.sb-view-pic{flex:1;min-width:0;min-height:60vh;max-height:84vh;overflow:auto;background:#525659;border-radius:10px;display:flex;align-items:flex-start;justify-content:center}
+.sb-view-pic img{max-width:100%;height:auto;background:#fff;align-self:center}
+.sb-view-pic.sm{min-height:50vh;background:#0b1733;align-items:center}.sb-view-pic .sb-empty{color:#f2d98c;font-size:20px}
+.sb-view-side{width:300px;flex:none;display:flex;flex-direction:column;gap:6px;max-height:84vh;overflow:auto}
+.sb-view-side .sb-btn{justify-content:center}
+.sb-view-side .sb-who{display:flex}
+@media (max-width:800px){.sb-view{flex-direction:column}.sb-view-side{width:auto}}
+/* ווער (כרטיס אדער נאמען) */
+.sb-who{display:inline-flex;align-items:center;gap:4px;min-width:200px}
+.sb-who a{white-space:nowrap}.sb-who input{min-width:130px !important}
+.sb-who .sb-link{white-space:nowrap;font-size:12px}
+.sb-addbar{background:#fffdf7;border:1px solid #d8bf86;border-radius:10px;padding:8px 10px}
+.sb-need{background:#fff1e6 !important;border-color:#d9822b !important}
+.sb-prog.full{background:#cdebd2 !important}
+.sb-rbh{margin:4px 0 8px}
 `;
 function injectCss() {
   if (document.getElementById('sb-style')) return;
