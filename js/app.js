@@ -44,6 +44,7 @@ import { workCardHtml, workFormHtml, wireWorkForm, readWorkForm, workSearchText 
 import { tags2Html, wireTags2, tags2Guard, tags2Dirty, tags2Discard, tags2Save, tags2NewFields, NEW_ID as TAGS_NEW_ID } from './tags2.js';
 import { initTags, cardTagsHtml, wireCardTags, rowChipsHtml, roleMarks, GROUPS as TAG_GROUPS, tagsEditorHtml, wireTagsEditor, readTagsEditor, applyMaritalRule, nesheiFromTags, hasUnchecked, markChecked, hasRealTags, roots as tagRoots, isLegacyNode, childrenOf as tagChildren, nameOf as tagName, pathKey as tagKey, matchesTagSel, STATUSES as TAG_ST, UNCHECKED as TAG_U } from './tags.js';
 import { initSimchos, openSimchos, renderSimchos, gliyonForEmail, openSimchosWeek } from './simchos.js';
+import { initSimchaBeis, openSimchaBeis, renderSimchaBeis } from './simchabeis.js';
 import { initFaces, openFaces, renderFaces } from './faces.js';
 import { initJbd, openJbd, renderJbd, jbdCheckInCard } from './jbd.js';
 import { initGvoice, openGvoice, renderGvoice } from './gvoice.js';
@@ -237,6 +238,7 @@ function renderLobby() {
       ${tile('lists', '📋', t('readyLists'), t('lobbyListsSub', { n: state.savedLists.length }))}
       ${tile('mailmerge', '✉', 'Mail Merge', t('lobbyMailSub'))}
       ${tile('simchos', '🍷', t('lobbySimchos'), t('lobbySimchosSub'))}
+      ${tile('simchabeis', `<img class="tile-logo" src="img/simcha-logo.png" alt="">`, 'שמחת בית אונגוואר', 'ארגאניזאציע פאר די גבאים')}
       <div class="lobby-pair">${typeTile(ORG_FIELDS[0], '🕍')}${typeTile(ORG_FIELDS[1], '📖')}</div>
       ${tile('donations', '💰', t('lobbyDonations'), t('lobbyDonationsSub', { n: state.donations.length }))}
       ${tile('receipts', '🧾', 'Invoice & Receipt', t('lobbyReceiptsSub'))}
@@ -345,6 +347,7 @@ function lobbyClick(e) {
   if (ORG_FIELDS.some(([n]) => n === key)) { lobbyOpen = lobbyOpen === key ? '' : key; renderLobby(); return; }
   if (key === 'lists') { document.body.classList.add('solo-mode'); openOverview('lists'); return; }
   if (key === 'simchos') { enterScope(null); document.body.classList.add('solo-mode'); openSimchos(); return; }
+  if (key === 'simchabeis') { enterScope(null); document.body.classList.add('solo-mode'); openSimchaBeis(); return; }
   if (key === 'mailmerge') { openMailMerge(); return; }
   if (key === 'calls') { enterScope(null); openCalls(); return; }
   if (key === 'personal') { document.body.classList.add('solo-mode'); openPersonal(); return; }
@@ -437,6 +440,8 @@ function showView(name) {
   if (name === 'lists') renderBuilder();
   if (name === 'school') renderSchool();
   if (name === 'simchos') renderSimchos();
+  document.body.classList.toggle('sb-mode', name === 'simchabeis');
+  if (name === 'simchabeis') renderSimchaBeis();
   if (name === 'kol') renderKol();
   if (name === 'books') renderBooks();
   if (name === 'luach') renderLuach();
@@ -2329,6 +2334,7 @@ function start() {
   initLuach({ showView, toast, friendlyError, contactById, fullNameHe, pickerLabel, openCard, openCompose });
   initBooks({ showView, toast, friendlyError, contactById, fullNameHe, receiptFor: (d) => printForDonation(d), cancelDoc: (c) => cancelDoc(c), quickSale: (org, done) => openQuickReceipt(org, done, { sale: true }) });
   initSimchos({ showView, contactById, fullNameHe, pickerLabel, toast, friendlyError, refreshAll, openCard, openForm });
+  initSimchaBeis({ showView, fullNameHe, phonesOf, toast, friendlyError, openCard });
   initUpdateCheck();
   initSchool({
     showView, contactById, fullNameHe, pickerLabel, openCard, toast, friendlyError, refreshAll,
