@@ -149,6 +149,7 @@ function listsHtml() {
   if (V.sbl === WEDDING) return centralHtml();
   const l = byId('SbLists', V.sbl);
   if (l) return listEditHtml(l);
+  V.sbl = '';
   const card = (key, name, n, main) => `<button type="button" class="sb-lcard${main ? ' main' : ''}" data-sbl="${h(key)}"><b>${h(name)}</b><small>${n} מענטשן</small></button>`;
   return `<div class="sb-bar"><span class="sb-muted">"שמחת בית אונגוואר" איז די הויפט ליסטע. די אנדערע ליסטעס ווערן געבויט פון איר, און מ'קען זיי צוקניפן צו אירועים און אויפגאבעס.</span><span class="sb-sp"></span>
       <button type="button" class="sb-btn gold" id="sb-l-new">＋ נייע ליסטע</button></div>
