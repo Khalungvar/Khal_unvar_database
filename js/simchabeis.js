@@ -21,7 +21,7 @@ const D = {}; // { SbEvents: [...], ... }
 let loaded = false;
 let loading = null;
 let ui = null;
-const V = { main: 'lists', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
+const V = { main: 'home', list: 'wedding', ev: '', evTab: 'guests', ad: 'files', task: 'all', askan: '', q: '', shown: 150, f: { caller: '', status: '', call: '', inv: '' } };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const T = (x) => (x === true || /^(true|1|yes|כן)$/i.test(String(x ?? '').trim()));
@@ -672,7 +672,17 @@ function printAskan(id) {
 }
 
 // ---------- דער בלאט ----------
-const MAIN = [['lists', '📋 ליסטעס'], ['events', '🎉 אירועים'], ['board', '📜 לוח ימי השמחה'], ['ads', '🖼 מודעות און בילדער'], ['tasks', '✅ אויפגאבעס'], ['askanim', '🤝 עסקנים'], ['vendors', '🏪 ספקים']];
+const MAIN = [['lists', '📋', 'ליסטעס'], ['events', '🎉', 'אירועים'], ['board', '📜', 'לוח ימי השמחה'], ['ads', '🖼', 'מודעות און בילדער'], ['tasks', '✅', 'אויפגאבעס'], ['askanim', '🤝', 'עסקנים'], ['vendors', '🏪', 'ספקים']];
+function folderCount(k) {
+  if (k === 'lists') return `${listOptions().length} ליסטעס`;
+  if (k === 'events') return `${events().length} אירועים`;
+  if (k === 'board') return `${events().length} טעג`;
+  if (k === 'ads') return `${(D.SbFiles || []).length} טעקעס`;
+  if (k === 'tasks') { const n = (D.SbTasks || []).filter((t) => t.status !== 'פארטיג').length; return n ? `${n} אפענע` : 'קיין אפענע'; }
+  if (k === 'askanim') return `${askanim().length} עסקנים`;
+  return `${(D.SbVendors || []).length} ספקים`;
+}
+const foldersHtml = () => `<div class="sb-folders">${MAIN.map(([k, ic, l]) => `<button type="button" class="sb-folder" data-main="${k}"><span class="sb-folder-ic">${ic}</span><b>${h(l)}</b><small>${h(folderCount(k))}</small></button>`).join('')}</div>`;
 const tableHtml = (head, rows) => `<div class="sb-scroll"><table class="sb-t"><thead><tr>${head.map((x) => `<th>${h(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}" class="sb-empty">ליידיג</td></tr>`}</tbody></table></div>`;
 export async function renderSimchaBeis() {
   const main = document.getElementById('simchabeis-main');
@@ -687,18 +697,26 @@ export async function renderSimchaBeis() {
   draw();
 }
 const headHtml = () => `<header class="sb-head"><img src="${LOGO}" alt="" class="sb-logo"><div class="sb-title"><h1>שמחת בית אונגוואר</h1><span>ארגאניזאציע פאר די גבאים</span></div>
-  <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-reload" title="לאדן פון ניי">⟳</button><button type="button" class="sb-btn" id="sb-home">→ צוריק</button></header>`;
+  <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-reload" title="לאדן פון ניי">⟳</button><button type="button" class="sb-btn" id="sb-home" title="צוריק צום אתר">🏠 צום אתר</button></header>`;
 function draw() {
   const main = document.getElementById('simchabeis-main');
   if (!main) return;
+  if (V.main === 'home') {
+    main.innerHTML = `<div class="sb-page sb-home">${headHtml()}${foldersHtml()}</div>`;
+    $('#sb-home', main).onclick = () => ui.showView('lobby');
+    $('#sb-reload', main).onclick = () => run(async () => { loaded = false; await ensure(); draw(); ui.toast('✓'); });
+    $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.q = ''; V.shown = 150; V.ev = ''; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
+    return;
+  }
+  const cur = MAIN.find(([k]) => k === V.main) || MAIN[0];
   const body = V.main === 'lists' ? listsHtml() : V.main === 'events' ? eventsHtml() : V.main === 'board' ? boardHtml() : V.main === 'ads' ? adsHtml()
     : V.main === 'tasks' ? tasksHtml() : V.main === 'askanim' ? askanimHtml() : vendorsHtml();
   main.innerHTML = `<div class="sb-page">${headHtml()}
-    <nav class="sb-nav">${MAIN.map(([k, l]) => `<button type="button" data-main="${k}" class="${V.main === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
+    <div class="sb-crumb"><button type="button" class="sb-btn gold" id="sb-folders">→ צוריק צו די טעקעס</button><h2><span>${cur[1]}</span> ${h(cur[2])}</h2></div>
     <div class="sb-body">${body}</div></div>`;
   $('#sb-home', main).onclick = () => ui.showView('lobby');
   $('#sb-reload', main).onclick = () => run(async () => { loaded = false; await ensure(); draw(); ui.toast('✓'); });
-  $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.q = ''; V.shown = 150; V.ev = ''; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
+  $('#sb-folders', main).onclick = () => { V.main = 'home'; V.ev = ''; V.q = ''; draw(); };
   $$('[data-card]', main).forEach((a) => { a.onclick = (x) => { x.preventDefault(); ui.openCard?.(a.dataset.card); }; });
   $$('[data-askanview]', main).forEach((b) => { b.onclick = () => { V.main = 'tasks'; V.task = 'askan'; V.askan = b.dataset.askanview; draw(); }; });
   if (V.main === 'lists') wireLists(main);
@@ -740,10 +758,23 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-title h1{margin:0;font-size:32px;background:linear-gradient(180deg,#fff3c4,#d9ae4c 55%,#9a7322);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.5px}
 .sb-title span{color:var(--gold2);opacity:.8;font-size:14px}
 .sb-sp{flex:1}
-.sb-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px;justify-content:center}
-.sb-nav button,.sb-sub button{font:inherit;font-size:17px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--gold);background:linear-gradient(180deg,#1a3068,#0e1d42);color:var(--gold2);cursor:pointer;transition:.15s}
-.sb-nav button:hover,.sb-sub button:hover{filter:brightness(1.25)}
-.sb-nav button.on,.sb-sub button.on{background:linear-gradient(180deg,#f6dc8f,#c9a24a 60%,#a07a26);color:var(--navy);font-weight:700;box-shadow:0 0 12px #f2d98c66}
+.sb-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:34px 26px;max-width:1050px;margin:46px auto 20px;padding:0 10px}
+.sb-folder{position:relative;font:inherit;cursor:pointer;border:0;padding:30px 14px 18px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--navy);
+  background:linear-gradient(180deg,#f8e2a0 0%,#e2bd62 45%,#c49a3c 100%);border-radius:4px 14px 14px 14px;box-shadow:0 0 0 1.5px #8a6a1f,0 10px 22px #0008,inset 0 1px 0 #fff6d0;transition:.18s}
+.sb-folder::before{content:'';position:absolute;top:-16px;right:0;width:44%;height:18px;border-radius:10px 10px 0 0;background:linear-gradient(180deg,#f6dc8f,#e9c876);box-shadow:0 0 0 1.5px #8a6a1f;clip-path:inset(-3px -3px 0 -3px)}
+.sb-folder::after{content:'';position:absolute;inset:8px 8px auto 8px;height:2px;background:#fff3c4aa;border-radius:2px}
+.sb-folder:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 0 0 2px #f2d98c,0 16px 30px #000a,inset 0 1px 0 #fff6d0}
+.sb-folder-ic{font-size:40px;filter:drop-shadow(0 2px 2px #0005)}
+.sb-folder b{font-size:22px;letter-spacing:.3px}
+.sb-folder small{font-size:13px;background:#0b1733;color:#f2d98c;border-radius:999px;padding:2px 11px}
+.sb-crumb{display:flex;align-items:center;gap:14px;margin:14px 0 12px}
+.sb-crumb h2{margin:0;color:#f2d98c;font-size:26px;text-shadow:0 2px 4px #000a}
+.sb-sub{gap:14px 10px;padding-top:12px}
+.sb-sub button{position:relative;border-radius:3px 10px 10px 10px !important;padding:9px 16px 7px !important}
+.sb-sub button::before{content:'';position:absolute;top:-9px;right:-1.5px;width:42%;height:9px;border-radius:7px 7px 0 0;background:inherit;border:1.5px solid var(--gold);border-bottom:0}
+.sb-sub button{font:inherit;font-size:17px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--gold);background:linear-gradient(180deg,#1a3068,#0e1d42);color:var(--gold2);cursor:pointer;transition:.15s}
+.sb-sub button:hover{filter:brightness(1.25)}
+.sb-sub button.on{background:linear-gradient(180deg,#f6dc8f,#c9a24a 60%,#a07a26);color:var(--navy);font-weight:700;box-shadow:0 0 12px #f2d98c66}
 .sb-sub{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .sb-sub button{font-size:15px;padding:6px 14px}
 .sb-body{background:linear-gradient(180deg,var(--cream),var(--cream2));border-radius:14px;border:2px solid var(--gold);box-shadow:inset 0 0 0 3px var(--cream),inset 0 0 0 4px #d8bf86,0 10px 30px #0009;padding:16px;min-height:300px}
