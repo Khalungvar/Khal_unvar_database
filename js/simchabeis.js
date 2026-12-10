@@ -298,7 +298,7 @@ function evFormHtml(e) {
     <fieldset class="wide sb-src" ${T(e.managed) ? '' : 'hidden'}><legend>די איינגעלאדענע — פון וועלכע ליסטעס (מ'קען צייכענען עטליכע, אן כפילויות)</legend>
       ${[...listOptions(), ...splitIds(e.source).filter((k) => k.startsWith('l:')).map((k) => [k, listName(k)])].map(([k, n]) => `<label class="chk"><input type="checkbox" name="source" value="${h(k)}"${splitIds(e.source).includes(k) ? ' checked' : ''}> ${h(n)}</label>`).join('')}</fieldset>
     <label class="wide">הערה<textarea name="note" rows="2">${h(e.note || '')}</textarea></label>
-    <div class="wide sb-acts"><button type="submit" class="sb-btn gold">✓ שפייכלערן</button>
+    <div class="wide sb-acts"><button type="submit" class="sb-btn gold">✓ SAVE</button>
       ${e.event_id ? '<button type="button" class="sb-btn danger" id="sb-ev-del">🗑 אויסמעקן דעם אירוע</button>' : ''}</div>
   </form>`;
 }
@@ -314,7 +314,7 @@ function wireEvForm(main, e) {
     if (!r.title) { ui.toast('שרייבט א נאמען פונעם אירוע', 'error'); return; }
     if (!r.ord) r.ord = String(events().length + 1);
     const id = await save('SbEvents', r);
-    V.ev = String(id); ui.toast('✓ געשפייכלערט'); draw();
+    V.ev = String(id); ui.toast('✓ SAVED'); draw();
   }); };
   $('#sb-ev-del', main)?.addEventListener('click', () => run(async () => {
     if (!confirm(`אויסמעקן "${evName(e)}"?`)) return;
