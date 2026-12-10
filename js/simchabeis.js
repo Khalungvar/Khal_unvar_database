@@ -731,7 +731,9 @@ function keepFocus(id) { const el = document.getElementById(id); if (el) { el.fo
 // ---------- עיצוב: בלוי-גאלד-קרעם, לויטן לאגא און בלאנק ----------
 const CSS = `
 body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b1733 60%) fixed}
+.page[data-view="simchabeis"]{max-width:none}
 #simchabeis-main{max-width:none}
+.sb-guests td:first-child{min-width:170px}
 .sb-page{--navy:#0b1733;--navy2:#13244d;--gold:#c9a24a;--gold2:#f2d98c;--gold3:#8a6a1f;--cream:#f7eedb;--cream2:#efe2c4;color:var(--navy);font-family:'Frank Ruhl Libre','David Libre','David',serif;max-width:1400px;margin:0 auto;padding:10px 14px 40px}
 .sb-head{display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:16px;background:linear-gradient(180deg,#14275a,#0b1733);border:2px solid var(--gold);box-shadow:0 0 0 4px #0b1733,0 0 0 5px var(--gold3),0 8px 24px #0008}
 .sb-logo{height:96px;filter:drop-shadow(0 3px 6px #0009)}
