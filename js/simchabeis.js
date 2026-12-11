@@ -599,6 +599,7 @@ function needThumbs(files, onDone) {
   const ids = files.map(thumbRef).filter((r) => isDrv(r) && !imageOf(r)).map((r) => String(r).slice(4));
   if (ids.length) fetchImages([...new Set(ids)]).then(onDone).catch(() => {});
 }
+const byName = (list) => [...list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'he', { numeric: true }));
 const allPlaces = () => [['', '📂 נישט אין קיין טעקע'], ...events().map((e) => [`ev:${e.event_id}`, `🎉 ${evName(e)}`]), ...sbFolders().map((x) => [`f:${x.folder_id}`, `📁 ${x.name}`])];
 const fileIcon = (f) => {
   const img = thumbOf(f);
@@ -613,7 +614,7 @@ function filesHtml() {
   const folderTile = (key, ic, name, n) => `<button type="button" class="sb-ico sb-ico-dir" data-fdir="${h(key)}" title="${h(name)}"><div class="sb-dir"><span>${ic}</span></div><b>${h(name)}</b><small>${n} טעקעס</small></button>`;
   const up = `<label class="sb-btn gold sb-up sb-bigup">⬆ ארויפלייגן טעקעס<input type="file" id="sb-up" multiple accept="image/*,application/pdf" hidden></label>`;
   if (!place) {
-    const loose = files.filter((f) => inPlace('', f)).reverse();
+    const loose = byName(files.filter((f) => inPlace('', f)));
     return `<div class="sb-bar sb-xbar"><span class="sb-path">🗂 מאגר המודעות</span><span class="sb-sp"></span>
         <button type="button" class="sb-btn" id="sb-dir-new">📁 נייע טעקע</button>${up}</div>
       <div class="sb-explorer" data-drop="">
@@ -627,7 +628,7 @@ function filesHtml() {
         <p class="sb-muted sb-xtip">💡 מ'קען שלעפן א טעקע (מיטן מויז) אויף א טעקע־פאלדער כדי זי אריבערצוטראגן. בילדער אדער PDF — זיי ווערן אפגעהיטן אין דרייב, און מ'זעט זיי נאר דא.</p>
       </div>`;
   }
-  const list = files.filter((f) => inPlace(place, f)).reverse();
+  const list = byName(files.filter((f) => inPlace(place, f)));
   const own = place.startsWith('f:') ? byId('SbFolders', place.slice(2)) : null;
   return `<div class="sb-bar sb-xbar"><button type="button" class="sb-btn" id="sb-dir-up">⬆ ארויף</button>
       <span class="sb-path"><a href="#" id="sb-dir-root">🗂 מאגר המודעות</a> › ${place.startsWith('ev:') ? '🎉' : '📁'} ${h(placeName(place))}</span><span class="sb-sp"></span>
@@ -857,7 +858,7 @@ function openRow(tab, id, cols) {
 const whoName = (r) => (r?.contact_id ? nameOf(contactOf(r.contact_id)) || r.name || '' : r?.name || '');
 function twoPhones(c) {
   const p = ui.phonesOf(c) || {};
-  const all = [p.mobile, p.home_phone, p.wife_mobile, p.other_phone, ...Object.values(p)].map((x) => String(x || '').trim()).filter(Boolean);
+  const all = [p.mobile, p.home_phone, p.wife_mobile, p.other_phone, ...Object.values(p)].map((x) => String(x || '').trim()).filter((x) => digits(x).length >= 7);
   const out = [];
   all.forEach((x) => { if (!out.some((y) => digits(y) === digits(x))) out.push(x); });
   return [formatPhone(out[0] || ''), formatPhone(out[1] || '')];
@@ -1328,7 +1329,7 @@ function draw() {
     main.innerHTML = `<div class="sb-page sb-home">${headHtml()}${foldersHtml()}</div>`;
     $('#sb-home', main).onclick = () => ui.showView('lobby');
     $('#sb-reload', main).onclick = () => run(async () => { loaded = false; await ensure(); draw(); ui.toast('✓'); });
-    $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.q = ''; V.shown = 150; V.ev = ''; V.sbl = ''; V.pool = ''; V.task = V.task === 'one' ? 'all' : V.task; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
+    $$('[data-main]', main).forEach((b) => { b.onclick = () => { V.main = b.dataset.main; V.fold = ''; V.q = ''; V.shown = 150; V.ev = ''; V.sbl = ''; V.pool = ''; V.task = V.task === 'one' ? 'all' : V.task; V.f = { caller: '', status: '', call: '', inv: '' }; draw(); }; });
     return;
   }
   const cur = MAIN.find(([k]) => k === V.main) || MAIN[0];
