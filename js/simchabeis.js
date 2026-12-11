@@ -532,7 +532,7 @@ async function downloadFile(f) {
   ui.toast('⬇ …');
   await fetchImages([String(f.drive).slice(4)]);
   const data = imageOf(f.drive);
-  if (!data) throw new Error('די טעקע איז נישט געפונען');
+  if (!data) throw new Error('דער קובץ איז נישט געפונען');
   const ext = (/^data:([^;]+)/.exec(data)?.[1] || '').split('/')[1] || 'bin';
   const a = document.createElement('a'); a.href = data; a.download = `${f.name}.${ext === 'jpeg' ? 'jpg' : ext}`; a.click();
 }
@@ -586,7 +586,7 @@ const inPlace = (place, f) => {
 };
 const placeFields = (place) => ({ folder: place.startsWith('f:') ? place.slice(2) : '', event_id: place.startsWith('ev:') ? place.slice(3) : '' });
 const placeName = (place) => {
-  if (!place) return 'נישט אין קיין טעקע';
+  if (!place) return 'נישט אין קיין תיקייה';
   if (place.startsWith('f:')) return byId('SbFolders', place.slice(2))?.name || '';
   return evName(byId('SbEvents', place.slice(3)));
 };
@@ -600,7 +600,7 @@ function needThumbs(files, onDone) {
   if (ids.length) fetchImages([...new Set(ids)]).then(onDone).catch(() => {});
 }
 const byName = (list) => [...list].sort((a, b) => String(a.name).localeCompare(String(b.name), 'he', { numeric: true }));
-const allPlaces = () => [['', '📂 נישט אין קיין טעקע'], ...events().map((e) => [`ev:${e.event_id}`, `🎉 ${evName(e)}`]), ...sbFolders().map((x) => [`f:${x.folder_id}`, `📁 ${x.name}`])];
+const allPlaces = () => [['', '📂 נישט אין קיין תיקייה'], ...events().map((e) => [`ev:${e.event_id}`, `🎉 ${evName(e)}`]), ...sbFolders().map((x) => [`f:${x.folder_id}`, `📁 ${x.name}`])];
 const fileIcon = (f) => {
   const img = thumbOf(f);
   return `<div class="sb-ico-pic">${img ? `<img src="${img}" alt="" loading="lazy">` : `<span>${isPdf(f) ? 'PDF' : '🖼'}</span>`}${isPdf(f) && Number(f.pages) > 1 ? `<em>${h(f.pages)} זייטן</em>` : ''}</div>`;
@@ -611,42 +611,49 @@ function filesHtml() {
   const files = [...(D.SbFiles || [])];
   needThumbs(files.filter((f) => inPlace(place, f)), () => { if (V.main === 'ads' && V.ad === 'files') draw(); });
   const tile = (f) => `<button type="button" class="sb-ico" draggable="true" data-fopen="${h(f.file_id)}" title="${h(f.name)}">${fileIcon(f)}<b>${h(f.name)}</b>${f.kind ? `<small>${h(f.kind)}</small>` : ''}</button>`;
-  const folderTile = (key, ic, name, n) => `<button type="button" class="sb-ico sb-ico-dir" data-fdir="${h(key)}" title="${h(name)}"><div class="sb-dir"><span>${ic}</span></div><b>${h(name)}</b><small>${n} טעקעס</small></button>`;
-  const up = `<label class="sb-btn gold sb-up sb-bigup">⬆ ארויפלייגן טעקעס<input type="file" id="sb-up" multiple accept="image/*,application/pdf" hidden></label>`;
+  const folderTile = (key, ic, name, n) => `<button type="button" class="sb-ico sb-ico-dir" data-fdir="${h(key)}" title="${h(name)}"><div class="sb-dir"><span>${ic}</span></div><b>${h(name)}</b><small>${n} קבצים</small></button>`;
+  const up = `<label class="sb-btn gold sb-up sb-bigup">⬆ ארויפלייגן קבצים<input type="file" id="sb-up" multiple accept="image/*,application/pdf" hidden></label>`;
   if (!place) {
-    const loose = byName(files.filter((f) => inPlace('', f)));
+    // אלע מודעות, לויט די תיקיות: ערשט די תיקיות וואס מ'האט געמאכט, דערנאך די אירועים, צום סוף וואס איז נישט אין קיין תיקייה
+    const groups = [...sbFolders().map((x) => `f:${x.folder_id}`), ...events().map((e) => `ev:${e.event_id}`), '']
+      .map((k) => [k, byName(files.filter((f) => inPlace(k, f)))]).filter(([, l]) => l.length);
+    needThumbs(files, () => { if (V.main === 'ads' && V.ad === 'files' && !V.fold) draw(); });
+    const icOf = (k) => (!k ? '📂' : k.startsWith('ev:') ? '🎉' : '📁');
     return `<div class="sb-bar sb-xbar"><span class="sb-path">🗂 מאגר המודעות</span><span class="sb-sp"></span>
-        <button type="button" class="sb-btn" id="sb-dir-new">📁 נייע טעקע</button>${up}</div>
+        <button type="button" class="sb-btn" id="sb-dir-new">📁 נייע תיקייה</button>${up}</div>
       <div class="sb-explorer" data-drop="">
-        <h4 class="sb-xh">🎉 טעקעס פון די אירועים</h4>
+        <h4 class="sb-xh">🎉 תיקיות פון די אירועים</h4>
         <div class="sb-icons">${events().map((e) => folderTile(`ev:${e.event_id}`, '🎉', evName(e), files.filter((f) => inPlace(`ev:${e.event_id}`, f)).length)).join('') || '<p class="sb-empty">נאך קיין אירועים</p>'}</div>
-        <h4 class="sb-xh">📁 טעקעס וואס מ'האט געמאכט</h4>
+        <h4 class="sb-xh">📁 תיקיות וואס מ'האט געמאכט</h4>
         <div class="sb-icons">${sbFolders().map((x) => folderTile(`f:${x.folder_id}`, '📁', x.name, files.filter((f) => inPlace(`f:${x.folder_id}`, f)).length)).join('')}
-          <button type="button" class="sb-ico sb-ico-new" id="sb-dir-new2"><div class="sb-dir"><span>＋</span></div><b>נייע טעקע</b></button></div>
-        <h4 class="sb-xh">📂 נישט אין קיין טעקע</h4>
-        <div class="sb-icons">${loose.map(tile).join('') || '<p class="sb-empty sb-dropmsg">שלעפט אהער טעקעס פונעם קאמפיוטער, אדער דרוקט "⬆ ארויפלייגן טעקעס"</p>'}</div>
-        <p class="sb-muted sb-xtip">💡 מ'קען שלעפן א טעקע (מיטן מויז) אויף א טעקע־פאלדער כדי זי אריבערצוטראגן. בילדער אדער PDF — זיי ווערן אפגעהיטן אין דרייב, און מ'זעט זיי נאר דא.</p>
+          <button type="button" class="sb-ico sb-ico-new" id="sb-dir-new2"><div class="sb-dir"><span>＋</span></div><b>נייע תיקייה</b></button>
+          <div class="sb-dropmini">⬇<br>שלעפט אהער קבצים פונעם קאמפיוטער<br><small>אדער דרוקט "⬆ ארויפלייגן קבצים"</small></div></div>
+        <h3 class="sb-h3 sb-allh">🖼 אלע מודעות (${files.length})</h3>
+        ${groups.map(([k, l]) => `<h4 class="sb-xh sb-grp"><a href="#" data-fdir2="${h(k)}">${icOf(k)} ${h(placeName(k))}</a> <small>(${l.length})</small></h4>
+          <div class="sb-icons">${l.map(tile).join('')}</div>`).join('') || '<p class="sb-empty">נאך קיין מודעות</p>'}
+        <p class="sb-muted sb-xtip">💡 מ'קען שלעפן א קובץ (מיטן מויז) אויף א תיקייה כדי אים אריבערצוטראגן. בילדער אדער PDF — זיי ווערן אפגעהיטן אין דרייב, און מ'זעט זיי נאר דא.</p>
       </div>`;
   }
   const list = byName(files.filter((f) => inPlace(place, f)));
   const own = place.startsWith('f:') ? byId('SbFolders', place.slice(2)) : null;
   return `<div class="sb-bar sb-xbar"><button type="button" class="sb-btn" id="sb-dir-up">⬆ ארויף</button>
       <span class="sb-path"><a href="#" id="sb-dir-root">🗂 מאגר המודעות</a> › ${place.startsWith('ev:') ? '🎉' : '📁'} ${h(placeName(place))}</span><span class="sb-sp"></span>
-      ${own ? `<button type="button" class="sb-btn" id="sb-dir-ren">✏ נאמען</button>${list.length ? '' : '<button type="button" class="sb-btn danger" id="sb-dir-del">🗑 אויסמעקן די טעקע</button>'}` : ''}${up}</div>
+      ${own ? `<button type="button" class="sb-btn" id="sb-dir-ren">✏ נאמען</button>${list.length ? '' : '<button type="button" class="sb-btn danger" id="sb-dir-del">🗑 אויסמעקן די תיקייה</button>'}` : ''}${up}</div>
     <div class="sb-explorer" data-drop="${h(place)}">
-      <div class="sb-icons">${list.map(tile).join('') || '<div class="sb-dropzone">⬇<br>שלעפט אהער טעקעס פונעם קאמפיוטער<br><small>אדער דרוקט "⬆ ארויפלייגן טעקעס"</small></div>'}</div>
+      <div class="sb-icons">${list.map(tile).join('') || '<div class="sb-dropzone">⬇<br>שלעפט אהער קבצים פונעם קאמפיוטער<br><small>אדער דרוקט "⬆ ארויפלייגן קבצים"</small></div>'}</div>
     </div>`;
 }
 function wireFiles(main) {
   const place = V.fold || '';
   $('#sb-up', main).onchange = (x) => uploadFiles([...x.target.files], place);
   $$('[data-fdir]', main).forEach((b) => { b.onclick = () => { V.fold = b.dataset.fdir; draw(); }; });
+  $$('[data-fdir2]', main).forEach((b) => { b.onclick = (e) => { e.preventDefault(); V.fold = b.dataset.fdir2; draw(); }; });
   $$('[data-fopen]', main).forEach((b) => {
     b.onclick = () => openFile(b.dataset.fopen);
     b.ondragstart = (e) => { e.dataTransfer.setData('text/sb-file', b.dataset.fopen); e.dataTransfer.effectAllowed = 'move'; };
   });
   const newDir = () => {
-    const d = sbDialog(`<h3>📁 נייע טעקע</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" autofocus></label>
+    const d = sbDialog(`<h3>📁 נייע תיקייה</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" autofocus></label>
       <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn gold" id="sb-nd-ok">SAVE</button></div>`, 'sm');
     const ok = () => run(async () => {
       const name = $('#sb-nd-name', d).value.trim(); if (!name) return;
@@ -660,13 +667,13 @@ function wireFiles(main) {
   $('#sb-dir-root', main)?.addEventListener('click', (e) => { e.preventDefault(); V.fold = ''; draw(); });
   $('#sb-dir-ren', main)?.addEventListener('click', () => {
     const fo = byId('SbFolders', place.slice(2)); if (!fo) return;
-    const d = sbDialog(`<h3>✏ נאמען פון דער טעקע</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" value="${h(fo.name)}"></label>
+    const d = sbDialog(`<h3>✏ נאמען פון דער תיקייה</h3><label class="sb-dlg-f">נאמען <input id="sb-nd-name" value="${h(fo.name)}"></label>
       <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn gold" id="sb-nd-ok">SAVE</button></div>`, 'sm');
     $('#sb-nd-ok', d).onclick = () => run(async () => { await save('SbFolders', { ...fo, name: $('#sb-nd-name', d).value.trim() || fo.name }); d.close(); draw(); });
   });
   $('#sb-dir-del', main)?.addEventListener('click', () => run(async () => {
     const fo = byId('SbFolders', place.slice(2)); if (!fo) return;
-    if (!confirm(`אויסמעקן די טעקע "${fo.name}"?`)) return;
+    if (!confirm(`אויסמעקן די תיקייה "${fo.name}"?`)) return;
     await remove('SbFolders', fo); V.fold = ''; draw();
   }));
   // שלעפן: טעקעס פונעם קאמפיוטער → ארויפלייגן; א טעקע אויף א פאלדער → אריבערטראגן
@@ -701,7 +708,7 @@ function askPdfMode(name, n) {
     let ans = null;
     const d = sbDialog(`<h3>📄 ${h(name)}</h3><p class="sb-dlg-p">דער PDF האט <b>${n}</b> זייטן. ווי אזוי ארויפלייגן?</p>
       <div class="sb-choice">
-        <button type="button" class="sb-choice-b" data-m="one"><span>📘</span><b>קונטרס / איין טעקע</b><small>די גאנצע PDF ווי זי איז, מיט אלע ${n} זייטן</small></button>
+        <button type="button" class="sb-choice-b" data-m="one"><span>📘</span><b>קונטרס / איין קובץ</b><small>די גאנצע PDF ווי זי איז, מיט אלע ${n} זייטן</small></button>
         <button type="button" class="sb-choice-b" data-m="split"><span>🗞</span><b>יעדע זייט א באזונדערע מודעה</b><small>${n} באזונדערע מודעות, יעדע מיט אן אייגן בילדל</small></button>
       </div>`, 'sm');
     $$('[data-m]', d).forEach((b) => { b.onclick = () => { ans = b.dataset.m; d.close(); }; });
@@ -765,7 +772,7 @@ function openFile(id) {
       <aside class="sb-view-side">
         <label class="sb-dlg-f">נאמען <input data-vf="name" value="${h(f.name)}"></label>
         <label class="sb-dlg-f">סארט <select data-vf="kind">${[...new Set([...KINDS, 'קונטרס', f.kind].filter(Boolean))].map((k) => `<option${k === f.kind ? ' selected' : ''}>${h(k)}</option>`).join('')}</select></label>
-        <label class="sb-dlg-f">אין וועלכע טעקע <select id="sb-v-place">${allPlaces().map(([k, n]) => `<option value="${h(k)}"${k === placeOf(f) ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></label>
+        <label class="sb-dlg-f">אין וועלכע תיקייה <select id="sb-v-place">${allPlaces().map(([k, n]) => `<option value="${h(k)}"${k === placeOf(f) ? ' selected' : ''}>${h(n)}</option>`).join('')}</select></label>
         <label class="sb-dlg-f">הערה <textarea data-vf="note" rows="3">${h(f.note || '')}</textarea></label>
         ${isPdf(f) ? `<p class="sb-muted">PDF${f.pages ? ` · ${h(f.pages)} זייטן` : ''}</p>` : ''}
         <button type="button" class="sb-btn gold" id="sb-v-dl">⬇ ארונטערלאדן</button>
@@ -777,7 +784,7 @@ function openFile(id) {
       await fetchImages([String(f.drive).slice(4)]);
       const data = imageOf(f.drive);
       const box = $('#sb-vp', d);
-      if (!data) { box.innerHTML = '<p class="sb-empty">די טעקע איז נישט געפונען</p>'; return; }
+      if (!data) { box.innerHTML = '<p class="sb-empty">דער קובץ איז נישט געפונען</p>'; return; }
       if (isPdf(f)) { const { showPdfIn } = await import('./pdfview.js'); viewer = await showPdfIn(box, dataToBytes(data)); } else box.innerHTML = `<img src="${data}" alt="">`;
     } catch (e) { $('#sb-vp', d).innerHTML = `<p class="sb-empty">${h(ui.friendlyError(e))}</p>`; }
   })();
@@ -796,7 +803,7 @@ function openFile(id) {
 // ---------- צייטונגען און שילדן: קארטלעך מיט א בילד ----------
 const PRESS_COLS = [['paper', 'צייטונג'], ['date', 'דאטום', 'date'], ['size', 'גרייס', 'text', 'sm'], ['file_id', 'מודעה', 'file'], ['price', 'פרייז', 'text', 'sm'],
   ['status', 'סטאטוס', PRESS_ST], ['contact', 'קאנטאקט אין דער צייטונג'], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']];
-const SIGN_COLS = [['what', 'וועלכער שילד'], ['file_id', 'טעקע', 'file'], ['size', 'גרייס', 'text', 'sm'], ['qty', 'וויפיל', 'text', 'sm'], ['place', 'וואו אויפהענגען'],
+const SIGN_COLS = [['what', 'וועלכער שילד'], ['file_id', 'קובץ', 'file'], ['size', 'גרייס', 'text', 'sm'], ['qty', 'וויפיל', 'text', 'sm'], ['place', 'וואו אויפהענגען'],
   ['printer', 'ווער דרוקט', 'vendor'], ['hanger', 'ווער הענגט אויף', 'askan'], ['status', 'סטאטוס', SIGN_ST], ['event_id', 'אירוע', 'event'], ['note', 'הערה', 'area']];
 const stClass = (st, list) => (!st ? 's0' : st === list[list.length - 1] ? 's3' : list.indexOf(st) >= 1 ? 's2' : 's1');
 function rowCardsHtml(tab) {
@@ -832,10 +839,10 @@ function openRow(tab, id, cols) {
   if (!r) return;
   const f = byId('SbFiles', r.file_id);
   const d = sbDialog(`<div class="sb-view">
-      <div class="sb-view-pic sm" id="sb-rp">${f && thumbOf(f) ? `<img src="${thumbOf(f)}" alt="">` : `<p class="sb-empty">${tab === 'SbPress' ? '📰' : '🪧'}<br>נאך קיין טעקע</p>`}</div>
+      <div class="sb-view-pic sm" id="sb-rp">${f && thumbOf(f) ? `<img src="${thumbOf(f)}" alt="">` : `<p class="sb-empty">${tab === 'SbPress' ? '📰' : '🪧'}<br>נאך קיין קובץ</p>`}</div>
       <aside class="sb-view-side sb-edit">
         ${cols.map((c) => `<label class="sb-dlg-f">${h(c[1])} ${cellHtml(tab, r, c)}</label>`).join('')}
-        <label class="sb-btn sb-up">⬆ ארויפלייגן א טעקע פאר דעם<input type="file" id="sb-r-up" accept="image/*,application/pdf" hidden></label>
+        <label class="sb-btn sb-up">⬆ ארויפלייגן א קובץ פאר דעם<input type="file" id="sb-r-up" accept="image/*,application/pdf" hidden></label>
         <button type="button" class="sb-btn danger" id="sb-r-del">🗑 אויסמעקן</button>
       </aside></div>`, 'wide');
   wireEditTable(d, tab);
@@ -1284,7 +1291,7 @@ function folderCount(k) {
   if (k === 'lists') return `${sbLists().length + 1} ליסטעס`;
   if (k === 'events') return `${events().length} אירועים`;
   if (k === 'board') return `${events().length} טעג`;
-  if (k === 'ads') return `${(D.SbFiles || []).length} טעקעס`;
+  if (k === 'ads') return `${(D.SbFiles || []).length} קבצים`;
   if (k === 'tasks') { const n = (D.SbTasks || []).filter((t) => t.status !== 'פארטיג').length; return n ? `${n} אפענע` : 'קיין אפענע'; }
   if (k === 'askanim') return `${askanim().length} עסקנים`;
   if (k === 'transport') return `${(D.SbRiders || []).length} פאסאזשירן · ${(D.SbDrivers || []).length} שאפערס`;
@@ -1336,7 +1343,7 @@ function draw() {
   const body = V.main === 'lists' ? listsHtml() : V.main === 'events' ? eventsHtml() : V.main === 'board' ? boardHtml() : V.main === 'ads' ? adsHtml()
     : V.main === 'tasks' ? tasksHtml() : V.main === 'askanim' ? askanimHtml() : V.main === 'transport' ? transportHtml() : V.main === 'ashal' ? ashalHtml() : V.main === 'rebbes' ? rebbesHtml() : vendorsHtml();
   main.innerHTML = `<div class="sb-page">${headHtml()}
-    <div class="sb-crumb"><button type="button" class="sb-btn gold" id="sb-folders">→ צוריק צו די טעקעס</button><h2><span>${cur[1]}</span> ${h(cur[2])}</h2></div>
+    <div class="sb-crumb"><button type="button" class="sb-btn gold" id="sb-folders">→ צוריק צו די תיקיות</button><h2><span>${cur[1]}</span> ${h(cur[2])}</h2></div>
     <div class="sb-body">${body}</div></div>`;
   $('#sb-home', main).onclick = () => ui.showView('lobby');
   $('#sb-reload', main).onclick = () => run(async () => { loaded = false; await ensure(); draw(); ui.toast('✓'); });
@@ -1537,6 +1544,10 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-dir::before{content:'';position:absolute;top:-11px;right:0;width:46%;height:12px;border-radius:7px 7px 0 0;background:#f0d58a;box-shadow:0 0 0 1.5px #8a6a1f;clip-path:inset(-3px -3px 0 -3px)}
 .sb-dir span{font-size:34px}
 .sb-ico-new .sb-dir{background:#fffdf7;box-shadow:0 0 0 1.5px #c9b27a;border:0}.sb-ico-new .sb-dir::before{background:#fffdf7}.sb-ico-new .sb-dir span{color:#9a7322}
+.sb-dropmini{border:2px dashed #c9b27a;border-radius:12px;padding:14px 8px;text-align:center;color:#7a6f58;font-size:14px;line-height:1.5;display:flex;flex-direction:column;justify-content:center;min-height:120px;grid-column:span 2}
+.sb-dropmini small{font-size:12px}
+.sb-allh{margin-top:26px}
+.sb-grp a{color:var(--navy);text-decoration:none}.sb-grp a:hover{text-decoration:underline}.sb-grp small{font-weight:400;color:#7a6f58}
 .sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
 .sb-dropzone small{font-size:14px}
 /* קארטלעך (צייטונגען, שילדן) */
