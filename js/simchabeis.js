@@ -972,7 +972,7 @@ const sumCard = (title, t) => `<div class="sb-msum"><b>${h(title)}</b>
   <div class="sb-msum-row"><span>👨 מענער <em>${t[0]}</em></span><span>👦 אינגלעך <em>${t[2]}</em></span><span class="sb-msum-tot">צד הגברים <em>${t[0] + t[2]}</em></span></div>
   <div class="sb-msum-row"><span>👩 פרויען <em>${t[1]}</em></span><span>👧 מיידלעך <em>${t[3]}</em></span><span class="sb-msum-tot">צד הנשים <em>${t[1] + t[3]}</em></span></div>
   <div class="sb-msum-row sb-msum-all"><span>מבוגרים <em>${t[0] + t[1]}</em></span><span>קינדער <em>${t[2] + t[3]}</em></span><span>אלע <em>${t.reduce((a, b) => a + b, 0)}</em></span></div></div>`;
-const HOST_COLS = [['name', 'בעל הבית', 'who'], ['address', 'אדרעס'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['beds', 'בעטן', 'text', 'sm'], ['nights', 'פריי אויף וועלכע נעכט'], ['note', 'הערה', 'area']];
+const HOST_COLS = [['name', 'בעל אכסניא', 'who'], ['address', 'אדרעס'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['beds', 'בעטן', 'text', 'sm'], ['nights', 'פריי אויף וועלכע נעכט'], ['note', 'הערה', 'area']];
 const setting = (k) => (D.SbSettings || []).find((s) => s.key === k);
 async function setSetting(k, value) { const s = setting(k); await save('SbSettings', { ...(s || { key: k }), value }); }
 function ashalHtml() {
@@ -980,10 +980,10 @@ function ashalHtml() {
   const head = `<div class="sb-bar sb-evlists"><b>🤝 אחראים אויף אש"ל:</b>
       ${resp.map((id) => `<span class="sb-chip on">${h(askanName(id))} <button type="button" class="sb-x" data-resx="${h(id)}" title="ארויסנעמען">✕</button></span>`).join('') || '<span class="sb-muted">נאך קיינער</span>'}
       <select id="sb-res-add">${askanOptions('', '➕ צולייגן אן עסקן…')}</select><span class="sb-sp"></span>
-      ${V.ash === 'hosts' ? '<button type="button" class="sb-btn gold" id="sb-ash-back">→ צוריק צו סעודות און לינה</button>' : `<button type="button" class="sb-btn gold" id="sb-ash-hosts">🏠 בעלי בתים (${(D.SbHosts || []).length})</button>`}</div>`;
+      ${V.ash === 'hosts' ? '<button type="button" class="sb-btn gold" id="sb-ash-back">→ צוריק צו סעודות און לינה</button>' : `<button type="button" class="sb-btn gold" id="sb-ash-hosts">🏠 בעלי אכסניא (${(D.SbHosts || []).length})</button>`}</div>`;
   if (V.ash === 'hosts') {
     const list = hosts().filter((x) => qMatch(x, V.q, ['address', 'phone', 'phone2', 'nights', 'note']));
-    return `${head}<h3 class="sb-h3">🏠 בעלי בתים</h3>${addWhoBar('SbHosts', 'א בעל הבית')}
+    return `${head}<h3 class="sb-h3">🏠 בעלי אכסניא</h3>${addWhoBar('SbHosts', 'א בעל אכסניא')}
       <div class="sb-bar sb-filters">${searchBar('זוכן…')}<span class="sb-count">${list.length}</span><span class="sb-sp"></span>
         <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
       ${editTable('SbHosts', list, HOST_COLS, { extra: (x) => { const n = hostLoad(x); const full = x.beds && n >= Number(x.beds); return `<button type="button" class="sb-btn sb-prog ${full ? 'full' : ''}" data-hshow="${h(x.host_id)}" title="די געסט ביי אים">👥 ${n}${x.beds ? `/${h(x.beds)}` : ''}</button>`; } })}`;
@@ -1030,7 +1030,7 @@ function wireAshal(main) {
     await save('SbAshGuests', { ...g, lodge: g.lodge ? '' : '1', period: g.period || PERIODS[0] }); draw();
   }); });
   wireSearch(main);
-  if (V.ash === 'hosts') { wireAddWho(main, 'SbHosts'); wireEditTable(main, 'SbHosts', { title: 'אש"ל – בעלי בתים' }); return; }
+  if (V.ash === 'hosts') { wireAddWho(main, 'SbHosts'); wireEditTable(main, 'SbHosts', { title: 'אש"ל – בעלי אכסניא' }); return; }
   wireAddWho(main, 'SbAshGuests', { ...ASH_BASE }, 'meal');
   wireAddWho(main, 'SbAshGuests', { ...ASH_BASE, lodge: '1', period: PERIODS[0], ...(V.f.caller && V.f.caller !== '-' ? { host_id: V.f.caller } : {}) }, 'lodge');
   wireEditTable(main, 'SbAshGuests');
