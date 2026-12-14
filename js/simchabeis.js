@@ -901,11 +901,11 @@ function wireWho(main, tab) {
   }; });
 }
 /** א שורה אויבן: צולייגן פון די כרטיסן, אדער מיט א נאמען פריי */
-const addWhoBar = (tab, label) => `<div class="sb-bar sb-addbar">➕ ${h(label)} פון די כרטיסן: ${pickerHtml(`sb-aw-${tab}`)}
-  <span class="sb-muted">אדער</span><button type="button" class="sb-btn" id="sb-aw-free-${tab}">✍ מיט א נאמען (נישט אין די כרטיסן)</button></div>`;
-function wireAddWho(main, tab, base = {}) {
-  wirePicker(`sb-aw-${tab}`, (c) => run(async () => { await save(tab, { ...base, ...fromCard(tab, {}, c) }); draw(); }));
-  $(`#sb-aw-free-${tab}`, main)?.addEventListener('click', () => run(async () => { await save(tab, { ...base, name: '' }); draw(); setTimeout(() => { $$('[data-tf="name"]').find((x) => !x.value)?.focus(); }, 50); }));
+const addWhoBar = (tab, label, key = tab) => `<div class="sb-bar sb-addbar">➕ ${h(label)} פון די כרטיסן: ${pickerHtml(`sb-aw-${key}`)}
+  <span class="sb-muted">אדער</span><button type="button" class="sb-btn" id="sb-aw-free-${key}">✍ מיט א נאמען (נישט אין די כרטיסן)</button></div>`;
+function wireAddWho(main, tab, base = {}, key = tab) {
+  wirePicker(`sb-aw-${key}`, (c) => run(async () => { await save(tab, { ...base, ...fromCard(tab, {}, c) }); draw(); }));
+  $(`#sb-aw-free-${key}`, main)?.addEventListener('click', () => run(async () => { await save(tab, { ...base, name: '' }); draw(); setTimeout(() => { $$('[data-tf="name"]').find((x) => !x.value)?.focus(); }, 50); }));
 }
 const qMatch = (r, q, keys) => { const s = String(q || '').trim().toLowerCase(); if (!s) return true; return [whoName(r), ...keys.map((k) => r[k])].join(' ').toLowerCase().includes(s) || (digits(s).length >= 4 && keys.some((k) => digits(r[k]).includes(digits(s)))); };
 const searchBar = (ph) => `<input type="search" id="sb-q" placeholder="${h(ph)}" value="${h(V.q)}">`;
@@ -951,10 +951,27 @@ function wireTransport(main) {
 // ---------- אש"ל ----------
 const hosts = () => [...(D.SbHosts || [])].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
 const guestsOfHost = (x) => (D.SbAshGuests || []).filter((g) => String(g.host_id) === String(x.host_id));
-const peopleOf = (g) => Number(String(g.people || '').replace(/[^\d.]/g, '')) || 1;
+const num = (v) => Number(String(v || '').replace(/[^\d.]/g, '')) || 0;
+const fourOf = (g) => [num(g.men), num(g.women), num(g.boys), num(g.girls)];
+const peopleOf = (g) => { const t = fourOf(g).reduce((a, b) => a + b, 0); return t || num(g.people) || 1; };
 const hostLoad = (x) => guestsOfHost(x).reduce((s, g) => s + peopleOf(g), 0);
 const hostLabel = (x) => (x ? `${whoName(x) || '—'}${x.address ? ` – ${x.address}` : ''} (${hostLoad(x)}${x.beds ? `/${x.beds}` : ''})` : '');
-const ASH_COLS = [['name', 'גאסט', 'who'], ['phone', 'טעלעפאן'], ['from', 'פון וואו'], ['people', 'נפשות', 'text', 'sm'], ['nights', 'נעכט', 'text', 'sm'], ['meals', 'סעודות'], ['arrive', 'קומט אן', 'date'], ['depart', 'פארט אוועק', 'date'], ['host_id', 'ביי וועמען', 'host'], ['note', 'הערה', 'area']];
+const MEALS = ['ביידע סעודות', 'נאר ליל שבת קודש', 'נאר שבת קודש ביום'];
+const PERIODS = ['שבת שבע ברכות', 'לויט די דאטעס אין דער הערה'];
+const FOUR = [['men', 'מענער', 'text', 'sm'], ['women', 'פרויען', 'text', 'sm'], ['boys', 'אינגלעך', 'text', 'sm'], ['girls', 'מיידלעך', 'text', 'sm']];
+const MEAL_COLS = [['name', 'נאמען', 'who'], ['phone', 'טעלעפאן'], ...FOUR, ['meal', 'סעודה', MEALS], ['note', 'הערה', 'area']];
+const LODGE_COLS = [['name', 'גאסט', 'who'], ['phone', 'טעלעפאן'], ['period', 'ווען', PERIODS], ['host_id', 'ביי וועמען', 'host'], ...FOUR, ['meal', 'סעודה', MEALS], ['note', 'הערה', 'area']];
+const ASH_BASE = { meal: MEALS[0] };
+const atMeal = (g, which) => { const m = g.meal || MEALS[0]; return m === MEALS[0] || m === which; };
+function mealSum(list, which) {
+  const t = [0, 0, 0, 0];
+  list.filter((g) => atMeal(g, which)).forEach((g) => fourOf(g).forEach((n, i) => { t[i] += n; }));
+  return t;
+}
+const sumCard = (title, t) => `<div class="sb-msum"><b>${h(title)}</b>
+  <div class="sb-msum-row"><span>👨 מענער <em>${t[0]}</em></span><span>👦 אינגלעך <em>${t[2]}</em></span><span class="sb-msum-tot">צד הגברים <em>${t[0] + t[2]}</em></span></div>
+  <div class="sb-msum-row"><span>👩 פרויען <em>${t[1]}</em></span><span>👧 מיידלעך <em>${t[3]}</em></span><span class="sb-msum-tot">צד הנשים <em>${t[1] + t[3]}</em></span></div>
+  <div class="sb-msum-row sb-msum-all"><span>מבוגרים <em>${t[0] + t[1]}</em></span><span>קינדער <em>${t[2] + t[3]}</em></span><span>אלע <em>${t.reduce((a, b) => a + b, 0)}</em></span></div></div>`;
 const HOST_COLS = [['name', 'בעל הבית', 'who'], ['address', 'אדרעס'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['beds', 'בעטן', 'text', 'sm'], ['nights', 'פריי אויף וועלכע נעכט'], ['note', 'הערה', 'area']];
 const setting = (k) => (D.SbSettings || []).find((s) => s.key === k);
 async function setSetting(k, value) { const s = setting(k); await save('SbSettings', { ...(s || { key: k }), value }); }
@@ -962,37 +979,77 @@ function ashalHtml() {
   const resp = splitIds(setting('ashal_askanim')?.value);
   const head = `<div class="sb-bar sb-evlists"><b>🤝 אחראים אויף אש"ל:</b>
       ${resp.map((id) => `<span class="sb-chip on">${h(askanName(id))} <button type="button" class="sb-x" data-resx="${h(id)}" title="ארויסנעמען">✕</button></span>`).join('') || '<span class="sb-muted">נאך קיינער</span>'}
-      <select id="sb-res-add">${askanOptions('', '➕ צולייגן אן עסקן…')}</select></div>`;
-  const sub = [['guests', `🧳 געסט (${(D.SbAshGuests || []).length})`], ['hosts', `🏠 בעלי בתים (${(D.SbHosts || []).length})`]];
-  const nav = `<nav class="sb-sub">${sub.map(([k, l]) => `<button type="button" data-ash="${k}" class="${V.ash === k ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+      <select id="sb-res-add">${askanOptions('', '➕ צולייגן אן עסקן…')}</select><span class="sb-sp"></span>
+      ${V.ash === 'hosts' ? '<button type="button" class="sb-btn gold" id="sb-ash-back">→ צוריק צו סעודות און לינה</button>' : `<button type="button" class="sb-btn gold" id="sb-ash-hosts">🏠 בעלי בתים (${(D.SbHosts || []).length})</button>`}</div>`;
   if (V.ash === 'hosts') {
     const list = hosts().filter((x) => qMatch(x, V.q, ['address', 'phone', 'phone2', 'nights', 'note']));
-    return `${head}${nav}${addWhoBar('SbHosts', 'א בעל הבית')}
+    return `${head}<h3 class="sb-h3">🏠 בעלי בתים</h3>${addWhoBar('SbHosts', 'א בעל הבית')}
       <div class="sb-bar sb-filters">${searchBar('זוכן…')}<span class="sb-count">${list.length}</span><span class="sb-sp"></span>
         <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
       ${editTable('SbHosts', list, HOST_COLS, { extra: (x) => { const n = hostLoad(x); const full = x.beds && n >= Number(x.beds); return `<button type="button" class="sb-btn sb-prog ${full ? 'full' : ''}" data-hshow="${h(x.host_id)}" title="די געסט ביי אים">👥 ${n}${x.beds ? `/${h(x.beds)}` : ''}</button>`; } })}`;
   }
-  const { f } = V;
-  const list = [...(D.SbAshGuests || [])].filter((g) => (!f.caller || (f.caller === '-' ? !g.host_id : String(g.host_id) === f.caller)) && qMatch(g, V.q, ['phone', 'from', 'meals', 'note']))
-    .sort((a, b) => String(a.arrive || '9').localeCompare(String(b.arrive || '9')) || whoName(a).localeCompare(whoName(b), 'he'));
-  const ppl = list.reduce((s, g) => s + peopleOf(g), 0);
-  return `${head}${nav}${addWhoBar('SbAshGuests', 'א גאסט')}
-    <div class="sb-bar sb-filters">${searchBar('זוכן…')}
-      <label>ביי וועמען <select id="sb-fh"><option value="">אלע</option><option value="-"${f.caller === '-' ? ' selected' : ''}>⚠ נאך נישט איינגעטיילט</option>${hosts().map((x) => `<option value="${h(x.host_id)}"${f.caller === String(x.host_id) ? ' selected' : ''}>${h(hostLabel(x))}</option>`).join('')}</select></label>
-      <span class="sb-count">${list.length} · ${ppl} נפשות</span><span class="sb-sp"></span>
-      <button type="button" class="sb-btn" id="sb-t-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-t-xl">⬇ עקסעל</button></div>
-    ${editTable('SbAshGuests', list, ASH_COLS)}`;
+  const all = [...(D.SbAshGuests || [])];
+  const byNm = (a, b) => whoName(a).localeCompare(whoName(b), 'he');
+  const meals = all.filter((g) => qMatch(g, V.q, ['phone', 'note'])).sort((a, b) => (a.lodge ? 1 : 0) - (b.lodge ? 1 : 0) || byNm(a, b));
+  const hf = V.f.caller;
+  const lodge = all.filter((g) => g.lodge && (!hf || (hf === '-' ? !g.host_id : String(g.host_id) === hf)) && qMatch(g, V.q, ['phone', 'note'])).sort(byNm);
+  const lodgeAll = all.filter((g) => g.lodge);
+  const lodgePpl = lodgeAll.reduce((s2, g) => s2 + peopleOf(g), 0);
+  const mealCols = [['lodge', '', 'lodgemark'], ...MEAL_COLS];
+  return `${head}
+    <div class="sb-bar sb-filters">${searchBar('זוכן א נאמען / טעלעפאן…')}<span class="sb-sp"></span></div>
+    <div class="sb-ash2">
+      <section class="sb-ashcol">
+        <h3 class="sb-h3">🍽 סעודות <small>(${meals.length})</small></h3>
+        <div class="sb-msums">${sumCard('סעודת ליל שבת קודש', mealSum(all, MEALS[1]))}${sumCard('סעודת שבת קודש ביום', mealSum(all, MEALS[2]))}</div>
+        <p class="sb-muted">🛏 = קומט אויך שלאפן — ווערט אריינגערעכנט אויטאמאטיש פון דער לינה.</p>
+        ${addWhoBar('SbAshGuests', 'צו די סעודות', 'meal')}
+        <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-m-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-m-xl">⬇ עקסעל</button></div>
+        ${editTable('SbAshGuests', meals, mealCols)}
+      </section>
+      <section class="sb-ashcol">
+        <h3 class="sb-h3">🛏 לינה <small>(${lodgeAll.length} · ${lodgePpl} נפשות)</small></h3>
+        ${hf ? `<div class="sb-bar"><span class="sb-chip on">${hf === '-' ? '⚠ נאך נישט איינגעטיילט' : `ביי ${h(hostLabel(byId('SbHosts', hf)))}`} <button type="button" class="sb-x" id="sb-hf-x" title="אלע">✕</button></span></div>` : ''}
+        ${addWhoBar('SbAshGuests', 'צו דער לינה', 'lodge')}
+        <div class="sb-bar"><label>ביי וועמען <select id="sb-fh"><option value="">אלע</option><option value="-"${hf === '-' ? ' selected' : ''}>⚠ נאך נישט איינגעטיילט</option>${hosts().map((x) => `<option value="${h(x.host_id)}"${hf === String(x.host_id) ? ' selected' : ''}>${h(hostLabel(x))}</option>`).join('')}</select></label>
+          <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-l-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-l-xl">⬇ עקסעל</button></div>
+        ${editTable('SbAshGuests', lodge, LODGE_COLS)}
+      </section>
+    </div>`;
 }
 function wireAshal(main) {
-  $$('[data-ash]', main).forEach((b) => { b.onclick = () => { V.ash = b.dataset.ash; V.q = ''; V.f.caller = ''; draw(); }; });
   $('#sb-res-add', main).onchange = (x) => run(async () => { if (!x.target.value) return; await setSetting('ashal_askanim', [...new Set([...splitIds(setting('ashal_askanim')?.value), x.target.value])].join(',')); draw(); });
   $$('[data-resx]', main).forEach((b) => { b.onclick = () => run(async () => { await setSetting('ashal_askanim', splitIds(setting('ashal_askanim')?.value).filter((y) => y !== b.dataset.resx).join(',')); draw(); }); });
+  $('#sb-ash-hosts', main)?.addEventListener('click', () => { V.ash = 'hosts'; V.q = ''; draw(); });
+  $('#sb-ash-back', main)?.addEventListener('click', () => { V.ash = 'guests'; V.q = ''; draw(); });
   $('#sb-fh', main)?.addEventListener('change', (x) => { V.f.caller = x.target.value; draw(); });
+  $('#sb-hf-x', main)?.addEventListener('click', () => { V.f.caller = ''; draw(); });
   $$('[data-hshow]', main).forEach((b) => { b.onclick = () => { V.ash = 'guests'; V.f.caller = b.dataset.hshow; V.q = ''; draw(); }; });
+  $$('[data-lodgeon]', main).forEach((b) => { b.onclick = () => run(async () => {
+    const g = byId('SbAshGuests', b.dataset.lodgeon); if (!g) return;
+    await save('SbAshGuests', { ...g, lodge: g.lodge ? '' : '1', period: g.period || PERIODS[0] }); draw();
+  }); });
   wireSearch(main);
-  const tab = V.ash === 'hosts' ? 'SbHosts' : 'SbAshGuests';
-  wireAddWho(main, tab, tab === 'SbAshGuests' && V.f.caller && V.f.caller !== '-' ? { host_id: V.f.caller } : {});
-  wireEditTable(main, tab, { title: tab === 'SbHosts' ? 'אש"ל – בעלי בתים' : `אש"ל – געסט${V.f.caller && V.f.caller !== '-' ? ` ביי ${hostLabel(byId('SbHosts', V.f.caller))}` : ''}` });
+  if (V.ash === 'hosts') { wireAddWho(main, 'SbHosts'); wireEditTable(main, 'SbHosts', { title: 'אש"ל – בעלי בתים' }); return; }
+  wireAddWho(main, 'SbAshGuests', { ...ASH_BASE }, 'meal');
+  wireAddWho(main, 'SbAshGuests', { ...ASH_BASE, lodge: '1', period: PERIODS[0], ...(V.f.caller && V.f.caller !== '-' ? { host_id: V.f.caller } : {}) }, 'lodge');
+  wireEditTable(main, 'SbAshGuests');
+  const all = D.SbAshGuests || [];
+  const dump = (title, cols, list, sums) => {
+    const rows = list.map((r) => rowPlain(r, cols));
+    return { title, labels: cols.map(([, l]) => l), rows, sums };
+  };
+  const mealList = () => [...all].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+  const lodgeList = () => all.filter((g) => g.lodge).sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+  const MC = [...MEAL_COLS, ['lodge', 'לינה', 'lodgemark']];
+  $('#sb-m-xl', main).onclick = () => { const d = dump('', MC, mealList()); downloadXlsx('אשל-סעודות', d.labels, d.rows); };
+  $('#sb-l-xl', main).onclick = () => { const d = dump('', LODGE_COLS, lodgeList()); downloadXlsx('אשל-לינה', d.labels, d.rows); };
+  $('#sb-m-pr', main).onclick = () => {
+    const n = mealSum(all, MEALS[1]); const d = mealSum(all, MEALS[2]);
+    const line = (t, a) => `${t}: מענער ${a[0]} · פרויען ${a[1]} · אינגלעך ${a[2]} · מיידלעך ${a[3]}`;
+    printTable(`אש"ל – סעודות  |  ${line('ליל שב"ק', n)}  |  ${line('שב"ק ביום', d)}`, MC.map(([, l]) => l), mealList().map((r) => rowPlain(r, MC)));
+  };
+  $('#sb-l-pr', main).onclick = () => printTable('אש"ל – לינה', LODGE_COLS.map(([, l]) => l), lodgeList().map((r) => rowPlain(r, LODGE_COLS)));
 }
 
 // ---------- הזמנת אדמו"רים ----------
@@ -1046,6 +1103,7 @@ function cellHtml(tab, r, [k, , type, cls]) {
   const a = `data-tf="${k}" data-id="${h(r[TABS[tab]])}"`;
   if (Array.isArray(type)) return `<select ${a}><option value=""></option>${type.map((o) => `<option${o === v ? ' selected' : ''}>${h(o)}</option>`).join('')}</select>`;
   if (type === 'who') return whoCell(tab, r);
+  if (type === 'lodgemark') return `<button type="button" class="sb-lodge ${r.lodge ? 'on' : ''}" data-lodgeon="${h(r[TABS[tab]])}" title="${r.lodge ? 'שלאפט אויך — דרוקט אויסצונעמען פון דער לינה' : 'דרוקט צולייגן אויך צו דער לינה'}">🛏</button>`;
   if (type === 'askan') return `<select ${a}>${askanOptions(v)}</select>`;
   if (type === 'event') return `<select ${a}>${evOptions(v, '—')}</select>`;
   if (type === 'file') return `<select ${a}>${fileOptions(v)}</select>`;
@@ -1086,7 +1144,7 @@ function wireEditTable(main, tab, { base = {}, title = '' } = {}) {
   const pr = $('#sb-t-pr', main);
   if (pr) pr.onclick = () => { const cols = TBL[tab]; printTable(title || tab.replace(/^Sb/, ''), cols.map(([, l]) => l), (TBLL[tab] || D[tab] || []).map((r) => rowPlain(r, cols))); };
 }
-const rowPlain = (r, cols) => cols.map(([k, , type]) => (type === 'who' ? whoName(r) : type === 'driver' ? driverLabel(byId('SbDrivers', r[k])) : type === 'host' ? hostLabel(byId('SbHosts', r[k])) : type === 'date' ? gDate(r[k]) || r[k] || '' : plain(r[k], type)));
+const rowPlain = (r, cols) => cols.map(([k, , type]) => (type === 'lodgemark' ? (r.lodge ? 'שלאפט' : '') : type === 'who' ? whoName(r) : type === 'driver' ? driverLabel(byId('SbDrivers', r[k])) : type === 'host' ? hostLabel(byId('SbHosts', r[k])) : type === 'date' ? gDate(r[k]) || r[k] || '' : plain(r[k], type)));
 const plain = (v, type) => (type === 'askan' ? askanName(v) : type === 'event' ? evName(byId('SbEvents', v)) : type === 'file' ? (byId('SbFiles', v)?.name || '') : type === 'vendor' ? (byId('SbVendors', v)?.name || '') : type === 'sblist' ? listName(v) : v ?? '');
 
 // ---------- עסקנים ----------
@@ -1295,7 +1353,7 @@ function folderCount(k) {
   if (k === 'tasks') { const n = (D.SbTasks || []).filter((t) => t.status !== 'פארטיג').length; return n ? `${n} אפענע` : 'קיין אפענע'; }
   if (k === 'askanim') return `${askanim().length} עסקנים`;
   if (k === 'transport') return `${(D.SbRiders || []).length} פאסאזשירן · ${(D.SbDrivers || []).length} שאפערס`;
-  if (k === 'ashal') return `${(D.SbAshGuests || []).length} געסט · ${(D.SbHosts || []).length} בעלי בתים`;
+  if (k === 'ashal') { const g = D.SbAshGuests || []; return `${g.length} צו די סעודות · ${g.filter((x) => x.lodge).length} שלאפן`; }
   if (k === 'rebbes') return `${(D.SbRebbes || []).length} אויף דער ליסטע`;
   return `${(D.SbVendors || []).length} ספקים`;
 }
@@ -1548,6 +1606,17 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-dropmini small{font-size:12px}
 .sb-allh{margin-top:26px}
 .sb-grp a{color:var(--navy);text-decoration:none}.sb-grp a:hover{text-decoration:underline}.sb-grp small{font-weight:400;color:#7a6f58}
+.sb-ash2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (max-width:1300px){.sb-ash2{grid-template-columns:1fr}}
+.sb-ashcol{background:#fffdf7;border:1.5px solid var(--gold);border-radius:12px;padding:10px;min-width:0}
+.sb-ashcol .sb-h3 small{font-weight:400;font-size:14px;color:#7a6f58}
+.sb-msums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.sb-msum{background:var(--navy);color:#f2d98c;border-radius:10px;padding:8px 10px;font-size:13px}
+.sb-msum>b{display:block;font-size:15px;margin-bottom:4px;color:#fff}
+.sb-msum-row{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0}.sb-msum-row em{font-style:normal;font-weight:700;color:#fff;font-size:16px}
+.sb-msum-tot{margin-inline-start:auto;opacity:.9}.sb-msum-all{border-top:1px solid #f2d98c55;padding-top:3px}
+.sb-lodge{border:1px dashed #c9b27a;background:transparent;border-radius:6px;cursor:pointer;opacity:.35;font-size:15px;padding:1px 4px}
+.sb-lodge.on{opacity:1;background:#f6dc8f;border-style:solid}
 .sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
 .sb-dropzone small{font-size:14px}
 /* קארטלעך (צייטונגען, שילדן) */
