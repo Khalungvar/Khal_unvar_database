@@ -1005,7 +1005,7 @@ function ashalHtml() {
         <p class="sb-muted">🛏 = קומט אויך שלאפן — ווערט אריינגערעכנט אויטאמאטיש פון דער לינה.</p>
         ${addWhoBar('SbAshGuests', 'צו די סעודות', 'meal')}
         <div class="sb-bar"><span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-m-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-m-xl">⬇ עקסעל</button></div>
-        ${editTable('SbAshGuests', meals, mealCols)}
+        ${cardRows('SbAshGuests', meals, [[['lodge', '', 'lodgemark'], ['name', 'נאמען', 'who'], ['phone', 'טעלעפאן'], ['meal', 'סעודה', MEALS]], FOUR, [['note', 'הערה', 'area']]])}
       </section>
       <section class="sb-ashcol">
         <h3 class="sb-h3">🛏 לינה <small>(${lodgeAll.length} · ${lodgePpl} נפשות)</small></h3>
@@ -1013,7 +1013,7 @@ function ashalHtml() {
         ${addWhoBar('SbAshGuests', 'צו דער לינה', 'lodge')}
         <div class="sb-bar"><label>ביי וועמען <select id="sb-fh"><option value="">אלע</option><option value="-"${hf === '-' ? ' selected' : ''}>⚠ נאך נישט איינגעטיילט</option>${hosts().map((x) => `<option value="${h(x.host_id)}"${hf === String(x.host_id) ? ' selected' : ''}>${h(hostLabel(x))}</option>`).join('')}</select></label>
           <span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-l-pr">🖨 דרוקן</button><button type="button" class="sb-btn" id="sb-l-xl">⬇ עקסעל</button></div>
-        ${editTable('SbAshGuests', lodge, LODGE_COLS)}
+        ${cardRows('SbAshGuests', lodge, [[['name', 'גאסט', 'who'], ['phone', 'טעלעפאן'], ['period', 'ווען', PERIODS], ['host_id', 'ביי וועמען', 'host']], [...FOUR, ['meal', 'סעודה', MEALS]], [['note', 'הערה', 'area']]])}
       </section>
     </div>`;
 }
@@ -1113,6 +1113,14 @@ function cellHtml(tab, r, [k, , type, cls]) {
   if (type === 'sblist') return `<select ${a}><option value="">—</option>${listOptions().map(([k2, n]) => `<option value="${h(k2)}"${k2 === v ? ' selected' : ''}>${h(n)}</option>`).join('')}</select>`;
   if (type === 'area') return `<textarea ${a} rows="1">${h(v)}</textarea>`;
   return `<input ${a} type="${type === 'date' ? 'date' : 'text'}" class="${cls || ''}" value="${h(v)}"${/phone|email/.test(k) ? ' dir="ltr"' : ''}>`;
+}
+/** שורות ווי קארטלעך (2–3 שורות פאר יעדן), אנשטאט א ברייטע טאבעלע וואס מ'דארף גלגלען */
+function cardRows(tab, list, rows, { del = true } = {}) {
+  TBL[tab] = rows.flat(); TBLL[tab] = list;
+  const f = (r, c) => (c[2] === 'lodgemark' ? cellHtml(tab, r, c) : `<label class="sb-cf ${c[3] === 'sm' ? 'sm' : ''} ${c[2] === 'area' ? 'wide' : ''}"><span>${h(c[1])}</span>${cellHtml(tab, r, c)}</label>`);
+  return `<div class="sb-crows">${list.map((r) => `<div class="sb-crow">
+      ${rows.map((line, i) => `<div class="sb-crow-l">${line.map((c) => f(r, c)).join('')}${i === 0 && del ? `<span class="sb-sp"></span><button type="button" class="sb-x" data-tdel="${h(r[TABS[tab]])}" data-tab="${tab}" title="אויסמעקן">✕</button>` : ''}</div>`).join('')}
+    </div>`).join('') || '<p class="sb-empty">נאך גארנישט</p>'}</div>`;
 }
 function editTable(tab, list, cols, { del = true, extra = null } = {}) {
   TBL[tab] = cols; TBLL[tab] = list;
@@ -1617,6 +1625,17 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-msum-tot{margin-inline-start:auto;opacity:.9}.sb-msum-all{border-top:1px solid #f2d98c55;padding-top:3px}
 .sb-lodge{border:1px dashed #c9b27a;background:transparent;border-radius:6px;cursor:pointer;opacity:.35;font-size:15px;padding:1px 4px}
 .sb-lodge.on{opacity:1;background:#f6dc8f;border-style:solid}
+.sb-crows{display:flex;flex-direction:column;gap:8px}
+.sb-crow{border:1px solid #d8bf86;border-radius:10px;background:#fff;padding:6px 8px;display:flex;flex-direction:column;gap:5px}
+.sb-crow:nth-child(even){background:#fffaf0}
+.sb-crow-l{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end}
+.sb-cf{display:flex;flex-direction:column;gap:1px;font-size:11px;color:#7a6f58;min-width:120px;flex:1 1 140px}
+.sb-cf.sm{min-width:60px;flex:0 0 72px}.sb-cf.wide{flex:1 1 100%}
+.sb-cf>span{font-weight:600}
+.sb-cf input,.sb-cf select,.sb-cf textarea{font:inherit;font-size:14px;color:var(--navy);padding:3px 6px;border:1px solid #c9b27a;border-radius:6px;background:#fff;width:100%;box-sizing:border-box}
+.sb-cf textarea{min-height:30px;resize:vertical}
+.sb-cf .sb-who{min-width:0;width:100%}.sb-cf .sb-who input{flex:1}
+.sb-crow .sb-lodge{align-self:center}
 .sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
 .sb-dropzone small{font-size:14px}
 /* קארטלעך (צייטונגען, שילדן) */
