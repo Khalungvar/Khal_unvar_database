@@ -951,7 +951,7 @@ function wireTransport(main) {
 // ---------- אש"ל ----------
 const hosts = () => [...(D.SbHosts || [])].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
 const guestsOfHost = (x) => (D.SbAshGuests || []).filter((g) => String(g.host_id) === String(x.host_id));
-const num = (v) => Number(String(v || '').replace(/[^\d.]/g, '')) || 0;
+const num = (v) => Number((String(v || '').match(/\d+(\.\d+)?/) || [0])[0]) || 0;
 const fourOf = (g) => [num(g.men), num(g.women), num(g.boys), num(g.girls)];
 const peopleOf = (g) => { const t = fourOf(g).reduce((a, b) => a + b, 0); return t || num(g.people) || 1; };
 const hostLoad = (x) => guestsOfHost(x).reduce((s, g) => s + peopleOf(g), 0);
