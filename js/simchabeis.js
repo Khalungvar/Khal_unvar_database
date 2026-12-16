@@ -1167,7 +1167,7 @@ function wireSongs(main) {
   }; });
   $$('[data-sfx]', main).forEach((b) => { b.onclick = () => { const s = SONGS.find((x) => x.song_id === b.dataset.sfx); if (!s) return; s.file_id = ''; saveSongs(true); draw(); }; });
   $$('[data-splay]', main).forEach((b) => { b.onclick = () => {
-    const s = SONGS.find((x) => x.song_id === b.dataset.splay); const box = $(`#sb-pl-${CSS.escape(b.dataset.splay)}`);
+    const s = SONGS.find((x) => x.song_id === b.dataset.splay); const box = document.getElementById(`sb-pl-${b.dataset.splay}`);
     if (!s || !box) return;
     if (box.innerHTML) { box.innerHTML = ''; b.textContent = '▶ הערן'; return; }
     box.innerHTML = songPlayer(s); b.textContent = '⏹ צומאכן';
