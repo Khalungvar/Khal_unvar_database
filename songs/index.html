@@ -20,6 +20,7 @@
   .evs button.on{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);font-weight:700}
   .bar{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;color:var(--gold2);font-size:13px;margin-bottom:8px}
   .bar button,.btn{font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--gold);background:transparent;color:var(--gold2);border-radius:8px;padding:4px 10px}
+  .bar button.on{background:#cfe0f7;color:#123d73;border-color:#cfe0f7;font-weight:700}
   .btn.g{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);font-weight:700;border-color:#8a6a1f}
   .new{display:none;background:#f6dc8f;color:var(--navy);border-radius:10px;padding:8px 12px;text-align:center;margin-bottom:10px;cursor:pointer;font-weight:700}
   .hd{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);border-radius:12px;padding:8px 14px;font-size:22px;font-weight:700;margin:18px 0 8px;box-shadow:0 3px 10px #0006}
@@ -75,7 +76,7 @@
 <header><img src="/img/simcha-logo.png" alt=""><div><h1>שמחת בית אונגוואר</h1><p>🎵 הניגונים</p></div></header>
 <div class="wrap">
   <div class="evs" id="evs"></div>
-  <div class="bar" id="bar"><span id="upd"></span><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button></div>
+  <div class="bar" id="bar"><span id="upd"></span><button type="button" id="flt">🆕 נאר נייע זיך אויסצולערנען</button><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button></div>
   <div class="login" id="login"><b>✏ עריכה</b><div>שרייבט אריין דעם קוד</div><input type="password" id="code" autocomplete="off" inputmode="numeric"><div class="err" id="err"></div><button type="button" class="btn g" id="go">אריין</button> <button type="button" class="btn" id="cx" style="color:var(--navy)">צוריק</button></div>
   <div class="new" id="new">🔄 עס זענען דא ענדערונגען — דרוקט דא צו זען</div>
   <main id="list"><p class="empty">לאדט…</p></main>
@@ -89,7 +90,7 @@
   var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec', 'nowords'];
   var PRIOS = [['1', '⭐ Must'], ['2', 'Only if known']];
   var rows = [], sig = '', ev = new URLSearchParams(location.search).get('e') || '';
-  var editing = false, code = '', EVENTS = null;
+  var editing = false, code = '', EVENTS = null, onlyLearn = false;
   var $ = function (id) { return document.getElementById(id); };
   var all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
   var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -158,6 +159,12 @@
     if (editing) return renderEdit();
     renderEvs();
     var list = songsOf(ev), n = 0;
+    if (onlyLearn) list = list.filter(function (s, i) {
+      if (s.kind !== 'head') return !!s.learn;
+      for (var j = i + 1; j < list.length && list[j].kind !== 'head'; j += 1) if (list[j].learn) return true;
+      return false;
+    });
+    var fb = $('flt'); if (fb) { fb.classList.toggle('on', onlyLearn); fb.textContent = onlyLearn ? '✕ ווייזן אלע ניגונים' : '🆕 נאר נייע זיך אויסצולערנען'; }
     $('list').innerHTML = list.map(function (s) {
       if (s.kind === 'head') return s.title ? '<div class="hd">' + h(s.title) + '</div>' : '';
       if (!s.title && !s.yt && !s.file_id && !s.note && !s.rec) return '';
@@ -168,7 +175,7 @@
       var tags = tagsOf(s);
       return '<div class="sg"><div class="sg-t"><span class="n">' + n + '</span><span class="ti">' + h(s.title) + '</span><span class="ctl">' + ctl + '</span></div>' +
         (tags ? '<div class="tgs">' + tags + '</div>' : '') + (s.note ? '<div class="nt">' + h(s.note) + '</div>' : '') + '<div class="pl" id="pl-' + h(s.song_id) + '"></div></div>';
-    }).join('') || '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>';
+    }).join('') || (onlyLearn ? '<p class="empty">ס\'איז נישטא קיין ניגונים צו אויסלערנען</p>' : '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>');
     wirePlay();
   }
   function api(body) {
@@ -325,8 +332,8 @@
   }
   function stopEdit() {
     editing = false;
-    $('bar').innerHTML = '<span id="upd"></span><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button>';
-    $('ref').onclick = function () { load(true); }; $('edit').onclick = askCode;
+    $('bar').innerHTML = '<span id="upd"></span><button type="button" id="flt">🆕 נאר נייע זיך אויסצולערנען</button><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button>';
+    $('ref').onclick = function () { load(true); }; $('edit').onclick = askCode; $('flt').onclick = function () { onlyLearn = !onlyLearn; render(); };
     render();
   }
   function showLogin() { $('login').style.display = 'block'; $('err').textContent = ''; $('code').value = ''; $('code').focus(); }
@@ -364,6 +371,7 @@
   }
   $('ref').onclick = function () { load(true); };
   $('edit').onclick = askCode;
+  $('flt').onclick = function () { onlyLearn = !onlyLearn; render(); };
   window.addEventListener('beforeunload', function () { if (editing && saveT) save(true); });
   load(true);
   setInterval(function () { load(false); }, 60000);
