@@ -104,7 +104,7 @@
       var y = yt(s.yt), can = s.file_id || y;
       var ctl = (can ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="play">▶ הערן</button>' : (s.yt ? '<a class="lnk" href="' + h(s.yt) + '" target="_blank" rel="noopener">🔗 לינק</a>' : '')) +
         (s.rec ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="rec">🎙 זמזום</button>' : '');
-      var tags = (s.prio === '1' ? '<span class="tg t1">⭐ 1 Most</span>' : s.prio === '2' ? '<span class="tg t2">2 Only if known</span>' : '') + (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '');
+      var tags = (s.prio === '1' ? '<span class="tg t1">⭐ Must</span>' : s.prio === '2' ? '<span class="tg t2">Only if known</span>' : '') + (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '');
       return '<div class="sg"><div class="sg-t"><span class="n">' + n + '</span><span class="ti">' + h(s.title) + '</span><span class="ctl">' + ctl + '</span></div>' + (tags ? '<div class="tgs">' + tags + '</div>' : '') +
         (s.note ? '<div class="nt">' + h(s.note) + '</div>' : '') + '<div class="pl" id="pl-' + h(s.song_id) + '"></div></div>';
     }).join('') || '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>';
