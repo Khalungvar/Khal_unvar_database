@@ -1057,7 +1057,7 @@ function wireAshal(main) {
 // די נתונים ליגן אין גיליון התצוגה (פומבי, CONFIG.DISPLAY_SHEET_ID), לשונית Songs — דער פומבי'דיגער בלאט ungvar.org/songs לייענט פון דארט.
 // א קובץ (mp3): אין דרייב, "ווער עס האט דעם לינק" — מ'שפילט אים אינעם בלאט אליין.
 const SONG_TAB = 'Songs';
-const SONG_HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec'];
+const SONG_HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec', 'nowords'];
 const PRIOS = [['1', '⭐ Must'], ['2', 'Only if known']];
 const SONG_FOLDER = 'ungvar.org – ניגונים';
 let SONGS = null; // null = נאך נישט געלאדנט
@@ -1066,8 +1066,8 @@ const songSheet = () => otherSheet(CONFIG.DISPLAY_SHEET_ID);
 async function loadSongs() {
   const sh = songSheet();
   let rows;
-  try { rows = await sh.read(`${SONG_TAB}!A1:N2000`); } catch { await sh.addTab(SONG_TAB); await sh.write(`${SONG_TAB}!A1:N1`, [SONG_HEAD]); rows = [SONG_HEAD]; }
-  if (!rows.length || rows[0][0] !== 'song_id') { await sh.write(`${SONG_TAB}!A1:N1`, [SONG_HEAD]); rows = [SONG_HEAD, ...rows.filter((r) => r[0] && r[0] !== 'song_id')]; }
+  try { rows = await sh.read(`${SONG_TAB}!A1:O2000`); } catch { await sh.addTab(SONG_TAB); await sh.write(`${SONG_TAB}!A1:O1`, [SONG_HEAD]); rows = [SONG_HEAD]; }
+  if (!rows.length || rows[0][0] !== 'song_id') { await sh.write(`${SONG_TAB}!A1:O1`, [SONG_HEAD]); rows = [SONG_HEAD, ...rows.filter((r) => r[0] && r[0] !== 'song_id')]; }
   SONGS = rows.slice(1).filter((r) => r[0]).map((r) => Object.fromEntries(SONG_HEAD.map((k, i) => [k, String(r[i] ?? '')])));
 }
 let songSaveT = null;
@@ -1077,8 +1077,8 @@ function saveSongs(now = false) {
   const go = () => { songSaving = songSaving.then(async () => {
     const sh = songSheet();
     const list = [...SONGS].sort((a, b) => Number(a.event_id) - Number(b.event_id) || Number(a.ord) - Number(b.ord));
-    await sh.clear(`${SONG_TAB}!A2:N2000`);
-    if (list.length) await sh.write(`${SONG_TAB}!A1:N${list.length + 1}`, [SONG_HEAD, ...list.map((x) => SONG_HEAD.map((k) => x[k] ?? ''))]);
+    await sh.clear(`${SONG_TAB}!A2:O2000`);
+    if (list.length) await sh.write(`${SONG_TAB}!A1:O${list.length + 1}`, [SONG_HEAD, ...list.map((x) => SONG_HEAD.map((k) => x[k] ?? ''))]);
   }).catch((e) => ui.toast(ui.friendlyError(e), 'error')); };
   if (now) go(); else songSaveT = setTimeout(go, 900);
 }
@@ -1124,7 +1124,8 @@ function songsHtml() {
         <span class="sb-sg-file">${s.rec ? `<span class="sb-chip on">🎙 הקלטה <button type="button" class="sb-x" data-srx="${id}" title="אויסמעקן די הקלטה">✕</button></span>` : `<button type="button" class="sb-btn" data-srec="${id}" title="אויפנעמען א זמזום פונעם מיקראפאן">🎙 הקלטה</button>`}</span>
         ${moves}</div>
       <div class="sb-sg-l"><label class="sb-cf sm2"><span>חשיבות</span><select data-sf="prio" data-sid="${id}"><option value="">—</option>${PRIOS.map(([v, l]) => `<option value="${v}"${s.prio === v ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
-        <label class="sb-sg-learn ${s.learn ? 'on' : ''}"><input type="checkbox" data-slearn="${id}"${s.learn ? ' checked' : ''}> 🆕 נייע זיך אויסצולערנען</label></div>
+        <label class="sb-sg-learn ${s.learn ? 'on' : ''}"><input type="checkbox" data-slearn="${id}"${s.learn ? ' checked' : ''}> 🆕 נייע זיך אויסצולערנען</label>
+        <label class="sb-sg-learn ${s.nowords ? 'on' : ''}"><input type="checkbox" data-snow="${id}"${s.nowords ? ' checked' : ''}> 🎶 אן קיין ווערטער</label></div>
       <div class="sb-sg-l"><label class="sb-cf wide"><span>וואס צו שפילן / ווי אזוי</span><textarea data-sf="note" data-sid="${id}" rows="1">${h(s.note)}</textarea></label></div>
       ${has || s.rec ? `<div class="sb-sg-l">${has ? `<button type="button" class="sb-btn gold" data-splay="${id}">▶ הערן</button>` : ''}${s.rec ? `<button type="button" class="sb-btn gold" data-srplay="${id}">🎙 זמזום</button>` : ''}<div class="sb-sg-pl" id="sb-pl-${id}"></div></div>` : ''}${s.yt && !y ? `<div class="sb-sg-l sb-muted">⚠ דער לינק איז נישט פון יוטיוב — אויפן בלאט ווערט ער געוויזן ווי א לינק</div>` : ''}
     </div>`;
@@ -1148,7 +1149,7 @@ function wireSongs(main) {
   const add = (kind) => {
     const list = songsOf(eid);
     const id = String(Math.max(0, ...(SONGS || []).map((s) => Number(s.song_id) || 0)) + 1);
-    SONGS.push({ song_id: id, event_id: eid, event_title: evName(ev), ord: String((Number(list[list.length - 1]?.ord) || 0) + 1), kind, title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '' });
+    SONGS.push({ song_id: id, event_id: eid, event_title: evName(ev), ord: String((Number(list[list.length - 1]?.ord) || 0) + 1), kind, title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '', nowords: '' });
     saveSongs(true); draw();
     setTimeout(() => { const ins = $$('[data-sf="title"]'); ins[ins.length - 1]?.focus(); }, 30);
   };
@@ -1156,7 +1157,7 @@ function wireSongs(main) {
   $$('[data-saddafter]', main).forEach((b) => { b.onclick = () => {
     const list = songsOf(eid); const i = list.findIndex((x) => x.song_id === b.dataset.saddafter);
     const id = String(Math.max(0, ...(SONGS || []).map((x) => Number(x.song_id) || 0)) + 1);
-    const obj = { song_id: id, event_id: eid, event_title: evName(ev), ord: '0', kind: 'song', title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '' };
+    const obj = { song_id: id, event_id: eid, event_title: evName(ev), ord: '0', kind: 'song', title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '', nowords: '' };
     list.splice(i + 1, 0, obj); list.forEach((x, k) => { x.ord = String(k + 1); }); SONGS.push(obj);
     saveSongs(true); draw();
     setTimeout(() => { document.querySelector(`[data-sf="title"][data-sid="${id}"]`)?.focus(); }, 30);
@@ -1203,6 +1204,7 @@ function wireSongs(main) {
     });
     inp.click();
   }; });
+  $$('[data-snow]', main).forEach((el) => { el.onchange = () => { const s = SONGS.find((x) => x.song_id === el.dataset.snow); if (!s) return; s.nowords = el.checked ? '1' : ''; s.updated_at = songStamp(); s.by = by(); saveSongs(true); el.closest('label').classList.toggle('on', el.checked); }; });
   $$('[data-slearn]', main).forEach((el) => { el.onchange = () => { const s = SONGS.find((x) => x.song_id === el.dataset.slearn); if (!s) return; s.learn = el.checked ? '1' : ''; s.updated_at = songStamp(); s.by = by(); saveSongs(true); el.closest('label').classList.toggle('on', el.checked); }; });
   $$('[data-srx]', main).forEach((b) => { b.onclick = () => { const s = SONGS.find((x) => x.song_id === b.dataset.srx); if (!s) return; if (!confirm('אויסמעקן די הקלטה?')) return; s.rec = ''; saveSongs(true); draw(); }; });
   $$('[data-srplay]', main).forEach((b) => { b.onclick = () => {
@@ -1218,7 +1220,7 @@ function wireSongs(main) {
   $('#sb-s-copy', main).onclick = async () => { const pub = `${location.origin}/songs/?e=${encodeURIComponent(eid)}`; try { await navigator.clipboard.writeText(pub); ui.toast('✓ דער לינק איז קאפירט'); } catch { ui.toast(pub); } };
   $('#sb-s-pr', main).onclick = () => {
     let n = 0;
-    const body = songsOf(eid).map((s) => (s.kind === 'head' ? `<h2 class="hd">${h(s.title)}</h2>` : `<div class="sg"><b>${(n += 1)}. ${h(s.title)}</b>${s.prio ? ` <span class="pr">${h((PRIOS.find(([v]) => v === s.prio) || ['', ''])[1])}</span>` : ''}${s.learn ? ' <span class="pr">🆕 נייע זיך אויסצולערנען</span>' : ''}${s.note ? `<div class="nt">${h(s.note).replace(/\n/g, '<br>')}</div>` : ''}</div>`)).join('');
+    const body = songsOf(eid).map((s) => (s.kind === 'head' ? `<h2 class="hd">${h(s.title)}</h2>` : `<div class="sg"><b>${(n += 1)}. ${h(s.title)}</b>${s.prio ? ` <span class="pr">${h((PRIOS.find(([v]) => v === s.prio) || ['', ''])[1])}</span>` : ''}${s.learn ? ' <span class="pr">🆕 נייע זיך אויסצולערנען</span>' : ''}${s.nowords ? ' <span class="pr">🎶 אן קיין ווערטער</span>' : ''}${s.note ? `<div class="nt">${h(s.note).replace(/\n/g, '<br>')}</div>` : ''}</div>`)).join('');
     printWin(`ניגונים – ${evName(ev)}`, body, '.hd{background:#0b1733;color:#f2d98c;padding:4px 10px;border-radius:6px;font-size:18px;margin:14px 0 6px}.sg{border-bottom:1px solid #e2cf9f;padding:5px 2px;font-size:15px}.nt{font-size:13px;color:#555;margin-top:2px}.pr{font-size:12px;border:1px solid #b8902f;border-radius:999px;padding:0 6px;margin-inline-start:6px}');
   };
 }
