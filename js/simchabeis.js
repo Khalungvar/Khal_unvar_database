@@ -1101,6 +1101,13 @@ const songPlayer = (s) => {
   return '';
 };
 function songsHtml() {
+  // 🎵 דער סדר הניגונים איז אריבער צום פומבי'דיגן בלאט ungvar.org/songs (עריכה דארט מיט א קוד)
+  return `<div class="sb-songs-moved"><div class="sb-sm-ic">🎵</div>
+      <h3>דער סדר הניגונים איז יעצט אויפן בלאט <b dir="ltr">ungvar.org/songs</b></h3>
+      <p>דארט זעט מען און מ'הערט די ניגונים. צו טוישן — דרוקט "✏ עריכה" אויפן בלאט און שרייבט אריין דעם קוד.</p>
+      <a class="sb-btn gold sb-bigup" href="/songs/" target="_blank" rel="noopener">🌐 עפענען דעם בלאט פון די ניגונים</a></div>`;
+}
+function songsHtmlOld() {
   if (SONGS === null) {
     if (!songsLoading) { songsLoading = true; loadSongs().then(() => { songsLoading = false; if (V.main === 'songs') draw(); }).catch((e) => { songsLoading = false; SONGS = []; ui.toast(ui.friendlyError(e), 'error'); }); }
     return '<p class="sb-empty">לאדט…</p>';
@@ -1140,7 +1147,8 @@ function songsHtml() {
       ? `<button type="button" class="sb-sg-addin" data-saddafter="${h(s.song_id)}">＋ ניגון אין דער גרופע${(() => { const hd = [...list.slice(0, i + 1)].reverse().find((x) => x.kind === 'head'); return hd?.title ? ` "${h(hd.title)}"` : ''; })()}</button>` : '')).join('') || '<p class="sb-empty">נאך גארנישט — לייגט צו א כותרת אדער א ניגון</p>'}</div>
     <div class="sb-bar"><button type="button" class="sb-btn" id="sb-s-head">＋ כותרת</button><button type="button" class="sb-btn gold" id="sb-s-add">＋ ניגון</button></div>`;
 }
-function wireSongs(main) {
+function wireSongs() { /* דער בלאט איז אריבער צו ungvar.org/songs */ }
+function wireSongsOld(main) {
   if (SONGS === null) return;
   const eid = songEv();
   const by = () => state.email || '';
@@ -1602,7 +1610,7 @@ function folderCount(k) {
   if (k === 'transport') return `${(D.SbRiders || []).length} פאסאזשירן · ${(D.SbDrivers || []).length} שאפערס`;
   if (k === 'ashal') { const g = D.SbAshGuests || []; return `${g.length} צו די סעודות · ${g.filter((x) => x.lodge).length} שלאפן`; }
   if (k === 'rebbes') return `${(D.SbRebbes || []).length} אויף דער ליסטע`;
-  if (k === 'songs') return SONGS ? `${SONGS.filter((x) => x.kind !== 'head').length} ניגונים` : 'סדר פאר די זינגער';
+  if (k === 'songs') return '🌐 ungvar.org/songs';
   return `${(D.SbVendors || []).length} ספקים`;
 }
 const foldersHtml = () => `<div class="sb-folders">${MAIN.map(([k, ic, l]) => `<button type="button" class="sb-folder" data-main="${k}"><span class="sb-folder-ic">${ic}</span><b>${h(l)}</b><small>${h(folderCount(k))}</small></button>`).join('')}</div>`;
@@ -1897,6 +1905,7 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-rec .sb-bar{justify-content:center}
 .sb-sg-addin{align-self:flex-start;font:inherit;font-size:13px;cursor:pointer;border:1.5px dashed #c9a24a;background:#fffaf0;color:#5a4a20;border-radius:999px;padding:3px 14px;margin:0 30px 4px 0}
 .sb-sg-addin:hover{background:#f6dc8f}
+.sb-songs-moved{text-align:center;padding:30px 10px}.sb-sm-ic{font-size:60px}.sb-songs-moved h3{font-size:22px;margin:8px 0}.sb-songs-moved p{font-size:16px;color:#5f5644}
 .sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
 .sb-dropzone small{font-size:14px}
 /* קארטלעך (צייטונגען, שילדן) */
