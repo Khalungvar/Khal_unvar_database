@@ -33,7 +33,7 @@
   .ctl{display:flex;gap:6px;flex-wrap:wrap;flex:none}
   .tgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .tg{font-size:13px;border-radius:999px;padding:2px 10px;font-weight:700}
-  .t1{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy)}.t2{background:#e4ddd0;color:#5a5244}.tl{background:#cfe0f7;color:#123d73}
+  .t1{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy)}.t2{background:#e4ddd0;color:#5a5244}.tl{background:#cfe0f7;color:#123d73}.tn{background:#e3d4f2;color:#4a2470}
   .pl audio.r{width:100%;display:block}
   .pl{margin-top:8px}.pl:empty{display:none}
   .pl iframe{width:100%;border:0;border-radius:10px;display:block}
@@ -55,7 +55,7 @@
 <script>
 (function () {
   var SHEET = '1hhrsXNhDCK7OGXOClTPE8pxOJ3EjmTmndH0r_qrms70';
-  var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'prio', 'learn', 'rec'];
+  var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'prio', 'learn', 'rec', 'nowords'];
   var rows = [], sig = '', ev = new URLSearchParams(location.search).get('e') || '';
   var $ = function (id) { return document.getElementById(id); };
   var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -104,7 +104,7 @@
       var y = yt(s.yt), can = s.file_id || y;
       var ctl = (can ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="play">▶ הערן</button>' : (s.yt ? '<a class="lnk" href="' + h(s.yt) + '" target="_blank" rel="noopener">🔗 לינק</a>' : '')) +
         (s.rec ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="rec">🎙 זמזום</button>' : '');
-      var tags = (s.prio === '1' ? '<span class="tg t1">⭐ Must</span>' : s.prio === '2' ? '<span class="tg t2">Only if known</span>' : '') + (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '');
+      var tags = (s.prio === '1' ? '<span class="tg t1">⭐ Must</span>' : s.prio === '2' ? '<span class="tg t2">Only if known</span>' : '') + (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '') + (s.nowords ? '<span class="tg tn">🎶 אן קיין ווערטער</span>' : '');
       return '<div class="sg"><div class="sg-t"><span class="n">' + n + '</span><span class="ti">' + h(s.title) + '</span><span class="ctl">' + ctl + '</span></div>' + (tags ? '<div class="tgs">' + tags + '</div>' : '') +
         (s.note ? '<div class="nt">' + h(s.note) + '</div>' : '') + '<div class="pl" id="pl-' + h(s.song_id) + '"></div></div>';
     }).join('') || '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>';
