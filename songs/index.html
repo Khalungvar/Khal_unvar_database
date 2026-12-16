@@ -4,61 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>ניגונים – שמחת בית אונגוואר</title>
-<!-- 🎵 דער סדר הניגונים פאר די זינגער און דעם ארקעסטער. די נתונים: גיליון התצוגה (פומבי), לשונית Songs — מ'שרייבט אים אין SBU → ניגונים. -->
+<title>הניגונים – שמחת בית אונגוואר</title>
+<!-- 🎵 דער סדר הניגונים. לייענען: גיליון התצוגה (פומבי), לשונית Songs. עריכה: מיט א קוד, דורך apps-script/songs.gs. -->
 <style>
-  :root{--navy:#0b1733;--navy2:#13244d;--gold:#c9a24a;--gold2:#f2d98c;--cream:#f7eedb}
+  :root{--navy:#0b1733;--gold:#c9a24a;--gold2:#f2d98c;--cream:#f7eedb}
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(circle at 50% 0,#1a2f63,var(--navy) 60%);color:var(--navy);font-family:'Frank Ruhl Libre','David Libre','David',serif;min-height:100vh}
   header{display:flex;align-items:center;gap:14px;justify-content:center;padding:16px 12px 8px;color:var(--gold2);text-align:center}
   header img{height:84px;filter:drop-shadow(0 3px 6px #0008)}
-  header h1{margin:0;font-size:28px;letter-spacing:.5px}
-  header p{margin:2px 0 0;font-size:15px;opacity:.85}
-  .wrap{max-width:820px;margin:0 auto;padding:6px 12px 60px}
+  header h1{margin:0;font-size:30px;letter-spacing:.5px}
+  header p{margin:2px 0 0;font-size:22px;font-weight:700;color:#fff}
+  .wrap{max-width:860px;margin:0 auto;padding:6px 12px 60px}
   .evs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 12px}
   .evs button{font:inherit;font-size:14px;cursor:pointer;border:1.5px solid var(--gold);background:transparent;color:var(--gold2);border-radius:999px;padding:4px 12px}
   .evs button.on{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);font-weight:700}
-  .bar{display:flex;gap:8px;justify-content:center;align-items:center;color:var(--gold2);font-size:13px;margin-bottom:8px}
-  .bar button{font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--gold);background:transparent;color:var(--gold2);border-radius:8px;padding:3px 10px}
+  .bar{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;color:var(--gold2);font-size:13px;margin-bottom:8px}
+  .bar button,.btn{font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--gold);background:transparent;color:var(--gold2);border-radius:8px;padding:4px 10px}
+  .btn.g{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);font-weight:700;border-color:#8a6a1f}
   .new{display:none;background:#f6dc8f;color:var(--navy);border-radius:10px;padding:8px 12px;text-align:center;margin-bottom:10px;cursor:pointer;font-weight:700}
   .hd{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy);border-radius:12px;padding:8px 14px;font-size:22px;font-weight:700;margin:18px 0 8px;box-shadow:0 3px 10px #0006}
   .sg{background:var(--cream);border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;margin:8px 0;box-shadow:0 3px 10px #0005}
   .sg-t{display:flex;align-items:center;gap:10px}
   .n{min-width:32px;height:32px;border-radius:50%;background:var(--navy);color:var(--gold2);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
   .ti{font-size:20px;font-weight:700;flex:1}
-  .play{font:inherit;font-size:16px;cursor:pointer;border:0;border-radius:999px;padding:6px 14px;background:var(--navy);color:var(--gold2);flex:none}
-  .play.on{background:#8a1c1c;color:#fff}
-  .lnk{font-size:14px;color:var(--navy);flex:none}
-  .nt{margin-top:6px;font-size:16px;line-height:1.5;white-space:pre-wrap;color:#3a3324}
   .ctl{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+  .play{font:inherit;font-size:16px;cursor:pointer;border:0;border-radius:999px;padding:6px 14px;background:var(--navy);color:var(--gold2)}
+  .play.on{background:#8a1c1c;color:#fff}
+  .lnk{font-size:14px;color:var(--navy)}
   .tgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .tg{font-size:13px;border-radius:999px;padding:2px 10px;font-weight:700}
   .t1{background:linear-gradient(180deg,#f6dc8f,#c9a24a);color:var(--navy)}.t2{background:#e4ddd0;color:#5a5244}.tl{background:#cfe0f7;color:#123d73}.tn{background:#e3d4f2;color:#4a2470}
-  .pl audio.r{width:100%;display:block}
+  .nt{margin-top:6px;font-size:16px;line-height:1.5;white-space:pre-wrap;color:#3a3324}
   .pl{margin-top:8px}.pl:empty{display:none}
   .pl iframe{width:100%;border:0;border-radius:10px;display:block}
-  .pl .y{aspect-ratio:16/9}.pl .a{height:90px;background:#fff}
+  .pl .y{aspect-ratio:16/9}.pl .a{height:90px;background:#fff}.pl audio{width:100%;display:block}
   .empty{color:var(--gold2);text-align:center;font-size:18px;margin:40px 0}
   footer{color:#f2d98c99;text-align:center;font-size:12px;margin-top:30px}
-  @media print{body{background:#fff}header{color:var(--navy)}.evs,.bar,.play,.pl,.new{display:none!important}.sg{box-shadow:none;break-inside:avoid}}
+  .login{display:none;background:var(--cream);border:2px solid var(--gold);border-radius:12px;padding:12px;margin:0 auto 12px;max-width:360px;text-align:center}
+  .login input{font:inherit;font-size:20px;text-align:center;width:100%;padding:6px;border:1px solid #c9b27a;border-radius:8px;margin:6px 0}
+  .login .err{color:#a11;font-size:14px;min-height:18px}
+  .ed .e{background:#fff;border:1px solid #d8bf86;border-radius:10px;padding:6px 8px;margin:6px 0;display:flex;flex-direction:column;gap:5px}
+  .ed .eh{flex-direction:row;align-items:center;background:var(--navy);border-color:var(--navy);margin-top:14px}
+  .ed .eh input{flex:1;font:inherit;font-size:19px;font-weight:700;background:transparent;border:0;border-bottom:1px dashed #f2d98c88;color:#f2d98c;padding:4px 6px}
+  .ed .eh input::placeholder{color:#f2d98c88}.ed .eh .x{color:#f2d98c}
+  .ed .l{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end}
+  .ed .f{display:flex;flex-direction:column;gap:1px;font-size:11px;color:#7a6f58;min-width:130px;flex:1 1 150px}
+  .ed .f.w{flex:1 1 100%}.ed .f.s{flex:0 0 170px;min-width:140px}
+  .ed .f>span{font-weight:600}
+  .ed .f input,.ed .f select,.ed .f textarea{font:inherit;font-size:14px;color:var(--navy);padding:3px 6px;border:1px solid #c9b27a;border-radius:6px;background:#fff;width:100%}
+  .ed .num{min-width:28px;height:28px;border-radius:50%;background:#f6dc8f;display:flex;align-items:center;justify-content:center;align-self:center;font-weight:700}
+  .ed .mv{margin-inline-start:auto;display:flex;gap:2px;align-self:center}
+  .x{border:0;background:transparent;cursor:pointer;font-size:15px;color:#7a6f58;padding:2px 5px}.x[disabled]{opacity:.25}
+  .eb{font:inherit;font-size:13px;cursor:pointer;border:1px solid #c9a24a;background:#fffdf7;color:var(--navy);border-radius:8px;padding:4px 10px;align-self:center}
+  .eb.g{background:linear-gradient(180deg,#f6dc8f,#c9a24a);font-weight:700}
+  .chip{display:inline-flex;align-items:center;gap:3px;font-size:13px;background:#f6dc8f;border-radius:999px;padding:2px 8px;align-self:center}
+  .ck{display:inline-flex;align-items:center;gap:5px;font-size:14px;border:1px dashed #c9b27a;border-radius:999px;padding:3px 10px;cursor:pointer;align-self:center}
+  .ck.on{background:#cfe0f7;border-style:solid;border-color:#123d73;color:#123d73;font-weight:700}
+  .addin{font:inherit;font-size:13px;cursor:pointer;border:1.5px dashed #c9a24a;background:#fffaf0;color:#5a4a20;border-radius:999px;padding:3px 14px;margin:0 30px 4px 0}
+  .ebar{display:flex;gap:8px;justify-content:center;margin:12px 0}
+  .st{color:var(--gold2);font-size:13px;min-width:80px;text-align:center}
+  .warn{color:#a35b00;font-size:13px}
+  .rec{position:fixed;inset:0;background:#0b1733cc;display:none;align-items:center;justify-content:center;z-index:50}
+  .rec .box{background:var(--cream);border:2px solid var(--gold);border-radius:14px;padding:16px;width:min(420px,92vw);text-align:center}
+  .rec .t{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums}
+  .rec .m{font-size:14px;color:#5f5644;min-height:20px}
+  @media print{body{background:#fff}header,header p{color:var(--navy)}.evs,.bar,.play,.pl,.new,.login{display:none!important}.sg{box-shadow:none;break-inside:avoid}}
 </style>
 </head>
 <body>
-<header><img src="/img/simcha-logo.png" alt=""><div><h1>🎵 סדר הניגונים</h1><p>שמחת בית אונגוואר · פאר די זינגער און דעם ארקעסטער</p></div></header>
+<header><img src="/img/simcha-logo.png" alt=""><div><h1>שמחת בית אונגוואר</h1><p>🎵 הניגונים</p></div></header>
 <div class="wrap">
   <div class="evs" id="evs"></div>
-  <div class="bar"><span id="upd"></span><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button></div>
+  <div class="bar" id="bar"><span id="upd"></span><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button></div>
+  <div class="login" id="login"><b>✏ עריכה</b><div>שרייבט אריין דעם קוד</div><input type="password" id="code" autocomplete="off" inputmode="numeric"><div class="err" id="err"></div><button type="button" class="btn g" id="go">אריין</button> <button type="button" class="btn" id="cx" style="color:var(--navy)">צוריק</button></div>
   <div class="new" id="new">🔄 עס זענען דא ענדערונגען — דרוקט דא צו זען</div>
   <main id="list"><p class="empty">לאדט…</p></main>
   <footer>Khal Ungvar · ungvar.org</footer>
 </div>
+<div class="rec" id="rec"><div class="box"><b id="rec-h">🎙 הקלטה</b><div class="t" id="rec-t">0:00</div><div id="rec-c"></div><div id="rec-p"></div><div class="m" id="rec-m"></div><button type="button" class="x" id="rec-x" style="margin-top:6px">✕ צומאכן</button></div></div>
 <script>
 (function () {
   var SHEET = '1hhrsXNhDCK7OGXOClTPE8pxOJ3EjmTmndH0r_qrms70';
-  var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'prio', 'learn', 'rec', 'nowords'];
+  var API = 'https://script.google.com/macros/s/AKfycbzv6Oi0axw133stUvXeZP6izI_aK8DVToVxOWdXRA0_14ic_ejiSyH9Xc7yvPpdf-YB/exec';
+  var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec', 'nowords'];
+  var PRIOS = [['1', '⭐ Must'], ['2', 'Only if known']];
   var rows = [], sig = '', ev = new URLSearchParams(location.search).get('e') || '';
+  var editing = false, code = '', EVENTS = null;
   var $ = function (id) { return document.getElementById(id); };
+  var all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
   var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  try { code = localStorage.getItem('songsCode') || ''; } catch (e) { /* */ }
   function parseCsv(t) {
     var out = [], row = [], cur = '', q = false;
     for (var i = 0; i < t.length; i += 1) {
@@ -85,56 +120,251 @@
   function recPlayer(s) {
     var u = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(s.rec);
     var f = '<iframe class=&quot;a&quot; src=&quot;https://drive.google.com/file/d/' + encodeURIComponent(s.rec) + '/preview&quot;></iframe>';
-    return '<audio class="r" controls autoplay src="' + u + '" onerror="this.outerHTML=\'' + f + '\'"></audio>';
+    return '<audio controls autoplay src="' + u + '" onerror="this.outerHTML=\'' + f + '\'"></audio>';
   }
-  function playing() { return !!document.querySelector('.pl iframe'); }
-  function render() {
-    var evIds = [], names = {};
-    rows.forEach(function (r) { if (evIds.indexOf(r.event_id) < 0) { evIds.push(r.event_id); names[r.event_id] = r.event_title; } });
-    evIds.sort(function (a, b) { return Number(a) - Number(b); });
-    if (!ev || evIds.indexOf(ev) < 0) ev = evIds[0] || '';
-    $('evs').innerHTML = evIds.length > 1 ? evIds.map(function (id) { return '<button type="button" data-ev="' + h(id) + '" class="' + (id === ev ? 'on' : '') + '">' + h(names[id] || id) + '</button>'; }).join('') : (evIds.length ? '<span style="color:#f2d98c;font-size:17px">' + h(names[ev] || '') + '</span>' : '');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ev]'), function (b) { b.onclick = function () { ev = b.dataset.ev; history.replaceState(null, '', '?e=' + encodeURIComponent(ev)); render(); }; });
-    var list = rows.filter(function (r) { return r.event_id === ev; }).sort(function (a, b) { return Number(a.ord) - Number(b.ord); });
-    var n = 0;
-    $('list').innerHTML = list.map(function (s) {
-      if (s.kind === 'head') return s.title ? '<div class="hd">' + h(s.title) + '</div>' : '';
-      if (!s.title && !s.yt && !s.file_id && !s.note) return '';
-      n += 1;
-      var y = yt(s.yt), can = s.file_id || y;
-      var ctl = (can ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="play">▶ הערן</button>' : (s.yt ? '<a class="lnk" href="' + h(s.yt) + '" target="_blank" rel="noopener">🔗 לינק</a>' : '')) +
-        (s.rec ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="rec">🎙 זמזום</button>' : '');
-      var tags = (s.prio === '1' ? '<span class="tg t1">⭐ Must</span>' : s.prio === '2' ? '<span class="tg t2">Only if known</span>' : '') + (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '') + (s.nowords ? '<span class="tg tn">🎶 אן קיין ווערטער</span>' : '');
-      return '<div class="sg"><div class="sg-t"><span class="n">' + n + '</span><span class="ti">' + h(s.title) + '</span><span class="ctl">' + ctl + '</span></div>' + (tags ? '<div class="tgs">' + tags + '</div>' : '') +
-        (s.note ? '<div class="nt">' + h(s.note) + '</div>' : '') + '<div class="pl" id="pl-' + h(s.song_id) + '"></div></div>';
-    }).join('') || '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-p]'), function (b) {
+  function playing() { return !!document.querySelector('.pl iframe, .pl audio'); }
+  function evList() {
+    var ids = [], names = {};
+    if (editing && EVENTS) EVENTS.forEach(function (e) { ids.push(e.id); names[e.id] = e.name; });
+    rows.forEach(function (r) { if (ids.indexOf(r.event_id) < 0) ids.push(r.event_id); if (!names[r.event_id]) names[r.event_id] = r.event_title; });
+    if (!(editing && EVENTS)) ids.sort(function (a, b) { return Number(a) - Number(b); });
+    return { ids: ids, names: names };
+  }
+  function songsOf(id) { return rows.filter(function (r) { return r.event_id === id; }).sort(function (a, b) { return Number(a.ord) - Number(b.ord); }); }
+  function renderEvs() {
+    var L = evList();
+    if (!ev || L.ids.indexOf(ev) < 0) ev = L.ids[0] || '';
+    $('evs').innerHTML = (L.ids.length > 1 || editing) ? L.ids.map(function (id) { return '<button type="button" data-ev="' + h(id) + '" class="' + (id === ev ? 'on' : '') + '">' + h(L.names[id] || id) + '</button>'; }).join('') : (L.ids.length ? '<span style="color:#f2d98c;font-size:17px">' + h(L.names[ev] || '') + '</span>' : '');
+    all('[data-ev]').forEach(function (b) { b.onclick = function () { ev = b.dataset.ev; history.replaceState(null, '', '?e=' + encodeURIComponent(ev)); render(); }; });
+    return L;
+  }
+  function wirePlay() {
+    all('[data-p]').forEach(function (b) {
       b.onclick = function () {
         var s = rows.filter(function (r) { return r.song_id === b.dataset.p; })[0], box = $('pl-' + b.dataset.p);
         if (!s || !box) return;
         var k = b.dataset.k;
-        Array.prototype.forEach.call(document.querySelectorAll('[data-p="' + b.dataset.p + '"]'), function (o) { o.classList.remove('on'); o.textContent = o.dataset.k === 'rec' ? '🎙 זמזום' : '▶ הערן'; });
+        all('[data-p="' + b.dataset.p + '"]').forEach(function (o) { o.classList.remove('on'); o.textContent = o.dataset.k === 'rec' ? '🎙 זמזום' : '▶ הערן'; });
         if (box.dataset.k === k) { box.innerHTML = ''; box.dataset.k = ''; return; }
         box.innerHTML = k === 'rec' ? recPlayer(s) : player(s); box.dataset.k = k; b.textContent = '⏹ צומאכן'; b.classList.add('on');
       };
     });
   }
+  function tagsOf(s) {
+    return (s.prio === '1' ? '<span class="tg t1">⭐ Must</span>' : s.prio === '2' ? '<span class="tg t2">Only if known</span>' : '') +
+      (s.learn ? '<span class="tg tl">🆕 נייע זיך אויסצולערנען</span>' : '') + (s.nowords ? '<span class="tg tn">🎶 אן קיין ווערטער</span>' : '');
+  }
+  function render() {
+    if (editing) return renderEdit();
+    renderEvs();
+    var list = songsOf(ev), n = 0;
+    $('list').innerHTML = list.map(function (s) {
+      if (s.kind === 'head') return s.title ? '<div class="hd">' + h(s.title) + '</div>' : '';
+      if (!s.title && !s.yt && !s.file_id && !s.note && !s.rec) return '';
+      n += 1;
+      var y = yt(s.yt), can = s.file_id || y;
+      var ctl = (can ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="play">▶ הערן</button>' : (s.yt ? '<a class="lnk" href="' + h(s.yt) + '" target="_blank" rel="noopener">🔗 לינק</a>' : '')) +
+        (s.rec ? '<button type="button" class="play" data-p="' + h(s.song_id) + '" data-k="rec">🎙 זמזום</button>' : '');
+      var tags = tagsOf(s);
+      return '<div class="sg"><div class="sg-t"><span class="n">' + n + '</span><span class="ti">' + h(s.title) + '</span><span class="ctl">' + ctl + '</span></div>' +
+        (tags ? '<div class="tgs">' + tags + '</div>' : '') + (s.note ? '<div class="nt">' + h(s.note) + '</div>' : '') + '<div class="pl" id="pl-' + h(s.song_id) + '"></div></div>';
+    }).join('') || '<p class="empty">דער סדר ווערט נאך צוגעגרייט</p>';
+    wirePlay();
+  }
+  function api(body) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  var saveT = null, saving = false, again = false;
+  function status(t) { var s = $('st'); if (s) s.textContent = t; }
+  function save(now) {
+    clearTimeout(saveT); saveT = null;
+    var go = function () {
+      saveT = null;
+      if (saving) { again = true; return; }
+      saving = true; status('⏳ היט אפ…');
+      api({ action: 'save', code: code, rows: rows }).then(function (r) {
+        saving = false;
+        if (!r.ok) { status(r.error === 'code' ? '⚠ דער קוד איז נישט גוט' : '⚠ נישט אפגעהיט'); if (r.error === 'code') { stopEdit(); askCode(); } return; }
+        sig = ''; status('✓ אפגעהיט');
+        if (again) { again = false; go(); }
+      }).catch(function () { saving = false; status('⚠ נישט אפגעהיט — פרובירט נאכאמאל'); });
+    };
+    if (now) go(); else { status('…'); saveT = setTimeout(go, 900); }
+  }
+  var stamp = function () { return new Date().toISOString().slice(0, 16).replace('T', ' '); };
+  var nextId = function () { return String(Math.max.apply(null, [0].concat(rows.map(function (r) { return Number(r.song_id) || 0; }))) + 1); };
+  function blank(kind) { var L = evList(); return { song_id: nextId(), event_id: ev, event_title: L.names[ev] || '', ord: '0', kind: kind, title: '', yt: '', file_id: '', note: '', updated_at: stamp(), by: 'ungvar.org/songs', prio: '', learn: '', rec: '', nowords: '' }; }
+  function reorder(list) { list.forEach(function (x, k) { x.ord = String(k + 1); }); }
+  function renderEdit() {
+    renderEvs();
+    var list = songsOf(ev), n = 0;
+    var row = function (s, i) {
+      var id = h(s.song_id);
+      var mv = '<span class="mv"><button type="button" class="x" data-mv="' + id + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" class="x" data-mv="' + id + '" data-d="1"' + (i === list.length - 1 ? ' disabled' : '') + '>▼</button><button type="button" class="x" data-del="' + id + '" title="אויסמעקן">✕</button></span>';
+      if (s.kind === 'head') return '<div class="e eh">' + mv + '<input data-f="title" data-id="' + id + '" value="' + h(s.title) + '" placeholder="כותרת — למשל: קבלת פנים, באדעקנס, חופה…"></div>';
+      n += 1;
+      var y = yt(s.yt), has = s.file_id || y;
+      return '<div class="e"><div class="l"><b class="num">' + n + '</b>' +
+        '<label class="f"><span>ניגון</span><input data-f="title" data-id="' + id + '" value="' + h(s.title) + '" placeholder="נאמען פונעם ניגון"></label>' +
+        '<label class="f"><span>יוטיוב / לינק</span><input data-f="yt" data-id="' + id + '" value="' + h(s.yt) + '" dir="ltr" placeholder="https://youtu.be/…"></label>' +
+        (s.file_id ? '<span class="chip">🎧 קובץ <button type="button" class="x" data-fx="' + id + '">✕</button></span>' : '<button type="button" class="eb" data-up="' + id + '">🎧 קובץ</button>') +
+        (s.rec ? '<span class="chip">🎙 הקלטה <button type="button" class="x" data-rx="' + id + '">✕</button></span>' : '<button type="button" class="eb" data-rec="' + id + '">🎙 הקלטה</button>') +
+        mv + '</div>' +
+        '<div class="l"><label class="f s"><span>חשיבות</span><select data-f="prio" data-id="' + id + '"><option value="">—</option>' + PRIOS.map(function (p) { return '<option value="' + p[0] + '"' + (s.prio === p[0] ? ' selected' : '') + '>' + h(p[1]) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="ck' + (s.learn ? ' on' : '') + '"><input type="checkbox" data-ck="learn" data-id="' + id + '"' + (s.learn ? ' checked' : '') + '> 🆕 נייע זיך אויסצולערנען</label>' +
+        '<label class="ck' + (s.nowords ? ' on' : '') + '"><input type="checkbox" data-ck="nowords" data-id="' + id + '"' + (s.nowords ? ' checked' : '') + '> 🎶 אן קיין ווערטער</label></div>' +
+        '<div class="l"><label class="f w"><span>וואס צו שפילן / ווי אזוי</span><textarea data-f="note" data-id="' + id + '" rows="1">' + h(s.note) + '</textarea></label></div>' +
+        ((has || s.rec) ? '<div class="l">' + (has ? '<button type="button" class="eb g" data-p="' + id + '" data-k="play">▶ הערן</button>' : '') + (s.rec ? '<button type="button" class="eb g" data-p="' + id + '" data-k="rec">🎙 זמזום</button>' : '') + '<div class="pl" id="pl-' + id + '" style="flex:1 1 100%"></div></div>' : '') +
+        (s.yt && !y ? '<div class="l warn">⚠ דער לינק איז נישט פון יוטיוב — מ\'וועט עס ווייזן ווי א לינק</div>' : '') + '</div>';
+    };
+    var html = list.map(function (s, i) {
+      var r = row(s, i);
+      var endGrp = (i === list.length - 1 || list[i + 1].kind === 'head') && list.some(function (x, j) { return j <= i && x.kind === 'head'; });
+      if (endGrp) {
+        var hd = list.slice(0, i + 1).reverse().filter(function (x) { return x.kind === 'head'; })[0];
+        r += '<button type="button" class="addin" data-after="' + h(s.song_id) + '">＋ ניגון אין דער גרופע' + (hd && hd.title ? ' "' + h(hd.title) + '"' : '') + '</button>';
+      }
+      return r;
+    }).join('');
+    $('list').innerHTML = '<div class="ed">' + (html || '<p class="empty">נאך גארנישט — לייגט צו א כותרת אדער א ניגון</p>') + '</div>' +
+      '<div class="ebar"><button type="button" class="btn" id="a-head">＋ כותרת</button><button type="button" class="btn g" id="a-song">＋ ניגון</button></div>';
+    var find = function (id) { return rows.filter(function (r) { return r.song_id === id; })[0]; };
+    all('[data-f]').forEach(function (el) {
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { var s = find(el.dataset.id); if (!s) return; s[el.dataset.f] = el.value; s.updated_at = stamp(); save(); });
+    });
+    all('[data-f="yt"]').forEach(function (el) { el.addEventListener('change', function () { save(true); render(); }); });
+    all('[data-ck]').forEach(function (el) { el.onchange = function () { var s = find(el.dataset.id); if (!s) return; s[el.dataset.ck] = el.checked ? '1' : ''; el.parentNode.classList.toggle('on', el.checked); save(true); }; });
+    all('[data-mv]').forEach(function (b) { b.onclick = function () { var l = songsOf(ev), i = l.indexOf(find(b.dataset.mv)), j = i + Number(b.dataset.d); if (i < 0 || j < 0 || j >= l.length) return; var t = l[i]; l[i] = l[j]; l[j] = t; reorder(l); save(true); render(); }; });
+    all('[data-del]').forEach(function (b) { b.onclick = function () { var s = find(b.dataset.del); if (!s || !confirm('אויסמעקן "' + (s.title || (s.kind === 'head' ? 'כותרת' : 'ניגון')) + '"?')) return; rows = rows.filter(function (r) { return r !== s; }); save(true); render(); }; });
+    all('[data-fx]').forEach(function (b) { b.onclick = function () { var s = find(b.dataset.fx); if (s) { s.file_id = ''; save(true); render(); } }; });
+    all('[data-rx]').forEach(function (b) { b.onclick = function () { var s = find(b.dataset.rx); if (s && confirm('אויסמעקן די הקלטה?')) { s.rec = ''; save(true); render(); } }; });
+    all('[data-after]').forEach(function (b) { b.onclick = function () { var l = songsOf(ev), i = l.indexOf(find(b.dataset.after)), o = blank('song'); l.splice(i + 1, 0, o); reorder(l); rows.push(o); save(true); render(); focusTitle(o.song_id); }; });
+    $('a-head').onclick = function () { add('head'); };
+    $('a-song').onclick = function () { add('song'); };
+    all('[data-up]').forEach(function (b) { b.onclick = function () { pickFile(b.dataset.up); }; });
+    all('[data-rec]').forEach(function (b) { b.onclick = function () { record(b.dataset.rec); }; });
+    wirePlay();
+  }
+  function focusTitle(id) { setTimeout(function () { var el = document.querySelector('[data-f="title"][data-id="' + id + '"]'); if (el) el.focus(); }, 30); }
+  function add(kind) { var l = songsOf(ev), o = blank(kind); o.ord = String((Number((l[l.length - 1] || {}).ord) || 0) + 1); rows.push(o); save(true); render(); focusTitle(o.song_id); }
+  function toB64(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.onerror = rej; r.readAsDataURL(blob); }); }
+  function upload(blob, name) {
+    return toB64(blob).then(function (data) { return api({ action: 'upload', code: code, name: name, mime: blob.type || 'audio/mpeg', data: data }); })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || 'x'); return r.id; });
+  }
+  function pickFile(id) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.wav';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      if (f.size > 35 * 1024 * 1024) { alert('צו גרויס (ביז 35MB)'); return; }
+      status('⬆ ' + f.name + '…');
+      upload(f, f.name).then(function (fid) { var s = rows.filter(function (r) { return r.song_id === id; })[0]; if (!s) return; s.file_id = fid; if (!s.title) s.title = f.name.replace(/\.[^.]+$/, ''); save(true); render(); })
+        .catch(function () { status('⚠ ארויפלייגן איז נישט געלונגען'); });
+    };
+    inp.click();
+  }
+  function encodeWav(buf) {
+    var rate = 22050, src = buf.getChannelData(0), ratio = buf.sampleRate / rate, n = Math.floor(src.length / ratio);
+    var out = new DataView(new ArrayBuffer(44 + n * 2));
+    var ws = function (o, t) { for (var i = 0; i < t.length; i += 1) out.setUint8(o + i, t.charCodeAt(i)); };
+    ws(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+    out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); ws(36, 'data'); out.setUint32(40, n * 2, true);
+    var peak = 0, i; for (i = 0; i < src.length; i += 1) peak = Math.max(peak, Math.abs(src[i]));
+    var gain = peak > 0.01 ? Math.min(4, 0.95 / peak) : 1;
+    for (i = 0; i < n; i += 1) { var v = Math.max(-1, Math.min(1, src[Math.floor(i * ratio)] * gain)); out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+  function record(id) {
+    var s = rows.filter(function (r) { return r.song_id === id; })[0]; if (!s) return;
+    var stream = null, rec = null, chunks = [], t0 = 0, tick = null, wav = null, url = '';
+    var box = $('rec'); box.style.display = 'flex';
+    $('rec-h').textContent = '🎙 הקלטה — ' + (s.title || 'ניגון'); $('rec-t').textContent = '0:00'; $('rec-p').innerHTML = '';
+    var m = function (t) { $('rec-m').textContent = t; };
+    var ctl = function (html) { $('rec-c').innerHTML = html; };
+    var fmt = function (ms) { var x = Math.floor(ms / 1000); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+    var close = function () { clearInterval(tick); try { if (rec && rec.state === 'recording') rec.stop(); } catch (e) { /* */ } if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); if (url) URL.revokeObjectURL(url); box.style.display = 'none'; };
+    $('rec-x').onclick = close;
+    var start = function () {
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }).then(function (st) {
+        stream = st; chunks = []; wav = null; $('rec-p').innerHTML = ''; $('rec-t').textContent = '0:00';
+        rec = new MediaRecorder(stream);
+        rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          var raw = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+          raw.arrayBuffer().then(function (ab) { var ac = new (window.AudioContext || window.webkitAudioContext)(); return ac.decodeAudioData(ab).then(function (b) { ac.close(); return b; }); })
+            .then(function (b) {
+              wav = encodeWav(b); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(wav);
+              $('rec-p').innerHTML = '<audio controls src="' + url + '" style="width:100%"></audio>';
+              m('הערט זיך צו. גוט? — "אפהיטן". נישט גוט? — "נאכאמאל".');
+              ctl('<button type="button" class="eb" id="rg">🔁 נאכאמאל</button> <button type="button" class="eb g" id="rs">✓ אפהיטן</button>');
+              $('rg').onclick = start;
+              $('rs').onclick = function () {
+                $('rs').disabled = true; m('⬆ מ\'היט אפ…');
+                upload(wav, (s.title || 'ניגון').slice(0, 40) + ' - זמזום.wav').then(function (fid) { s.rec = fid; s.updated_at = stamp(); save(true); close(); render(); })
+                  .catch(function () { $('rs').disabled = false; m('⚠ נישט אפגעהיט — פרובירט נאכאמאל'); });
+              };
+            }).catch(function () { m('⚠ די הקלטה איז נישט געלונגען'); ctl('<button type="button" class="eb g" id="rg">🔁 נאכאמאל</button>'); $('rg').onclick = start; });
+        };
+        rec.start(); t0 = Date.now(); m('🔴 מ\'נעמט אויף… זמזמט דעם ניגון');
+        ctl('<button type="button" class="eb g" id="rstop" style="font-size:16px">⏹ אפשטעלן</button>');
+        $('rstop').onclick = function () { clearInterval(tick); rec.stop(); };
+        tick = setInterval(function () { $('rec-t').textContent = fmt(Date.now() - t0); if (Date.now() - t0 > 600000) { clearInterval(tick); rec.stop(); } }, 250);
+      }).catch(function () { m('⚠ מ\'האט נישט ערלויבט דעם מיקראפאן (אדער ס\'איז נישטא קיין מיקראפאן)'); });
+    };
+    ctl('<button type="button" class="eb g" id="rgo" style="font-size:16px">🔴 אנהייבן</button>'); $('rgo').onclick = start;
+    m('דרוקט "אנהייבן" און זמזמט דעם ניגון.');
+  }
+  function startEdit() {
+    editing = true; $('login').style.display = 'none';
+    $('bar').innerHTML = '<span class="st" id="st">✏ עריכה</span><button type="button" id="done">✓ פארטיק</button>';
+    $('done').onclick = function () { if (saveT) save(true); stopEdit(); };
+    fetch(API + '?action=events').then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { EVENTS = r.events; render(); } }).catch(function () { /* */ });
+    render();
+  }
+  function stopEdit() {
+    editing = false;
+    $('bar').innerHTML = '<span id="upd"></span><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button>';
+    $('ref').onclick = function () { load(true); }; $('edit').onclick = askCode;
+    render();
+  }
+  function showLogin() { $('login').style.display = 'block'; $('err').textContent = ''; $('code').value = ''; $('code').focus(); }
+  function askCode() {
+    if (code) { api({ action: 'check', code: code }).then(function (r) { if (r.ok) startEdit(); else { code = ''; try { localStorage.removeItem('songsCode'); } catch (e) { /* */ } showLogin(); } }).catch(showLogin); return; }
+    showLogin();
+  }
+  $('go').onclick = function () {
+    var c = $('code').value.trim(); if (!c) return;
+    $('err').textContent = '⏳';
+    api({ action: 'check', code: c }).then(function (r) {
+      if (!r.ok) { $('err').textContent = 'דער קוד איז נישט ריכטיג'; return; }
+      code = c; try { localStorage.setItem('songsCode', c); } catch (e) { /* */ }
+      startEdit();
+    }).catch(function () { $('err').textContent = 'ס\'איז נישט געלונגען — פרובירט נאכאמאל'; });
+  };
+  $('code').onkeydown = function (e) { if (e.key === 'Enter') $('go').click(); };
+  $('cx').onclick = function () { $('login').style.display = 'none'; };
   function load(force) {
+    if (editing) return Promise.resolve();
     return fetch('https://docs.google.com/spreadsheets/d/' + SHEET + '/gviz/tq?tqx=out:csv&sheet=Songs&headers=1&t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (t) {
-        var all = parseCsv(t), head = (all[0] || []).map(function (x) { return String(x).trim(); });
+        var a = parseCsv(t), head = (a[0] || []).map(function (x) { return String(x).trim(); });
         var idx = HEAD.map(function (k) { return head.indexOf(k); });
-        var next = all.slice(1).map(function (r) { var o = {}; HEAD.forEach(function (k, i) { o[k] = idx[i] >= 0 ? String(r[idx[i]] || '').trim() : ''; }); return o; }).filter(function (o) { return o.song_id; });
+        var next = a.slice(1).map(function (r) { var o = {}; HEAD.forEach(function (k, i) { o[k] = idx[i] >= 0 ? String(r[idx[i]] || '').trim() : ''; }); return o; }).filter(function (o) { return o.song_id; });
         var s2 = JSON.stringify(next);
-        $('upd').textContent = 'דערהיינטיגט ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        var u = $('upd'); if (u) u.textContent = 'דערהיינטיגט ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+        if (editing) return;
         if (s2 === sig && !force) return;
         if (sig && playing() && !force) { $('new').style.display = 'block'; $('new').onclick = function () { $('new').style.display = 'none'; rows = next; sig = s2; render(); }; return; }
         rows = next; sig = s2; $('new').style.display = 'none'; render();
       })
-      .catch(function () { if (!sig) $('list').innerHTML = '<p class="empty">מ\'קען נישט לאדן דעם סדר — פרובירט נאכאמאל</p>'; });
+      .catch(function () { if (!sig && !editing) $('list').innerHTML = '<p class="empty">מ\'קען נישט לאדן דעם סדר — פרובירט נאכאמאל</p>'; });
   }
   $('ref').onclick = function () { load(true); };
+  $('edit').onclick = askCode;
+  window.addEventListener('beforeunload', function () { if (editing && saveT) save(true); });
   load(true);
   setInterval(function () { load(false); }, 60000);
 })();
