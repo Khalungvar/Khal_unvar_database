@@ -1057,7 +1057,8 @@ function wireAshal(main) {
 // די נתונים ליגן אין גיליון התצוגה (פומבי, CONFIG.DISPLAY_SHEET_ID), לשונית Songs — דער פומבי'דיגער בלאט ungvar.org/songs לייענט פון דארט.
 // א קובץ (mp3): אין דרייב, "ווער עס האט דעם לינק" — מ'שפילט אים אינעם בלאט אליין.
 const SONG_TAB = 'Songs';
-const SONG_HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by'];
+const SONG_HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec'];
+const PRIOS = [['1', '⭐ 1 Most'], ['2', '2 Only if known']];
 const SONG_FOLDER = 'ungvar.org – ניגונים';
 let SONGS = null; // null = נאך נישט געלאדנט
 let songsLoading = false;
@@ -1065,8 +1066,8 @@ const songSheet = () => otherSheet(CONFIG.DISPLAY_SHEET_ID);
 async function loadSongs() {
   const sh = songSheet();
   let rows;
-  try { rows = await sh.read(`${SONG_TAB}!A1:K2000`); } catch { await sh.addTab(SONG_TAB); await sh.write(`${SONG_TAB}!A1:K1`, [SONG_HEAD]); rows = [SONG_HEAD]; }
-  if (!rows.length || rows[0][0] !== 'song_id') { await sh.write(`${SONG_TAB}!A1:K1`, [SONG_HEAD]); rows = [SONG_HEAD, ...rows.filter((r) => r[0] && r[0] !== 'song_id')]; }
+  try { rows = await sh.read(`${SONG_TAB}!A1:N2000`); } catch { await sh.addTab(SONG_TAB); await sh.write(`${SONG_TAB}!A1:N1`, [SONG_HEAD]); rows = [SONG_HEAD]; }
+  if (!rows.length || rows[0][0] !== 'song_id') { await sh.write(`${SONG_TAB}!A1:N1`, [SONG_HEAD]); rows = [SONG_HEAD, ...rows.filter((r) => r[0] && r[0] !== 'song_id')]; }
   SONGS = rows.slice(1).filter((r) => r[0]).map((r) => Object.fromEntries(SONG_HEAD.map((k, i) => [k, String(r[i] ?? '')])));
 }
 let songSaveT = null;
@@ -1076,8 +1077,8 @@ function saveSongs(now = false) {
   const go = () => { songSaving = songSaving.then(async () => {
     const sh = songSheet();
     const list = [...SONGS].sort((a, b) => Number(a.event_id) - Number(b.event_id) || Number(a.ord) - Number(b.ord));
-    await sh.clear(`${SONG_TAB}!A2:K2000`);
-    if (list.length) await sh.write(`${SONG_TAB}!A1:K${list.length + 1}`, [SONG_HEAD, ...list.map((x) => SONG_HEAD.map((k) => x[k] ?? ''))]);
+    await sh.clear(`${SONG_TAB}!A2:N2000`);
+    if (list.length) await sh.write(`${SONG_TAB}!A1:N${list.length + 1}`, [SONG_HEAD, ...list.map((x) => SONG_HEAD.map((k) => x[k] ?? ''))]);
   }).catch((e) => ui.toast(ui.friendlyError(e), 'error')); };
   if (now) go(); else songSaveT = setTimeout(go, 900);
 }
@@ -1091,6 +1092,8 @@ function ytInfo(url) {
   const t = u.match(/[?&#](?:t|start)=(\d+)(?:s)?/);
   return { id: m[1], start: t ? Number(t[1]) : 0 };
 }
+const recUrl = (id) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+const recPlayer = (s) => `<audio class="sb-sp-r" controls autoplay src="${recUrl(s.rec)}" onerror="this.outerHTML='<iframe class=&quot;sb-sp-a&quot; src=&quot;https://drive.google.com/file/d/${encodeURIComponent(s.rec)}/preview&quot;></iframe>'"></audio>`;
 const songPlayer = (s) => {
   if (s.file_id) return `<iframe class="sb-sp-a" src="https://drive.google.com/file/d/${encodeURIComponent(s.file_id)}/preview" allow="autoplay" loading="lazy"></iframe>`;
   const y = ytInfo(s.yt);
@@ -1118,9 +1121,12 @@ function songsHtml() {
         <label class="sb-cf"><span>ניגון</span><input data-sf="title" data-sid="${id}" value="${h(s.title)}" placeholder="נאמען פונעם ניגון"></label>
         <label class="sb-cf"><span>יוטיוב / לינק</span><input data-sf="yt" data-sid="${id}" value="${h(s.yt)}" dir="ltr" placeholder="https://youtu.be/…"></label>
         <span class="sb-sg-file">${s.file_id ? `<span class="sb-chip on">🎧 קובץ <button type="button" class="sb-x" data-sfx="${id}" title="ארויסנעמען דעם קובץ">✕</button></span>` : `<button type="button" class="sb-btn" data-sup="${id}" title="ארויפלייגן א mp3 פונעם קאמפיוטער">🎧 קובץ</button>`}</span>
+        <span class="sb-sg-file">${s.rec ? `<span class="sb-chip on">🎙 הקלטה <button type="button" class="sb-x" data-srx="${id}" title="אויסמעקן די הקלטה">✕</button></span>` : `<button type="button" class="sb-btn" data-srec="${id}" title="אויפנעמען א זמזום פונעם מיקראפאן">🎙 הקלטה</button>`}</span>
         ${moves}</div>
+      <div class="sb-sg-l"><label class="sb-cf sm2"><span>חשיבות</span><select data-sf="prio" data-sid="${id}"><option value="">—</option>${PRIOS.map(([v, l]) => `<option value="${v}"${s.prio === v ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>
+        <label class="sb-sg-learn ${s.learn ? 'on' : ''}"><input type="checkbox" data-slearn="${id}"${s.learn ? ' checked' : ''}> 🆕 נייע זיך אויסצולערנען</label></div>
       <div class="sb-sg-l"><label class="sb-cf wide"><span>וואס צו שפילן / ווי אזוי</span><textarea data-sf="note" data-sid="${id}" rows="1">${h(s.note)}</textarea></label></div>
-      ${has ? `<div class="sb-sg-l"><button type="button" class="sb-btn gold" data-splay="${id}">▶ הערן</button>${s.yt && !y && !s.file_id ? '' : ''}<div class="sb-sg-pl" id="sb-pl-${id}"></div></div>` : (s.yt ? `<div class="sb-sg-l sb-muted">⚠ דער לינק איז נישט פון יוטיוב — אויפן בלאט ווערט ער געוויזן ווי א לינק</div>` : '')}
+      ${has || s.rec ? `<div class="sb-sg-l">${has ? `<button type="button" class="sb-btn gold" data-splay="${id}">▶ הערן</button>` : ''}${s.rec ? `<button type="button" class="sb-btn gold" data-srplay="${id}">🎙 זמזום</button>` : ''}<div class="sb-sg-pl" id="sb-pl-${id}"></div></div>` : ''}${s.yt && !y ? `<div class="sb-sg-l sb-muted">⚠ דער לינק איז נישט פון יוטיוב — אויפן בלאט ווערט ער געוויזן ווי א לינק</div>` : ''}
     </div>`;
   };
   return `<div class="sb-bar sb-filters"><label>אירוע <select id="sb-sev">${events().map((e) => `<option value="${h(e.event_id)}"${String(e.event_id) === String(eid) ? ' selected' : ''}>${h(evName(e))}</option>`).join('')}</select></label>
@@ -1129,7 +1135,8 @@ function songsHtml() {
       <a class="sb-btn gold" href="${h(pub)}" target="_blank" rel="noopener">🌐 דער פומבי'דיגער בלאט</a>
       <button type="button" class="sb-btn" id="sb-s-copy" title="${h(pub)}">📋 קאפירן דעם לינק</button></div>
     <p class="sb-muted">דער פומבי'דיגער בלאט (פאר די זינגער און דעם ארקעסטער): <b dir="ltr">${h(pub.replace(/^https?:\/\//, ''))}</b> — יעדע ענדערונג דא ווייזט זיך דארט באלד.</p>
-    <div class="sb-sgs">${list.map(row).join('') || '<p class="sb-empty">נאך גארנישט — לייגט צו א כותרת אדער א ניגון</p>'}</div>
+    <div class="sb-sgs">${list.map((s, i) => row(s, i) + ((i === list.length - 1 || list[i + 1].kind === 'head') && list.some((x, j) => j <= i && x.kind === 'head')
+      ? `<button type="button" class="sb-sg-addin" data-saddafter="${h(s.song_id)}">＋ ניגון אין דער גרופע${(() => { const hd = [...list.slice(0, i + 1)].reverse().find((x) => x.kind === 'head'); return hd?.title ? ` "${h(hd.title)}"` : ''; })()}</button>` : '')).join('') || '<p class="sb-empty">נאך גארנישט — לייגט צו א כותרת אדער א ניגון</p>'}</div>
     <div class="sb-bar"><button type="button" class="sb-btn" id="sb-s-head">＋ כותרת</button><button type="button" class="sb-btn gold" id="sb-s-add">＋ ניגון</button></div>`;
 }
 function wireSongs(main) {
@@ -1141,11 +1148,19 @@ function wireSongs(main) {
   const add = (kind) => {
     const list = songsOf(eid);
     const id = String(Math.max(0, ...(SONGS || []).map((s) => Number(s.song_id) || 0)) + 1);
-    SONGS.push({ song_id: id, event_id: eid, event_title: evName(ev), ord: String((Number(list[list.length - 1]?.ord) || 0) + 1), kind, title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by() });
+    SONGS.push({ song_id: id, event_id: eid, event_title: evName(ev), ord: String((Number(list[list.length - 1]?.ord) || 0) + 1), kind, title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '' });
     saveSongs(true); draw();
     setTimeout(() => { const ins = $$('[data-sf="title"]'); ins[ins.length - 1]?.focus(); }, 30);
   };
   $('#sb-s-head', main).onclick = () => add('head');
+  $$('[data-saddafter]', main).forEach((b) => { b.onclick = () => {
+    const list = songsOf(eid); const i = list.findIndex((x) => x.song_id === b.dataset.saddafter);
+    const id = String(Math.max(0, ...(SONGS || []).map((x) => Number(x.song_id) || 0)) + 1);
+    const obj = { song_id: id, event_id: eid, event_title: evName(ev), ord: '0', kind: 'song', title: '', yt: '', file_id: '', note: '', updated_at: songStamp(), by: by(), prio: '', learn: '', rec: '' };
+    list.splice(i + 1, 0, obj); list.forEach((x, k) => { x.ord = String(k + 1); }); SONGS.push(obj);
+    saveSongs(true); draw();
+    setTimeout(() => { document.querySelector(`[data-sf="title"][data-sid="${id}"]`)?.focus(); }, 30);
+  }; });
   $('#sb-s-add', main).onclick = () => add('song');
   $$('[data-sf]', main).forEach((el) => el.addEventListener('input', () => {
     const s = SONGS.find((x) => x.song_id === el.dataset.sid); if (!s) return;
@@ -1169,8 +1184,8 @@ function wireSongs(main) {
   $$('[data-splay]', main).forEach((b) => { b.onclick = () => {
     const s = SONGS.find((x) => x.song_id === b.dataset.splay); const box = document.getElementById(`sb-pl-${b.dataset.splay}`);
     if (!s || !box) return;
-    if (box.innerHTML) { box.innerHTML = ''; b.textContent = '▶ הערן'; return; }
-    box.innerHTML = songPlayer(s); b.textContent = '⏹ צומאכן';
+    if (box.dataset.k === 'play') { box.innerHTML = ''; box.dataset.k = ''; b.textContent = '▶ הערן'; return; }
+    box.innerHTML = songPlayer(s); box.dataset.k = 'play'; b.textContent = '⏹ צומאכן';
   }; });
   $$('[data-sup]', main).forEach((b) => { b.onclick = async () => {
     try { await ensureDriveScope(); } catch { ui.toast('אן דער הרשאה פאר דרייב קען מען נישט ארויפלייגן', 'error'); return; }
@@ -1188,12 +1203,90 @@ function wireSongs(main) {
     });
     inp.click();
   }; });
+  $$('[data-slearn]', main).forEach((el) => { el.onchange = () => { const s = SONGS.find((x) => x.song_id === el.dataset.slearn); if (!s) return; s.learn = el.checked ? '1' : ''; s.updated_at = songStamp(); s.by = by(); saveSongs(true); el.closest('label').classList.toggle('on', el.checked); }; });
+  $$('[data-srx]', main).forEach((b) => { b.onclick = () => { const s = SONGS.find((x) => x.song_id === b.dataset.srx); if (!s) return; if (!confirm('אויסמעקן די הקלטה?')) return; s.rec = ''; saveSongs(true); draw(); }; });
+  $$('[data-srplay]', main).forEach((b) => { b.onclick = () => {
+    const s = SONGS.find((x) => x.song_id === b.dataset.srplay); const box = document.getElementById(`sb-pl-${b.dataset.srplay}`);
+    if (!s || !box) return;
+    if (box.dataset.k === 'rec') { box.innerHTML = ''; box.dataset.k = ''; return; }
+    box.innerHTML = recPlayer(s); box.dataset.k = 'rec';
+  }; });
+  $$('[data-srec]', main).forEach((b) => { b.onclick = async () => {
+    try { await ensureDriveScope(); } catch { ui.toast('אן דער הרשאה פאר דרייב קען מען נישט אפהיטן', 'error'); return; }
+    recordSong(b.dataset.srec, by);
+  }; });
   $('#sb-s-copy', main).onclick = async () => { const pub = `${location.origin}/songs/?e=${encodeURIComponent(eid)}`; try { await navigator.clipboard.writeText(pub); ui.toast('✓ דער לינק איז קאפירט'); } catch { ui.toast(pub); } };
   $('#sb-s-pr', main).onclick = () => {
     let n = 0;
-    const body = songsOf(eid).map((s) => (s.kind === 'head' ? `<h2 class="hd">${h(s.title)}</h2>` : `<div class="sg"><b>${(n += 1)}. ${h(s.title)}</b>${s.note ? `<div class="nt">${h(s.note).replace(/\n/g, '<br>')}</div>` : ''}</div>`)).join('');
-    printWin(`ניגונים – ${evName(ev)}`, body, '.hd{background:#0b1733;color:#f2d98c;padding:4px 10px;border-radius:6px;font-size:18px;margin:14px 0 6px}.sg{border-bottom:1px solid #e2cf9f;padding:5px 2px;font-size:15px}.nt{font-size:13px;color:#555;margin-top:2px}');
+    const body = songsOf(eid).map((s) => (s.kind === 'head' ? `<h2 class="hd">${h(s.title)}</h2>` : `<div class="sg"><b>${(n += 1)}. ${h(s.title)}</b>${s.prio ? ` <span class="pr">${h((PRIOS.find(([v]) => v === s.prio) || ['', ''])[1])}</span>` : ''}${s.learn ? ' <span class="pr">🆕 נייע זיך אויסצולערנען</span>' : ''}${s.note ? `<div class="nt">${h(s.note).replace(/\n/g, '<br>')}</div>` : ''}</div>`)).join('');
+    printWin(`ניגונים – ${evName(ev)}`, body, '.hd{background:#0b1733;color:#f2d98c;padding:4px 10px;border-radius:6px;font-size:18px;margin:14px 0 6px}.sg{border-bottom:1px solid #e2cf9f;padding:5px 2px;font-size:15px}.nt{font-size:13px;color:#555;margin-top:2px}.pr{font-size:12px;border:1px solid #b8902f;border-radius:999px;padding:0 6px;margin-inline-start:6px}');
   };
+}
+
+
+/** 🎙 אויפנעמען א זמזום: מיקראפאן → WAV (מאנא, 22kHz) → דרייב (פתוח פאר ווער עס האט דעם לינק) */
+function encodeWav(buf) {
+  const rate = 22050;
+  const src = buf.getChannelData(0);
+  const ratio = buf.sampleRate / rate;
+  const n = Math.floor(src.length / ratio);
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const ws = (o, t) => { for (let i = 0; i < t.length; i += 1) out.setUint8(o + i, t.charCodeAt(i)); };
+  ws(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); ws(36, 'data'); out.setUint32(40, n * 2, true);
+  let peak = 0; for (let i = 0; i < src.length; i += 1) peak = Math.max(peak, Math.abs(src[i]));
+  const gain = peak > 0.01 ? Math.min(4, 0.95 / peak) : 1;
+  for (let i = 0; i < n; i += 1) { const v = Math.max(-1, Math.min(1, src[Math.floor(i * ratio)] * gain)); out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  return new Blob([out], { type: 'audio/wav' });
+}
+function recordSong(sid, by) {
+  const s = SONGS.find((x) => x.song_id === sid); if (!s) return;
+  let stream = null; let rec = null; let chunks = []; let t0 = 0; let tick = null; let wav = null; let url = '';
+  const d = sbDialog(`<h3>🎙 הקלטה — ${h(s.title || 'ניגון')}</h3>
+    <div class="sb-rec"><div class="sb-rec-t" id="sb-rec-t">0:00</div>
+      <div class="sb-bar" id="sb-rec-c"><button type="button" class="sb-btn gold sb-bigup" id="sb-rec-go">🔴 אנהייבן</button></div>
+      <div id="sb-rec-p"></div><p class="sb-muted" id="sb-rec-m">דרוקט "אנהייבן" און זמזמט דעם ניגון. דער בלעטער וועט פרעגן צו ערלויבן דעם מיקראפאן.</p></div>`, 'sm');
+  const fmt = (ms) => { const x = Math.floor(ms / 1000); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+  const stopAll = () => { clearInterval(tick); try { if (rec?.state === 'recording') rec.stop(); } catch { /* */ } stream?.getTracks().forEach((t) => t.stop()); };
+  const ctl = (html) => { $('#sb-rec-c', d).innerHTML = html; };
+  const start = async () => {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } }); } catch { $('#sb-rec-m', d).textContent = '⚠ מ\'האט נישט ערלויבט דעם מיקראפאן (אדער ס\'איז נישטא קיין מיקראפאן)'; return; }
+    chunks = []; wav = null; $('#sb-rec-p', d).innerHTML = ''; $('#sb-rec-t', d).textContent = '0:00';
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      try {
+        const raw = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = await ac.decodeAudioData(await raw.arrayBuffer()); ac.close();
+        wav = encodeWav(buf);
+      } catch {
+        wav = null; $('#sb-rec-m', d).textContent = '⚠ די הקלטה איז נישט געלונגען — פרובירט נאכאמאל';
+        ctl('<button type="button" class="sb-btn gold" id="sb-rec-go">🔁 נאכאמאל</button>'); $('#sb-rec-go', d).onclick = start; return;
+      }
+      if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(wav);
+      $('#sb-rec-p', d).innerHTML = `<audio controls src="${url}" class="sb-sp-r"></audio>`;
+      $('#sb-rec-m', d).textContent = 'הערט זיך צו. גוט? — "אפהיטן". נישט גוט? — "נאכאמאל".';
+      ctl('<button type="button" class="sb-btn" id="sb-rec-go">🔁 נאכאמאל</button><button type="button" class="sb-btn gold sb-bigup" id="sb-rec-save">✓ אפהיטן</button>');
+      $('#sb-rec-go', d).onclick = start;
+      $('#sb-rec-save', d).onclick = () => run(async () => {
+        $('#sb-rec-save', d).disabled = true; $('#sb-rec-m', d).textContent = '⬆ מ\'היט אפ…';
+        const folder = await driveFolder(SONG_FOLDER);
+        const id = await driveUpload(wav, `${(s.title || 'ניגון').slice(0, 40)} - זמזום.wav`, folder);
+        await drivePublic(id);
+        const cur = SONGS.find((x) => x.song_id === sid); if (cur) { cur.rec = id; cur.updated_at = songStamp(); cur.by = by(); }
+        saveSongs(true); ui.toast('✓ די הקלטה איז אפגעהיט'); d.close(); draw();
+      });
+    };
+    rec.start(); t0 = Date.now();
+    $('#sb-rec-m', d).textContent = '🔴 מ\'נעמט אויף… זמזמט דעם ניגון';
+    ctl('<button type="button" class="sb-btn gold sb-bigup" id="sb-rec-stop">⏹ אפשטעלן</button>');
+    $('#sb-rec-stop', d).onclick = () => { clearInterval(tick); rec.stop(); };
+    tick = setInterval(() => { $('#sb-rec-t', d).textContent = fmt(Date.now() - t0); if (Date.now() - t0 > 10 * 60 * 1000) { clearInterval(tick); rec.stop(); } }, 250);
+  };
+  $('#sb-rec-go', d).onclick = start;
+  d.addEventListener('close', () => { stopAll(); if (url) URL.revokeObjectURL(url); });
 }
 
 // ---------- הזמנת אדמו"רים ----------
@@ -1794,6 +1887,14 @@ body.sb-mode{background:#0b1733 radial-gradient(ellipse at top,#17295a 0%,#0b173
 .sb-sg-pl{flex:1 1 100%}.sb-sg-pl:empty{display:none}
 .sb-sp-y{width:100%;max-width:560px;aspect-ratio:16/9;border:0;border-radius:8px}
 .sb-sp-a{width:100%;max-width:560px;height:90px;border:0;border-radius:8px;background:#fff}
+.sb-sp-r{width:100%;max-width:560px;display:block}
+.sb-cf.sm2{min-width:140px;flex:0 0 170px}
+.sb-sg-learn{display:inline-flex;align-items:center;gap:5px;font-size:14px;border:1px dashed #c9b27a;border-radius:999px;padding:3px 10px;cursor:pointer;align-self:center}
+.sb-sg-learn.on{background:#cfe0f7;border-style:solid;border-color:#123d73;color:#123d73;font-weight:700}
+.sb-rec{text-align:center}.sb-rec-t{font-size:42px;font-weight:700;margin:6px 0;font-variant-numeric:tabular-nums}
+.sb-rec .sb-bar{justify-content:center}
+.sb-sg-addin{align-self:flex-start;font:inherit;font-size:13px;cursor:pointer;border:1.5px dashed #c9a24a;background:#fffaf0;color:#5a4a20;border-radius:999px;padding:3px 14px;margin:0 30px 4px 0}
+.sb-sg-addin:hover{background:#f6dc8f}
 .sb-dropzone{grid-column:1/-1;text-align:center;border:2px dashed #c9b27a;border-radius:14px;padding:50px 10px;font-size:20px;color:#7a6f58;line-height:1.7}
 .sb-dropzone small{font-size:14px}
 /* קארטלעך (צייטונגען, שילדן) */
