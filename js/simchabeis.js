@@ -1058,7 +1058,7 @@ function wireAshal(main) {
 // א קובץ (mp3): אין דרייב, "ווער עס האט דעם לינק" — מ'שפילט אים אינעם בלאט אליין.
 const SONG_TAB = 'Songs';
 const SONG_HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec'];
-const PRIOS = [['1', '⭐ 1 Most'], ['2', '2 Only if known']];
+const PRIOS = [['1', '⭐ Must'], ['2', 'Only if known']];
 const SONG_FOLDER = 'ungvar.org – ניגונים';
 let SONGS = null; // null = נאך נישט געלאדנט
 let songsLoading = false;
