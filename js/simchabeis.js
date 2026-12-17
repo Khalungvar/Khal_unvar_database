@@ -905,8 +905,19 @@ function wireWho(main, tab) {
 const addWhoBar = (tab, label, key = tab) => `<div class="sb-bar sb-addbar">➕ ${h(label)} פון די כרטיסן: ${pickerHtml(`sb-aw-${key}`)}
   <span class="sb-muted">אדער</span><button type="button" class="sb-btn" id="sb-aw-free-${key}">✍ מיט א נאמען (נישט אין די כרטיסן)</button></div>`;
 function wireAddWho(main, tab, base = {}, key = tab) {
-  wirePicker(`sb-aw-${key}`, (c) => run(async () => { await save(tab, { ...base, ...fromCard(tab, {}, c) }); draw(); }));
-  $(`#sb-aw-free-${key}`, main)?.addEventListener('click', () => run(async () => { await save(tab, { ...base, name: '' }); draw(); setTimeout(() => { $$('[data-tf="name"]').find((x) => !x.value)?.focus(); }, 50); }));
+  // נאכן צולייגן: מ'מעקט אויס דאס זוכן (אז די נייע שורה זאל זיך באווייזן), און מ'ווייזט/צייכנט אן די נייע שורה
+  const showNew = (id) => setTimeout(() => {
+    const bs = [...document.querySelectorAll(`[data-tdel="${id}"][data-tab="${tab}"]`)];
+    const bt = key === 'lodge' ? bs[bs.length - 1] : bs[0];
+    const el = bt?.closest('.sb-crow, tr');
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.style.outline = '3px solid #c9a227'; el.style.outlineOffset = '2px'; setTimeout(() => { el.style.outline = ''; }, 4000);
+    const nm = el.querySelector('[data-tf="name"]'); if (nm && !nm.value) nm.focus({ preventScroll: true });
+  }, 80);
+  const clearQ = () => { V.q = ''; };
+  wirePicker(`sb-aw-${key}`, (c) => run(async () => { clearQ(); const id = await save(tab, { ...base, ...fromCard(tab, {}, c) }); draw(); showNew(id); }));
+  $(`#sb-aw-free-${key}`, main)?.addEventListener('click', () => run(async () => { clearQ(); const id = await save(tab, { ...base, name: '' }); draw(); showNew(id); }));
 }
 const qMatch = (r, q, keys) => { const s = String(q || '').trim().toLowerCase(); if (!s) return true; return [whoName(r), ...keys.map((k) => r[k])].join(' ').toLowerCase().includes(s) || (digits(s).length >= 4 && keys.some((k) => digits(r[k]).includes(digits(s)))); };
 const searchBar = (ph) => `<input type="search" id="sb-q" placeholder="${h(ph)}" value="${h(V.q)}">`;
