@@ -958,12 +958,13 @@ const peopleOf = (g) => { const t = fourOf(g).reduce((a, b) => a + b, 0); return
 const hostLoad = (x) => guestsOfHost(x).reduce((s, g) => s + peopleOf(g), 0);
 const hostLabel = (x) => (x ? `${whoName(x) || '—'}${x.address ? ` – ${x.address}` : ''} (${hostLoad(x)}${x.beds ? `/${x.beds}` : ''})` : '');
 const MEALS = ['ביידע סעודות', 'נאר ליל שבת קודש', 'נאר שבת קודש ביום'];
-const PERIODS = ['שבת שבע ברכות', 'לויט די דאטעס אין דער הערה'];
+const PERIODS = ['שבת שבע ברכות', 'לויט די דאטעס אין דער הערה', 'נישט פאר שבת'];
+const noShab = (g) => g.lodge && g.period === PERIODS[2];
 const FOUR = [['men', 'מענער', 'text', 'sm'], ['women', 'פרויען', 'text', 'sm'], ['boys', 'אינגלעך', 'text', 'sm'], ['girls', 'מיידלעך', 'text', 'sm']];
 const MEAL_COLS = [['name', 'נאמען', 'who'], ['phone', 'טעלעפאן'], ...FOUR, ['meal', 'סעודה', MEALS], ['note', 'הערה', 'area']];
 const LODGE_COLS = [['name', 'גאסט', 'who'], ['phone', 'טעלעפאן'], ['period', 'ווען', PERIODS], ['host_id', 'ביי וועמען', 'host'], ...FOUR, ['meal', 'סעודה', MEALS], ['note', 'הערה', 'area']];
 const ASH_BASE = { meal: MEALS[0] };
-const atMeal = (g, which) => { const m = g.meal || MEALS[0]; return m === MEALS[0] || m === which; };
+const atMeal = (g, which) => { if (noShab(g)) return false; const m = g.meal || MEALS[0]; return m === MEALS[0] || m === which; };
 function mealSum(list, which) {
   const t = [0, 0, 0, 0];
   list.filter((g) => atMeal(g, which)).forEach((g) => fourOf(g).forEach((n, i) => { t[i] += n; }));
@@ -991,7 +992,7 @@ function ashalHtml() {
   }
   const all = [...(D.SbAshGuests || [])];
   const byNm = (a, b) => whoName(a).localeCompare(whoName(b), 'he');
-  const meals = all.filter((g) => qMatch(g, V.q, ['phone', 'note'])).sort((a, b) => (a.lodge ? 1 : 0) - (b.lodge ? 1 : 0) || byNm(a, b));
+  const meals = all.filter((g) => !noShab(g) && qMatch(g, V.q, ['phone', 'note'])).sort((a, b) => (a.lodge ? 1 : 0) - (b.lodge ? 1 : 0) || byNm(a, b));
   const hf = V.f.caller;
   const lodge = all.filter((g) => g.lodge && (!hf || (hf === '-' ? !g.host_id : String(g.host_id) === hf)) && qMatch(g, V.q, ['phone', 'note'])).sort(byNm);
   const lodgeAll = all.filter((g) => g.lodge);
@@ -1040,7 +1041,7 @@ function wireAshal(main) {
     const rows = list.map((r) => rowPlain(r, cols));
     return { title, labels: cols.map(([, l]) => l), rows, sums };
   };
-  const mealList = () => [...all].sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+  const mealList = () => all.filter((g) => !noShab(g)).sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
   const lodgeList = () => all.filter((g) => g.lodge).sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
   const MC = [...MEAL_COLS, ['lodge', 'לינה', 'lodgemark']];
   $('#sb-m-xl', main).onclick = () => { const d = dump('', MC, mealList()); downloadXlsx('אשל-סעודות', d.labels, d.rows); };
