@@ -988,12 +988,46 @@ const sumCard = (title, t) => `<div class="sb-msum"><b>${h(title)}</b>
 const HOST_COLS = [['name', 'בעל אכסניא', 'who'], ['address', 'אדרעס'], ['phone', 'טעלעפאן'], ['phone2', 'נאך א טעלעפאן'], ['beds', 'בעטן', 'text', 'sm'], ['nights', 'פריי אויף וועלכע נעכט'], ['note', 'הערה', 'area']];
 const setting = (k) => (D.SbSettings || []).find((s) => s.key === k);
 async function setSetting(k, value) { const s = setting(k); await save('SbSettings', { ...(s || { key: k }), value }); }
+// ---- איבערבליק (נאר צו קוקן, אן עדיטירן) ----
+const gPhone = (g) => g.phone || formatPhone(phoneOfC(contactOf(g.contact_id))) || '';
+const hostEmpty = (x) => !whoName(x) && !x.address && !x.phone;
+const guestEmpty = (g) => !whoName(g) && !g.phone && !g.contact_id;
+const fourTxt = (g) => { const [m, w, b, gl] = fourOf(g); const p = [m && `${m} מענער`, w && `${w} פרויען`, b && `${b} אינגלעך`, gl && `${gl} מיידלעך`].filter(Boolean).join(' · '); return p || ''; };
+function ashOverview() {
+  const hs = hosts().filter((x) => !hostEmpty(x));
+  const gs = (D.SbAshGuests || []).filter((g) => g.lodge && !guestEmpty(g));
+  const hostIds = new Set(hs.map((x) => String(x.host_id)));
+  const busy = hs.filter((x) => guestsOfHost(x).some((g) => g.lodge));
+  const free = hs.filter((x) => !guestsOfHost(x).some((g) => g.lodge));
+  const loose = gs.filter((g) => !g.host_id || !hostIds.has(String(g.host_id))).sort((a, b) => whoName(a).localeCompare(whoName(b), 'he'));
+  const ppl = (l) => l.reduce((t, g) => t + peopleOf(g), 0);
+  const gLine = (g) => `<li><b>${h(whoName(g) || '—')}</b>${gPhone(g) ? ` <span dir="ltr">${h(gPhone(g))}</span>` : ''}
+      <span class="ov-tag">${peopleOf(g)} נפשות${fourTxt(g) ? ` (${h(fourTxt(g))})` : ''}</span>${g.period ? `<span class="ov-tag">${h(g.period)}</span>` : ''}${g.note ? `<div class="ov-note">${h(g.note)}</div>` : ''}</li>`;
+  const hHead = (x) => `<div class="ov-hh"><b>🏠 ${h(whoName(x) || '—')}</b>${x.address ? ` · ${h(x.address)}` : ''}${x.phone ? ` · <span dir="ltr">${h(x.phone)}</span>` : ''}${x.beds ? `<div class="ov-note">בעטן: ${h(x.beds)}</div>` : ''}</div>`;
+  const body = `<div class="ov-sum"><span>🏠 דירות <b>${hs.length}</b></span><span>✅ באזעצט <b>${busy.length}</b></span><span>🟢 נאך פריי <b>${free.length}</b></span><span>🛏 געסט <b>${gs.length}</b> (${ppl(gs)} נפשות)</span><span class="${loose.length ? 'ov-warn' : ''}">⚠ נאך נישט איינגעטיילט <b>${loose.length}</b> (${ppl(loose)} נפשות)</span></div>
+    <h3>⚠ געסט וואס זענען נאך נישט איינגעטיילט (${loose.length})</h3>
+    ${loose.length ? `<ul class="ov-list">${loose.map(gLine).join('')}</ul>` : '<p class="ov-ok">✓ אלע געסט זענען איינגעטיילט</p>'}
+    <h3>🟢 דירות וואס זענען נאך פריי (${free.length})</h3>
+    ${free.length ? `<div class="ov-grid">${free.map((x) => `<div class="ov-card">${hHead(x)}${x.note ? `<div class="ov-note">${h(x.note)}</div>` : ''}</div>`).join('')}</div>` : '<p class="ov-ok">אלע דירות זענען באזעצט</p>'}
+    <h3>✅ ווער שלאפט ביי וועמען (${busy.length} דירות)</h3>
+    <div class="ov-grid">${busy.map((x) => { const l = guestsOfHost(x).filter((g) => g.lodge); return `<div class="ov-card">${hHead(x)}<div class="ov-cnt">${l.length} משפחות · ${ppl(l)} נפשות</div><ul class="ov-list">${l.map(gLine).join('')}</ul></div>`; }).join('')}</div>`;
+  return body;
+}
+const OV_CSS = `.ov-sum{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.ov-sum span{background:#0b1733;color:#f2d98c;border-radius:8px;padding:5px 10px;font-size:14px}.ov-sum .ov-warn{background:#8a1c1c;color:#fff}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.ov-card{border:1px solid #b8902f;border-radius:10px;padding:8px 10px;background:#fffdf6;break-inside:avoid}
+.ov-hh{border-bottom:1px dashed #b8902f;padding-bottom:4px;margin-bottom:4px}.ov-cnt{font-size:12px;color:#6b5a2a}.ov-list{margin:4px 0;padding-inline-start:18px}.ov-list li{margin:4px 0}
+.ov-tag{display:inline-block;background:#f3e7cc;border-radius:6px;padding:0 6px;margin-inline-start:6px;font-size:12px}.ov-note{font-size:12px;color:#555}.ov-ok{color:#1b6b2a}`;
 function ashalHtml() {
   const resp = splitIds(setting('ashal_askanim')?.value);
   const head = `<div class="sb-bar sb-evlists"><b>🤝 אחראים אויף אש"ל:</b>
       ${resp.map((id) => `<span class="sb-chip on">${h(askanName(id))} <button type="button" class="sb-x" data-resx="${h(id)}" title="ארויסנעמען">✕</button></span>`).join('') || '<span class="sb-muted">נאך קיינער</span>'}
       <select id="sb-res-add">${askanOptions('', '➕ צולייגן אן עסקן…')}</select><span class="sb-sp"></span>
-      ${V.ash === 'hosts' ? '<button type="button" class="sb-btn gold" id="sb-ash-back">→ צוריק צו סעודות און לינה</button>' : `<button type="button" class="sb-btn gold" id="sb-ash-hosts">🏠 בעלי אכסניא (${(D.SbHosts || []).length})</button>`}</div>`;
+      ${V.ash === 'view' ? '' : '<button type="button" class="sb-btn gold" id="sb-ash-view">👁 איבערבליק – ווער שלאפט ביי וועמען</button>'}
+      ${V.ash === 'hosts' || V.ash === 'view' ? '<button type="button" class="sb-btn gold" id="sb-ash-back">→ צוריק צו סעודות און לינה</button>' : `<button type="button" class="sb-btn gold" id="sb-ash-hosts">🏠 בעלי אכסניא (${(D.SbHosts || []).length})</button>`}</div>`;
+  if (V.ash === 'view') {
+    return `${head}<div class="sb-bar"><h3 class="sb-h3">👁 לינה – איבערבליק</h3><span class="sb-sp"></span><button type="button" class="sb-btn" id="sb-ov-pr">🖨 דרוקן</button></div>
+      <style>${OV_CSS}</style><div class="sb-ov">${ashOverview()}</div>`;
+  }
   if (V.ash === 'hosts') {
     const list = hosts().filter((x) => qMatch(x, V.q, ['address', 'phone', 'phone2', 'nights', 'note']));
     return `${head}<h3 class="sb-h3">🏠 בעלי אכסניא</h3>${addWhoBar('SbHosts', 'א בעל אכסניא')}
@@ -1035,6 +1069,8 @@ function wireAshal(main) {
   $$('[data-resx]', main).forEach((b) => { b.onclick = () => run(async () => { await setSetting('ashal_askanim', splitIds(setting('ashal_askanim')?.value).filter((y) => y !== b.dataset.resx).join(',')); draw(); }); });
   $('#sb-ash-hosts', main)?.addEventListener('click', () => { V.ash = 'hosts'; V.q = ''; draw(); });
   $('#sb-ash-back', main)?.addEventListener('click', () => { V.ash = 'guests'; V.q = ''; draw(); });
+  $('#sb-ash-view', main)?.addEventListener('click', () => { V.ash = 'view'; V.q = ''; draw(); });
+  if (V.ash === 'view') { $('#sb-ov-pr', main).onclick = () => printWin('אש"ל – ווער שלאפט ביי וועמען', ashOverview(), OV_CSS); return; }
   $('#sb-fh', main)?.addEventListener('change', (x) => { V.f.caller = x.target.value; draw(); });
   $('#sb-hf-x', main)?.addEventListener('click', () => { V.f.caller = ''; draw(); });
   $$('[data-hshow]', main).forEach((b) => { b.onclick = () => { V.ash = 'guests'; V.f.caller = b.dataset.hshow; V.q = ''; draw(); }; });
