@@ -989,7 +989,7 @@ const HOST_COLS = [['name', 'בעל אכסניא', 'who'], ['address', 'אדרע
 const setting = (k) => (D.SbSettings || []).find((s) => s.key === k);
 async function setSetting(k, value) { const s = setting(k); await save('SbSettings', { ...(s || { key: k }), value }); }
 // ---- איבערבליק (נאר צו קוקן, אן עדיטירן) ----
-const gPhone = (g) => g.phone || formatPhone(phoneOfC(contactOf(g.contact_id))) || '';
+const gPhone = (g) => { if (g.phone) return g.phone; const c = g.contact_id && contactOf(g.contact_id); return c ? formatPhone(phoneOfC(c)) || '' : ''; };
 const hostEmpty = (x) => !whoName(x) && !x.address && !x.phone;
 const guestEmpty = (g) => !whoName(g) && !g.phone && !g.contact_id;
 const fourTxt = (g) => { const [m, w, b, gl] = fourOf(g); const p = [m && `${m} מענער`, w && `${w} פרויען`, b && `${b} אינגלעך`, gl && `${gl} מיידלעך`].filter(Boolean).join(' · '); return p || ''; };
