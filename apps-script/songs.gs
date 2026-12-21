@@ -5,8 +5,11 @@
  * הקוד לעריכה נשמר ב-Script Properties בשם EDIT_CODE (לא בקוד הזה — המאגר ציבורי).
  *
  * GET  ?action=events            → רשימת האירועים (מזהה + שם) מלשונית SbEvents
+ * GET  ?action=load              → {rev, rows} — די נייסטע ליסטע גלייך פונעם גיליון (פאר עריכה)
  * POST {action:'check', code}    → {ok:true} אם הקוד נכון
- * POST {action:'save', code, rows:[...]} → שומר את כל לשונית Songs (בגיליון התצוגה)
+ * POST {action:'save', code, rev, rows:[...]} → שומר את כל לשונית Songs (בגיליון התצוגה)
+ *      נאר אויב rev שטימט מיט דער לעצטער גירסא; אנדערש → {ok:false, error:'stale', rev, rows}
+ *      (אזוי קען אן אלטער אפענער פענצטער נישט אויסמעקן נייערע ענדערונגען)
  * POST {action:'upload', code, name, mime, data(base64)} → קובץ שמע לדרייב, פתוח לכל מי שיש לו קישור → {id}
  */
 var DISPLAY_SHEET_ID = '1hhrsXNhDCK7OGXOClTPE8pxOJ3EjmTmndH0r_qrms70';
@@ -14,6 +17,16 @@ var MAIN_SHEET_ID = '16gyhQ4W7p2DHjPMtdXldFynG1KUzDypGvTvYlS7cnJY';
 var TAB = 'Songs';
 var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec', 'nowords'];
 var FOLDER = 'ungvar.org – ניגונים';
+
+function rev_() { return Number(PropertiesService.getScriptProperties().getProperty('REV') || 0); }
+function readRows_() {
+  var sh = SpreadsheetApp.openById(DISPLAY_SHEET_ID).getSheetByName(TAB);
+  if (!sh) return [];
+  var v = sh.getDataRange().getDisplayValues();
+  if (!v.length) return [];
+  var h = v[0].map(function (x) { return String(x).trim(); });
+  return v.slice(1).map(function (r) { var o = {}; HEAD.forEach(function (k) { var i = h.indexOf(k); o[k] = i >= 0 ? String(r[i] || '') : ''; }); return o; }).filter(function (o) { return o.song_id; });
+}
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -38,6 +51,7 @@ function doGet(e) {
     }).sort(function (x, y) { return x.ord - y.ord || String(x.date).localeCompare(String(y.date)); });
     return out_({ ok: true, events: list });
   }
+  if (a === 'load') return out_({ ok: true, rev: rev_(), rows: readRows_() });
   return out_({ ok: true });
 }
 
@@ -49,7 +63,10 @@ function doPost(e) {
   if (b.action === 'save') {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
+    var newRev;
     try {
+      var cur = rev_();
+      if (b.rev == null || Number(b.rev) !== cur) return out_({ ok: false, error: 'stale', rev: cur, rows: readRows_() });
       var ss = SpreadsheetApp.openById(DISPLAY_SHEET_ID);
       var sh = ss.getSheetByName(TAB) || ss.insertSheet(TAB);
       var rows = (b.rows || []).map(function (o) { return HEAD.map(function (k) { return o[k] == null ? '' : String(o[k]); }); });
@@ -59,8 +76,10 @@ function doPost(e) {
         sh.getRange(2, 1, rows.length, HEAD.length).setNumberFormat('@').setValues(rows);
       }
       SpreadsheetApp.flush();
+      newRev = cur + 1;
+      PropertiesService.getScriptProperties().setProperty('REV', String(newRev));
     } finally { lock.releaseLock(); }
-    return out_({ ok: true, n: (b.rows || []).length });
+    return out_({ ok: true, n: (b.rows || []).length, rev: newRev });
   }
   if (b.action === 'upload') {
     var it = DriveApp.getFoldersByName(FOLDER);
