@@ -90,7 +90,7 @@
   var HEAD = ['song_id', 'event_id', 'event_title', 'ord', 'kind', 'title', 'yt', 'file_id', 'note', 'updated_at', 'by', 'prio', 'learn', 'rec', 'nowords'];
   var PRIOS = [['1', '⭐ Must'], ['2', 'Only if known']];
   var rows = [], sig = '', ev = new URLSearchParams(location.search).get('e') || '';
-  var editing = false, code = '', EVENTS = null, onlyLearn = false;
+  var editing = false, code = '', EVENTS = null, onlyLearn = false, rev = null;
   var $ = function (id) { return document.getElementById(id); };
   var all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
   var h = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -190,8 +190,16 @@
       saveT = null;
       if (saving) { again = true; return; }
       saving = true; status('⏳ היט אפ…');
-      api({ action: 'save', code: code, rows: rows }).then(function (r) {
+      if (rev == null) { saving = false; status('⏳ לאדט…'); saveT = setTimeout(go, 700); return; }
+      api({ action: 'save', code: code, rev: rev, rows: rows }).then(function (r) {
         saving = false;
+        if (!r.ok && r.error === 'stale') {
+          // עמעצער אנדערש האט שוין געטוישט די ליסטע — מ'היט נישט אפ אויף זיי, מ'לאדט די נייסטע
+          again = false; rows = r.rows || rows; rev = r.rev; sig = ''; render();
+          status('⚠ מ\'דארף ערשט רעפרעשן — די ליסטע איז דערווייל געטוישט געווארן. מ\'האט געלאדן די נייסטע; טוט נאכאמאל אייער לעצטע ענדערונג');
+          return;
+        }
+        if (r.ok && r.rev != null) rev = r.rev;
         if (!r.ok) { status(r.error === 'code' ? '⚠ דער קוד איז נישט גוט' : '⚠ נישט אפגעהיט'); if (r.error === 'code') { stopEdit(); askCode(); } return; }
         sig = ''; status('✓ אפגעהיט');
         if (again) { again = false; go(); }
@@ -328,10 +336,22 @@
     $('bar').innerHTML = '<span class="st" id="st">✏ עריכה</span><button type="button" id="done">✓ פארטיק</button>';
     $('done').onclick = function () { if (saveT) save(true); stopEdit(); };
     fetch(API + '?action=events').then(function (r) { return r.json(); }).then(function (r) { if (r.ok) { EVENTS = r.events; render(); } }).catch(function () { /* */ });
+    rev = null; fresh();
     render();
   }
+  // לאדט די נייסטע ליסטע גלייך פונעם גיליון (נישט פון קעש), מיט איר גירסא-נומער
+  function fresh() {
+    return fetch(API + '?action=load&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok || !editing) return;
+      if (rev !== null && r.rev === rev) return;
+      if (saveT || saving) return; // אן ענדערונג ווארט אויפצוהיטן — זי וועט זיך שוין באגעגענען מיט דער בדיקה
+      rows = r.rows; rev = r.rev; render();
+    }).catch(function () { /* */ });
+  }
+  // ווען מ'קומט צוריק צו א פענצטער וואס איז געווען פארמאכט/אין הינטערגרונט — לאדט מען איבער די נייסטע
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && editing) fresh(); });
   function stopEdit() {
-    editing = false;
+    editing = false; rev = null;
     $('bar').innerHTML = '<span id="upd"></span><button type="button" id="flt">🆕 נאר נייע זיך אויסצולערנען</button><button type="button" id="ref">⟳ דערהיינטיגן</button><button type="button" onclick="print()">🖨 דרוקן</button><button type="button" id="edit">✏ עריכה</button>';
     $('ref').onclick = function () { load(true); }; $('edit').onclick = askCode; $('flt').onclick = function () { onlyLearn = !onlyLearn; render(); };
     render();
