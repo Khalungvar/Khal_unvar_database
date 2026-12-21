@@ -3,7 +3,7 @@
 // די נתונים: לשוניות Sb* אינעם גיליון פונעם מאגר (SbEvents, SbGuests, SbAskanim, SbVendors, SbSchedule, SbFiles, SbPress, SbSigns, SbTasks).
 // SbGuests: נאר שורות מיט עפעס אינפארמאציע (צוגעלייגט / ארויסגענומען / פרטים) — די ליסטע אליין קומט פון דער מקור-ליסטע פונעם אירוע.
 // טעקעס (מודעות, בילדער): אין דרייב דורכן "עוזר התמונות" (drv:<id>), מ'זעט און מ'לאדט זיי ארונטער נאר פונעם אתר.
-import { state, saveRecord, deleteRecord, bulkSetContactFields } from './data.js';
+import { state, saveRecord, deleteRecord, bulkSetContactFields, saveCellEdits } from './data.js';
 import { readTabs, otherSheet, ensureDriveScope, driveFolder, driveUpload, drivePublic } from './google.js';
 import { CONFIG } from './config.js';
 import { downloadXlsx } from './excel.js';
@@ -157,8 +157,10 @@ function listsHtml() {
       <button type="button" class="sb-btn gold" id="sb-l-new">＋ נייע ליסטע</button></div>
     <div class="sb-lcards">${card(WEDDING, 'שמחת בית אונגוואר', centralList().length, true)}${sbLists().map((x) => card(x.list_id, x.name, sbMembers(x).length)).join('')}</div>`;
 }
-const listTable = (rows, extra) => tableHtml(['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן', ''],
-  rows.slice(0, V.shown).map((c, i) => [i + 1, `<a href="#" data-card="${h(c.contact_id)}">${h(nameOf(c))}</a>`, h(addrOf(c)), h(c.area || ''), `<span dir="ltr">${h(formatPhone(phoneOfC(c)))}</span>`, extra(c)]));
+const mobileOf = (c) => (state.phones.get(String(c.contact_id)) || {}).mobile || '';
+const cellInput = (c) => `<input type="tel" dir="ltr" class="sb-cell" data-mob="${h(c.contact_id)}" value="${h(mobileOf(c))}" placeholder="סעלפאן…" style="width:140px">`;
+const listTable = (rows, extra, cell) => tableHtml(['#', 'נאמען', 'אדרעס', 'געגנט', 'טעלעפאן', ...(cell ? ['📱 סעלפאן'] : []), ''],
+  rows.slice(0, V.shown).map((c, i) => [i + 1, `<a href="#" data-card="${h(c.contact_id)}">${h(nameOf(c))}</a>`, h(addrOf(c)), h(c.area || ''), `<span dir="ltr">${h(formatPhone(phoneOfC(c)))}</span>`, ...(cell ? [cellInput(c)] : []), extra(c)]));
 function centralHtml() {
   const all = sortC(centralList());
   const rows = all.filter((c) => matchQ(c, V.q));
@@ -199,7 +201,7 @@ function listEditHtml(l) {
       </section>
     </div>
     <div class="sb-bar"><input type="search" id="sb-q" placeholder="זוכן אין דער ליסטע…" value="${h(V.q)}"><span class="sb-count">${rows.length} / ${mem.length}</span></div>
-    ${listTable(rows, (c) => `<span class="sb-src">${viaFilter(l, c) ? 'סינון' : 'צוגעלייגט'}</span> <button type="button" class="sb-x" data-lrem="${h(c.contact_id)}" title="ארויסנעמען">✕</button>`)}
+    ${listTable(rows, (c) => `<span class="sb-src">${viaFilter(l, c) ? 'סינון' : 'צוגעלייגט'}</span> <button type="button" class="sb-x" data-lrem="${h(c.contact_id)}" title="ארויסנעמען">✕</button>`, true)}
     ${rows.length > V.shown ? '<button type="button" class="sb-btn sb-more" id="sb-more">ווייזן מער…</button>' : ''}`;
 }
 function wireLists(main) {
@@ -253,6 +255,13 @@ function wireLists(main) {
     if (viaFilter(cur, contactOf(id))) r.add(id);
     upd({ adds: a.join(','), removes: [...r].join(',') });
   }; });
+  // 📱 סעלפאן — ווערט גלייך אפגעהיט אין דעם כרטיס אויפן אתר (Phones › mobile)
+  $$('[data-mob]', main).forEach((inp) => { inp.onchange = () => run(async () => {
+    const raw = inp.value.trim(); const v = raw ? formatPhone(raw) : '';
+    if (raw && digits(raw).length < 7) { ui.toast('⚠ דער נומער איז צו קורץ'); return; }
+    await saveCellEdits([{ id: inp.dataset.mob, phones: { mobile: v } }]);
+    inp.value = v; ui.toast(`✓ סעלפאן אפגעהיט אין כרטיס`);
+  }); });
   $('#sb-l-del', main).onclick = () => run(async () => {
     if (!confirm(`אויסמעקן די ליסטע "${l.name}"? (די מענטשן בלייבן אין די כרטיסן)`)) return;
     await remove('SbLists', l); V.sbl = ''; draw();
