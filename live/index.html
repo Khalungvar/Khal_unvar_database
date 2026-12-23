@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="live-ver" content="3">
+  <meta name="live-ver" content="4">
   <title>שידור חי – קהל אונגוואר</title>
   <link rel="icon" type="image/png" href="../favicon.png">
   <style>
@@ -40,8 +40,8 @@
     // שידור חי של מצלמה אחת, עם קול — מהשרת של המצלמות דרך live.ungvar.org (HLS). הסיסמה רק בשרת, לא כאן.
     // כשהשידור נופל — מתחבר מחדש לבד. דפדפן שלא מנגן HLS בעצמו — מקבל את hls.js.
     const SRC = 'https://live.ungvar.org/live/index.m3u8';
-    // ▶ יוטיוב: כשיש כאן מזהה — הדף מראה את השידור החי מיוטיוב במקום השרת של המצלמות. להחזיר למצלמות: YT = ''.
-    const YT = 'aGRjG6sDthg';
+    // ▶ יוטיוב: כשיש כאן מזהה — הדף מראה את השידור החי מיוטיוב במקום השרת של המצלמות. להחזיר למצלמות: YT_ID = ''.
+    const YT_ID = 'aGRjG6sDthg';
     const NATIVE = !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
     let hls = null; let fixes = [];
     const v = document.getElementById('v'); const msg = document.getElementById('msg'); const live = document.getElementById('live');
@@ -117,7 +117,7 @@
       }, 180000);
     }
     sndBtn.onclick = () => { v.muted = !v.muted; v.play().catch(() => {}); setSnd(); };
-    if (YT) {
+    if (YT_ID) {
       // נגן יוטיוב (IFrame API) — מתחיל בלי קול (כך הדפדפן מרשה לנגן לבד); 🔇/🔊 או לחיצה מפעילים קול
       document.getElementById('crop').style.display = 'none'; msg.style.display = 'none';
       const box = document.getElementById('yt'); box.hidden = false; box.innerHTML = '<div id="ytp"></div>';
@@ -125,7 +125,7 @@
       const setYt = () => { sndBtn.textContent = muted ? '🔇' : '🔊'; document.body.classList.toggle('sound', !muted); };
       const unm = () => { if (!P) return; P.unMute(); P.setVolume(100); P.playVideo(); muted = false; setYt(); };
       window.onYouTubeIframeAPIReady = () => {
-        P = new YT_.Player('ytp', { videoId: YT, playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: Q.get('screen') === '1' ? 0 : 1 },
+        P = new YT_.Player('ytp', { videoId: YT_ID, playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: Q.get('screen') === '1' ? 0 : 1 },
           events: { onReady: (e) => { e.target.mute(); e.target.playVideo(); live.style.display = 'block'; if (Q.get('screen') === '1') setTimeout(unm, 1500); },
             onStateChange: (e) => { if (e.data === 0) setTimeout(() => P.playVideo(), 3000); } } });
       };
@@ -135,7 +135,7 @@
       if (Q.get('screen') === '1') document.addEventListener('click', (e) => { if (e.target !== sndBtn) unm(); });
     }
     document.getElementById('fs').onclick = () => { const el = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen).call(el)); };
-    if (!YT) start();
+    if (!YT_ID) start();
   </script>
 </body>
 </html>
