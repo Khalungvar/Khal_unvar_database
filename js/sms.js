@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { escapeHtml as h, nowStamp, digits, isWidow } from './util.js';
 import { evaluate, parseSaved, savedInScope, channel, openBuilder } from './lists.js';
 import { fromHebrew, toHebrew, todayIso } from './hebdate.js';
+import { zmanim } from './luach/zmanim.js';
 import { autoVars, fillTemplate, nextOccurrence, schedText, lineParts, modOf, renderAuto } from './luach/autovars.js';
 
 let ui = null;
@@ -165,6 +166,20 @@ export function ytDates() {
   });
   return { yt: yt.filter(Boolean).sort(), erev: erev.filter(Boolean).sort() };
 }
+// ---------- הדלקת נרות: פון דעמאלט ווערט ערב שבת / ערב יו"ט פארמאכט פאר שליחות ----------
+/** הדלקת נרות פון דעם טאג (ברוקלין, לויטן לוח) אין שעה'ן (16.2 = 16:12); אויב עס גייט נישט — די שעה פון די הגדרות */
+export function candleHr(day) {
+  try { const m = zmanim(day).candles; if (Number.isFinite(m)) return m / 60; } catch (e) { /* */ }
+  return Number(data?.config?.friday_cutoff) || 13;
+}
+const hrTxt = (hr) => `${Math.floor(hr)}:${String(Math.round((hr % 1) * 60)).padStart(2, '0')}`;
+/** די פריסטע הדלקת נרות פון א פרייטאג אין דעם קומענדיגן יאר — פאר הודעות וואס חזרן זיך יעדע וואך */
+function earliestCandleHr() {
+  let best = 24; const d = new Date(`${todayIso()}T12:00:00`);
+  while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
+  for (let i = 0; i < 53; i += 1) { const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; best = Math.min(best, candleHr(iso)); d.setDate(d.getDate() + 7); }
+  return best;
+}
 function blockedReason(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -173,7 +188,7 @@ function blockedReason(iso) {
   const c = data?.config || {};
   const { yt, erev } = ytDates();
   if (d.getDay() === 6 || yt.includes(day)) return t('smsBlockedShabbos');
-  if ((d.getDay() === 5 || erev.includes(day)) && hr >= (Number(c.friday_cutoff) || 13)) return t('smsBlockedErev');
+  if ((d.getDay() === 5 || erev.includes(day)) && hr >= candleHr(day)) return t('smsBlockedErev');
   if (hr < (Number(c.quiet_to) || 8) || hr >= (Number(c.quiet_from) || 21)) return t('smsBlockedHours');
   return '';
 }
@@ -466,7 +481,7 @@ const hebDay = (d) => ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט',
 /** א צייט וואס מ'טאר קיינמאל נישט שיקן → די סיבה (טעקסט), אדער '' */
 function alwaysForbidden(sc) {
   const c = data?.config || {};
-  const qTo = Number(c.quiet_to) || 8; const qFrom = Number(c.quiet_from) || 21; const cut = Number(c.friday_cutoff) || 13;
+  const qTo = Number(c.quiet_to) || 8; const qFrom = Number(c.quiet_from) || 21;
   const hm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
   if (sc.type === 'keyword') return '';
   if (sc.type === 'once') {
@@ -474,12 +489,12 @@ function alwaysForbidden(sc) {
     const d = new Date(`${at.slice(0, 10)}T12:00:00`); const hr = hm(at.slice(11));
     if (d.getDay() === 6) return t('csAuBadShab');
     if (hr != null && (hr < qTo || hr >= qFrom)) return t('csAuBadNight', { a: qTo, b: qFrom });
-    if (d.getDay() === 5 && hr != null && hr >= cut) return t('csAuBadErev', { c: cut });
+    if (d.getDay() === 5 && hr != null && hr >= candleHr(at.slice(0, 10))) return t('csAuBadErev', { c: hrTxt(candleHr(at.slice(0, 10))) });
     return '';
   }
   const hr = hm(sc.time); if (hr == null) return '';
   if (hr < qTo || hr >= qFrom) return t('csAuBadNight', { a: qTo, b: qFrom });
-  if ((sc.type === 'erev' || sc.type === 'segment' || (sc.type === 'weekly' && Number(sc.dow) === 5)) && hr >= cut) return t('csAuBadErev', { c: cut });
+  if ((sc.type === 'erev' || sc.type === 'segment' || (sc.type === 'weekly' && Number(sc.dow) === 5)) && hr >= earliestCandleHr()) return t('csAuBadErev', { c: hrTxt(earliestCandleHr()) });
   return '';
 }
 /** דער טעקסט וואס גייט ארויס (מיט/אן דעם נאמען) */
