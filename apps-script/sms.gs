@@ -979,15 +979,27 @@ function jobCancel(id, email) {
 }
 
 // ---------- ווען מ'טאר שיקן ----------
+/** הדלקת נרות פון א טאג (yyyy-MM-dd), אין מינוטן נאך האלבנאכט — שקיעה (לויטן לוח) פחות 18 מינוט. אויב עס גייט נישט: friday_cutoff */
+var CANDLE_ = {};
+function candleMin_(d, cfg) {
+  if (CANDLE_[d] != null) return CANDLE_[d];
+  var v = Number((cfg && cfg.friday_cutoff) || 13) * 60;
+  try {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(LUACH.autoVars(minyanimData(), d)['שקיעה'] || ''));
+    if (m) v = ((Number(m[1]) % 12) + 12) * 60 + Number(m[2]) - 18; // דער לוח שרייבט 12 שעה; שקיעה איז שטענדיג נאכמיטאג
+  } catch (e) { /* בלי לוח — די שעה פון די הגדרות */ }
+  CANDLE_[d] = v; return v;
+}
+function hmOf_(min) { return ('0' + Math.floor(min / 60)).slice(-2) + ':' + ('0' + (min % 60)).slice(-2); }
 function sendWindowOk(now, cfg) {
   const d = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   const hr = Number(Utilities.formatDate(now, TZ, 'H')) + Number(Utilities.formatDate(now, TZ, 'm')) / 60;
   const dow = Number(Utilities.formatDate(now, TZ, 'u')); // 1=מאנטאג ... 6=שבת, 7=זונטאג
   if (hr < Number(cfg.quiet_to || 8) || hr >= Number(cfg.quiet_from || 21)) return false;
   if (dow === 6) return false;
-  if (dow === 5 && hr >= Number(cfg.friday_cutoff || 13)) return false;
   if (String(cfg.blocked_dates || '').split(',').indexOf(d) >= 0) return false;
-  if (String(cfg.erev_dates || '').split(',').indexOf(d) >= 0 && hr >= Number(cfg.friday_cutoff || 13)) return false;
+  // ערב שבת / ערב יו"ט (און יו"ט אליין) — פון הדלקת נרות
+  if (holyNow(now, cfg)) return false;
   return true;
 }
 
@@ -1397,11 +1409,11 @@ function rem1Due(a, occ, cfg) {
   const data = minyanimData();
   let n = LUACH.nOf(due.slice(0, 10)); while (LUACH.holyOn(data, n) && n > 0) n -= 1; // דער ערב
   const day = LUACH.isoOf(n);
-  const cut = Number(cfg.friday_cutoff || 13);
+  const cutM = candleMin_(day, cfg);
   // נאך די אנדערע אויטאמאטישע הודעות פון יענעם טאג (+10 מינוט), ביז האלבע שעה פאר'ן סוף
   let mins = 11 * 60;
   autoRows().forEach(function (o) { const t = String(o.occ_at || ''); if (o.auto_id !== a.auto_id && t.slice(0, 10) === day) { const m = Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16)) + 10; if (m > mins) mins = m; } });
-  mins = Math.min(mins, cut * 60 - 30);
+  mins = Math.min(mins, cutM - 30);
   return day + ' ' + ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2);
 }
 /** די צווייטע: 3 שעה פריער; ביינאכט → 8:00 */
@@ -1421,9 +1433,8 @@ function forbiddenWhy(occ, cfg) {
 }
 /** ווען הייבט זיך אן דער קומענדיגער מחזור: כניסת שבת (פרייטאג, סוף השליחה) נאך דעם מועד — אדער פריער, ווען די ערשטע דערמאנונג פון דעם קומענדיגן מאל קומט פריער */
 function rollAt(a, occ, cfg) {
-  const cut = Number(cfg.friday_cutoff || 13);
   let n = LUACH.nOf(String(occ).slice(0, 10));
-  const cutS = function (k) { return LUACH.isoOf(k) + ' ' + ('0' + cut).slice(-2) + ':00'; };
+  const cutS = function (k) { const iso = LUACH.isoOf(k); return iso + ' ' + hmOf_(candleMin_(iso, cfg)); };
   while (LUACH.dowOf(n) !== 5 || cutS(n) <= String(occ)) n += 1;
   let at = cutS(n);
   const nx = autoNext(a, String(occ));
@@ -1678,7 +1689,7 @@ function kwMatch(w) {
   if (!w) return null;
   return autoRows().filter(function (a) { return isT(a.active) && schedOf(a).type === 'keyword' && kwWords(schedOf(a).words).indexOf(w) >= 0; })[0] || null;
 }
-/** שבת / יו"ט — דאן ענטפערט מען נישט. פון ערב (friday_cutoff) ביז צאת הכוכבים (לויטן לוח) */
+/** שבת / יו"ט — דאן ענטפערט מען נישט. פון ערב (הדלקת נרות) ביז צאת הכוכבים (לויטן לוח) */
 function holyNow(now, cfg) {
   const d = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   const hr = Number(Utilities.formatDate(now, TZ, 'H')) + Number(Utilities.formatDate(now, TZ, 'm')) / 60;
@@ -1694,7 +1705,7 @@ function holyNow(now, cfg) {
     if (!m) return true;
     return hr * 60 < ((Number(m[1]) % 12) + 12) * 60 + Number(m[2]);
   }
-  if (holyNext || String(cfg.erev_dates || '').split(',').indexOf(d) >= 0) return hr >= cut;
+  if (holyNext || String(cfg.erev_dates || '').split(',').indexOf(d) >= 0) return hr * 60 >= candleMin_(d, cfg);
   return false;
 }
 /** האט מען היינט שוין געשיקט צו דעם טעלעפאן מיט דעם צייכן (job_id)? */
